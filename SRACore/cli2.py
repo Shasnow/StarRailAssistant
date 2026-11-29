@@ -14,6 +14,18 @@ from SRACore.util import reload_package
 from SRACore.util.const import VERSION, CORE, SettingsJson
 
 
+class SRACmd2ArgumentParser(cmd2.Cmd2ArgumentParser):
+    """把 argparse 的用法与错误提示写到 stdout。
+
+    cmd2 默认写入 stderr，桌面端「标准输出」标签页收不到命令报错信息。
+    """
+
+    def error(self, message: str) -> None:
+        self.print_usage(sys.stdout)
+        print("Error: " + message.replace("\n", "\n       "), file=sys.stdout, flush=True)
+        self.exit(2)
+
+
 class SRACli(cmd2.Cmd):
     DEFAULT_CATEGORY = Resources.cli_buildInCategory
 
@@ -57,7 +69,7 @@ class SRACli(cmd2.Cmd):
     @staticmethod
     def _build_task_parser() -> cmd2.Cmd2ArgumentParser:
         task_description = Text.assemble(Resources.task_description)
-        task_parser = cmd2.Cmd2ArgumentParser(description=task_description)
+        task_parser = SRACmd2ArgumentParser(description=task_description)
         task_parser.add_subparsers(metavar="SUBCOMMAND", required=True)
         return task_parser
 
@@ -217,7 +229,7 @@ class SRACli(cmd2.Cmd):
 
     @staticmethod
     def _build_extension_parser() -> cmd2.Cmd2ArgumentParser:
-        extension_parser = cmd2.Cmd2ArgumentParser(description=Resources.cli_extension_description)
+        extension_parser = SRACmd2ArgumentParser(description=Resources.cli_extension_description)
         extension_parser.add_subparsers(metavar="SUBCOMMAND", required=True)
         return extension_parser
 
@@ -358,7 +370,7 @@ class SRACli(cmd2.Cmd):
 
     @staticmethod
     def _build_extension_config_parser() -> cmd2.Cmd2ArgumentParser:
-        parser = cmd2.Cmd2ArgumentParser(description=Resources.cli_extension_configDescription)
+        parser = SRACmd2ArgumentParser(description=Resources.cli_extension_configDescription)
         parser.add_subparsers(metavar="SUBCOMMAND", required=True)
         return parser
 
@@ -407,7 +419,7 @@ class SRACli(cmd2.Cmd):
     @staticmethod
     def _build_operator_parser() -> cmd2.Cmd2ArgumentParser:
         description = Text.assemble(Resources.cli_operator_description)
-        parser = cmd2.Cmd2ArgumentParser(description=description)
+        parser = SRACmd2ArgumentParser(description=description)
         parser.add_subparsers(metavar="SUBCOMMAND", required=True)
         return parser
 
@@ -574,7 +586,7 @@ class SRACli(cmd2.Cmd):
 
     @staticmethod
     def _build_serve_parser() -> cmd2.Cmd2ArgumentParser:
-        parser = cmd2.Cmd2ArgumentParser(description=Resources.cli_argHelp_serverDescription)
+        parser = SRACmd2ArgumentParser(description=Resources.cli_argHelp_serverDescription)
         parser.add_argument('action', nargs='?', choices=('start', 'stop', 'status'), default='start',
                             help="start 后台启动（默认）/ stop 停止 / status 查看状态")
         parser.add_argument('--host', action='store_true', help=Resources.cli_argHelp_serverHost)
@@ -651,6 +663,57 @@ class SRACli(cmd2.Cmd):
         """Show version information"""
         self.ok(Resources.cli_versionTitle, VERSION)
 
+    def do_commands(self, _: str) -> None:
+        """List available commands and subcommands (used by the desktop command palette)"""
+        entries: list[dict[str, str | None]] = []
+        for name in self.get_visible_commands():
+            func = self.get_command_func(name)
+            parser = self.command_parsers.get(func) if func is not None else None
+            # 必须带子命令的父命令直接调用会报错，只列出其子命令
+            if parser is None or not self._requires_subcommand(parser):
+                entries.append({"name": name, "help": self._command_help(name)})
+            if parser is not None:
+                entries.extend(self._collect_subcommands(parser, name))
+        entries.sort(key=lambda entry: entry["name"] or "")
+        self.ok(Resources.cli_commands_listTitle, {"commands": entries})
+
+    def _command_help(self, name: str) -> str | None:
+        """取命令的一行说明：优先 argparse 描述，回退到命令函数文档字符串"""
+        func = self.get_command_func(name)
+        if func is None:
+            return None
+        parser = self.command_parsers.get(func)
+        if parser is not None and parser.description:
+            return self._single_line(parser.description)
+        doc = (func.__doc__ or "").strip()
+        return doc.splitlines()[0].strip() if doc else None
+
+    @staticmethod
+    def _single_line(description: object) -> str:
+        """argparse 描述可能是 Rich Text 或多行字符串，压成单行供面板显示"""
+        return " ".join(str(description).split())
+
+    @staticmethod
+    def _requires_subcommand(parser: argparse.ArgumentParser) -> bool:
+        """判断命令是否必须有子命令（required 的 subparsers）"""
+        return any(isinstance(action, argparse._SubParsersAction) and action.required
+                   for action in parser._actions)
+
+    @staticmethod
+    def _collect_subcommands(parser: argparse.ArgumentParser, prefix: str) -> list[dict[str, str | None]]:
+        """递归收集 argparse 子命令及其说明（cmd2 未提供公开的遍历接口）"""
+        entries: list[dict[str, str | None]] = []
+        for action in parser._actions:
+            if not isinstance(action, argparse._SubParsersAction):
+                continue
+            for name, sub_parser in action.choices.items():
+                full = f"{prefix} {name}"
+                if not SRACli._requires_subcommand(sub_parser):
+                    help_text = SRACli._single_line(sub_parser.description) if sub_parser.description else None
+                    entries.append({"name": full, "help": help_text})
+                entries.extend(SRACli._collect_subcommands(sub_parser, full))
+        return entries
+
     def do_quit(self, _) -> bool | None:
         """Exit this application."""
         self._cleanup()
@@ -697,7 +760,7 @@ class SRACli(cmd2.Cmd):
     # endregion
     @staticmethod
     def cmd2argumentparser_factory(**kwargs) -> cmd2.Cmd2ArgumentParser:
-        parser = cmd2.Cmd2ArgumentParser(**kwargs)
+        parser = SRACmd2ArgumentParser(**kwargs)
         parser.add_argument('--json', action='store_true', help=Resources.cli_jsonHelp)
         return parser
 

@@ -32,6 +32,7 @@ public partial class ConsolePageViewModel : PageViewModel
     private readonly IBackendService _backendService;
     private readonly CommonModel _commonModel;
     private readonly ConcurrentQueue<string> _consoleLines = new();
+    private readonly ConcurrentQueue<string> _stdoutLines = new();
 
     private readonly string[] _levelPrefixes = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"];
     private readonly ILogger<ConsolePageViewModel> _logger;
@@ -52,6 +53,7 @@ public partial class ConsolePageViewModel : PageViewModel
         _commonModel = commonModel;
         _logger = logger;
         _backendService.Outputted += AddConsoleLine;
+        _backendService.StandardOutputted += AddStdoutLine;
         _backendService.StartBackend(Arguments);
         FilterOptions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ConsoleLines));
         // 命令面板：导出日志
@@ -119,6 +121,13 @@ public partial class ConsolePageViewModel : PageViewModel
     public InlineCollection ConsoleLines =>
         ConsoleLineFormatter.BuildInlines(_consoleLines.Where(IsLineVisible).TakeLast(MaxRenderedLines));
 
+    /// <summary>
+    ///     stdout 原始输出（CLI 普通输出与 --json 协议响应）单独渲染，不与 stderr 日志混排；
+    ///     不过级别过滤，同样只取最近 <see cref="MaxRenderedLines" /> 行。
+    /// </summary>
+    public InlineCollection StdoutLines =>
+        ConsoleLineFormatter.BuildInlines(_stdoutLines.TakeLast(MaxRenderedLines));
+
     /// <summary>按已勾选的日志级别过滤单行（无任何级别标识的行默认保留）</summary>
     private bool IsLineVisible(string line)
     {
@@ -142,42 +151,26 @@ public partial class ConsolePageViewModel : PageViewModel
         OnPropertyChanged(nameof(ConsoleLines));
     }
 
-    private void HandleMessage(string message)
+    private void AddStdoutLine(string line)
     {
-        _ = _backendService.SendInputAsync(message);
+        // 只去掉行尾回车，保留前导缩进（表格/分级输出依赖对齐）
+        _stdoutLines.Enqueue(line.TrimEnd('\r'));
+        while (_stdoutLines.Count > MaxConsoleLines)
+            _stdoutLines.TryDequeue(out _);
+        OnPropertyChanged(nameof(StdoutLines));
     }
 
-    private void HandleCommand(string line)
+    /// <summary>命令面板执行后端命令前在「标准输出」页回显命令，便于区分相邻命令的结果。</summary>
+    public void EchoCommand(string command)
     {
-        var parts = line.Split(' ', 2);
-        var command = parts[0].ToLower();
-        // var args = parts.Length > 1 ? parts[1] : string.Empty;
-        switch (command)
-        {
-            case "connect":
-                AddConsoleLine(Resources.WebSocketFutureHint);
-                break;
-            case "disconnect":
-                AddConsoleLine(Resources.WebSocketNotConnectedMessage);
-                break;
-            default:
-                AddConsoleLine(string.Format(Resources.Culture, Resources.UnknownCommandMessage, command));
-                break;
-        }
-    }
-
-    public void HandleInput(string input)
-    {
-        if (input.StartsWith('/'))
-            HandleCommand(input[1..]);
-        else
-            HandleMessage(input);
+        AddStdoutLine($"> {command}");
     }
 
     [RelayCommand]
     private async Task RestartConsole()
     {
         _consoleLines.Clear();
+        _stdoutLines.Clear();
         await _backendService.RestartBackendAsync(_settingsService.Settings.Advanced.BackendLaunchArgs);
     }
 
@@ -241,6 +234,9 @@ public partial class ConsolePageViewModel : PageViewModel
             // 1. 控制台日志（本页面捕获的后端实时输出）
             var lines = _consoleLines.ToArray();
             File.WriteAllLines(Path.Combine(stagingDir, "console.log"), lines, Encoding.UTF8);
+            // 后端 stdout（CLI 普通输出与 --json 协议响应）单独成文件，便于对比 stderr 日志
+            var stdoutLines = _stdoutLines.ToArray();
+            File.WriteAllLines(Path.Combine(stagingDir, "stdout.log"), stdoutLines, Encoding.UTF8);
 
             // 2. AI 分析指引（内嵌的 AGENTS.md）
             WriteAnalysisGuide(stagingDir);
@@ -257,7 +253,10 @@ public partial class ConsolePageViewModel : PageViewModel
                 exportedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 appVersion = AppSettings.Version,
                 counts = new
-                    { consoleLines = lines.Length, frontendFiles = frontendCount, backendFiles = backendCount },
+                {
+                    consoleLines = lines.Length, stdoutLines = stdoutLines.Length, frontendFiles = frontendCount,
+                    backendFiles = backendCount
+                },
                 systemInfo = _appService.GetSystemInfo(),
                 displays = App.TopLevelObject?.Screens?.All.Select(screen => new
                 {

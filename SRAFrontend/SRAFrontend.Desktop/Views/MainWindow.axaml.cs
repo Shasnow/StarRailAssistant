@@ -88,9 +88,21 @@ public partial class MainWindow : SukiWindow
                 break;
             case Key.Enter:
                 viewModel.RunSelectedPaletteCommand.Execute(null);
+                // 后端命令补全会改写输入框文本，外部赋值后把光标移到末尾便于继续输入参数
+                FocusPaletteInputAtEnd();
                 e.Handled = true;
                 break;
         }
+    }
+
+    private void FocusPaletteInputAtEnd()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!PaletteSearchBox.IsEffectivelyVisible) return;
+            PaletteSearchBox.Focus();
+            PaletteSearchBox.CaretIndex = PaletteSearchBox.Text?.Length ?? 0;
+        });
     }
 
     private void TogglePalette(MainWindowViewModel viewModel)
@@ -122,7 +134,10 @@ public partial class MainWindow : SukiWindow
         if (e.InitialPressMouseButton != MouseButton.Left) return;
         if (e.Source is not Visual visual || visual.FindAncestorOfType<ListBoxItem>() is null) return;
         if (DataContext is MainWindowViewModel viewModel)
+        {
             viewModel.RunSelectedPaletteCommand.Execute(null);
+            FocusPaletteInputAtEnd();
+        }
     }
 
     protected override void OnLoaded(RoutedEventArgs e)

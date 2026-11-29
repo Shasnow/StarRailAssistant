@@ -119,15 +119,15 @@ public sealed class ViewRenderingTests(AvaloniaSession session)
         model.Fields.Add(new StringFieldViewModel
         {
             Key = "开拓者名称",
-            Label = Resources.M0053,
-            Description = Resources.M0048,
+            Label = Resources.TrailblazerNameLabelText,
+            Description = Resources.TrailblazerNamePlaceholder,
             Value = "Тест"
         });
         model.Fields.Add(new IntegerFieldViewModel
         {
             Key = "运行次数",
             Label = Resources.RunCountLabelText,
-            Description = Resources.M0050,
+            Description = Resources.SingleRunCountText,
             Value = 1,
             Minimum = 1,
             Maximum = 99999

@@ -15,4 +15,8 @@ def configure_standard_streams() -> None:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         reconfigure = getattr(stream, 'reconfigure', None)
         if callable(reconfigure):
-            reconfigure(encoding='utf-8', errors='strict')
+            if stream is sys.stdin:
+                reconfigure(encoding='utf-8', errors='strict')
+            else:
+                # 桌面端按行读取管道输出；行缓冲避免命令结果滞留到下一次写入才可见
+                reconfigure(encoding='utf-8', errors='strict', line_buffering=True)

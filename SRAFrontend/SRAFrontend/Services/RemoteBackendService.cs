@@ -32,6 +32,16 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string>? Outputted;
 
+    /// <summary>
+    ///     远程后端只提供 SSE 日志流（等价于 stderr），不存在独立的 stdout 通道，
+    ///     因此该事件保留为空实现（仅用于满足 <see cref="IBackendService" /> 契约）。
+    /// </summary>
+    public event Action<string>? StandardOutputted
+    {
+        add { }
+        remove { }
+    }
+
     public bool IsTaskRunning
     {
         get;

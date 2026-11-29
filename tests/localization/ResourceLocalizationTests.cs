@@ -68,7 +68,8 @@ public sealed class ResourceLocalizationTests(AvaloniaSession session)
             Assert.Equal("Осталось: 1,5 ч.", string.Format(Resources.Culture, Resources.RemainingHoursFormat, 1.5));
             Assert.Equal("Осталось: 2 дн. 3 ч.",
                 string.Format(Resources.Culture, Resources.RemainingDaysHoursFormat, 2, 3));
-            Assert.StartsWith("Это не", Resources.NotSequenceReadArchiveText);
+            // 俄语卫星资源确实生效，而不是回退到中性（英文）资源
+            Assert.Equal("Консоль", Resources.ConsoleText);
         });
     }
 

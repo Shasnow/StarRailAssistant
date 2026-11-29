@@ -11,7 +11,10 @@ public interface IBackendService : INotifyPropertyChanged
     const string StartMarker = "[Start]";
     const string DoneMarker = "[Done]";
     bool IsTaskRunning { get; set; }
+    /// <summary>后端 stderr 日志行（loguru 输出）</summary>
     event Action<string>? Outputted;
+    /// <summary>后端 stdout 原始输出行（CLI 标准输出与 --json 协议响应），与 stderr 日志分流</summary>
+    event Action<string>? StandardOutputted;
     bool SendInput(string input);
     Task<bool> SendInputAsync(string input);
     Task<string?> SendInputAndWaitOutputAsync(string command);

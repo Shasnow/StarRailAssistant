@@ -22,6 +22,15 @@
   <data name="ConsoleText" xml:space="preserve">
     <value>Консоль</value>
   </data>
+  <data name="ConsoleLogTabText" xml:space="preserve">
+    <value>Журнал</value>
+  </data>
+  <data name="ConsoleStdoutTabText" xml:space="preserve">
+    <value>Стандартный вывод</value>
+  </data>
+  <data name="ConsoleCommandPaletteHintText" xml:space="preserve">
+    <value>Нажмите Ctrl+Shift+P, чтобы открыть палитру команд; начните команду с &gt;, чтобы выполнить её на бэкенде.</value>
+  </data>
   <data name="AdvanceText" xml:space="preserve">
     <value>Дополнительно</value>
   </data>
@@ -1264,7 +1273,16 @@
         <value>Команды не найдены</value>
     </data>
     <data name="CommandPalettePlaceholder" xml:space="preserve">
-        <value>Поиск команд...</value>
+        <value>Поиск команд, &gt; — команды бэкенда</value>
+    </data>
+    <data name="CommandPaletteCommandFailedError" xml:space="preserve">
+        <value>Не удалось выполнить команду</value>
+    </data>
+    <data name="CommandPaletteEmptyCommandError" xml:space="preserve">
+        <value>Введите команду для выполнения</value>
+    </data>
+    <data name="CommandPaletteHistoryText" xml:space="preserve">
+        <value>История</value>
     </data>
     <data name="DeveloperScreenshotText" xml:space="preserve">
         <value>Разработчик: снимок экрана игры</value>

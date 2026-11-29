@@ -26,6 +26,7 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
     public virtual IReadOnlyDictionary<string, string>? EnvironmentVariables => null;
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string>? Outputted;
+    public event Action<string>? StandardOutputted;
 
     public bool IsTaskRunning
     {
@@ -359,7 +360,6 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
     {
         if (string.IsNullOrEmpty(args.Data)) return;
 
-        // Outputted?.Invoke(args.Data);
         logger.LogDebug("Backend output: {Output}", args.Data);
 
         // 完成等待中的输出请求。注意：不要在此处清空 _outputTcs——
@@ -367,6 +367,9 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
         // 若在此清空，TrySetResult 内联唤醒的下一个等待命令刚赋值的 tcs 会被覆盖，
         // 导致其响应到达时无人接收而超时
         _outputTcs?.TrySetResult(args.Data);
+
+        // stdout 与 stderr 分属不同事件，避免控制台把协议响应与日志混在一起
+        StandardOutputted?.Invoke(args.Data);
     }
 
     private void OnBackendProcessErrorDataReceived(object _, DataReceivedEventArgs args)

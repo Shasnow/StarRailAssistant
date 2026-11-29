@@ -50,34 +50,62 @@
                     <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="{x:Static lang:Resources.LogReportHint}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </Grid>
             </suki:GroupBox.Header>
-            <Grid RowDefinitions="Auto,*,Auto">
-                <StackPanel Grid.Row="0" Margin="0,4,0,12" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
-                    <Label Content="{x:Static lang:Resources.FilterLabelText}" VerticalAlignment="Center" Padding="0" />
-                    <!-- ReSharper disable Xaml.StyleClassNotFound -->
-                    <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Discrete" Content="Trace" IsChecked="{Binding FilterOptions[0]}" />
-                    <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Information" Content="Debug" IsChecked="{Binding FilterOptions[1]}" />
-                    <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Success" Content="Info" IsChecked="{Binding FilterOptions[2]}"/>
-                    <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Warning" Content="Warn" IsChecked="{Binding FilterOptions[3]}"/>
-                    <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Danger" Content="Error" IsChecked="{Binding FilterOptions[4]}"/>
-                    <!-- ReSharper restore Xaml.StyleClassNotFound -->
-                </StackPanel>
-                <Border
-                    Grid.Row="1"
-                    Background="#0B0B0E"
-                    BorderBrush="#1F1F23"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="4">
-                    <ScrollViewer x:Name="ConsoleScrollViewer">
-                        <SelectableTextBlock
-                            x:Name="ConsoleText"
-                            Margin="10,6"
-                            FontFamily="Cascadia Mono,Consolas,Microsoft YaHei UI,Microsoft YaHei,SimSun,MS Gothic"
-                            FontSize="14"
-                            TextWrapping="Wrap" />
-                    </ScrollViewer>
-                </Border>
-                <TextBox Grid.Row="2" Margin="0,12,0,0" PlaceholderText="{x:Static lang:Resources.TextInputPlaceholder}" KeyDown="InputElement_OnKeyDown"/>
+            <Grid RowDefinitions="*,Auto">
+                <TabControl Grid.Row="0" x:Name="ConsoleTabs" SelectionChanged="ConsoleTabs_OnSelectionChanged">
+                    <TabItem Header="{x:Static lang:Resources.ConsoleLogTabText}">
+                        <Grid RowDefinitions="Auto,*">
+                            <StackPanel Grid.Row="0" Margin="0,4,0,12" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
+                                <Label Content="{x:Static lang:Resources.FilterLabelText}" VerticalAlignment="Center" Padding="0" />
+                                <!-- ReSharper disable Xaml.StyleClassNotFound -->
+                                <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Discrete" Content="Trace" IsChecked="{Binding FilterOptions[0]}" />
+                                <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Information" Content="Debug" IsChecked="{Binding FilterOptions[1]}" />
+                                <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Success" Content="Info" IsChecked="{Binding FilterOptions[2]}"/>
+                                <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Warning" Content="Warn" IsChecked="{Binding FilterOptions[3]}"/>
+                                <ToggleButton Height="20" Padding="14,0" VerticalAlignment="Center" Classes="Danger" Content="Error" IsChecked="{Binding FilterOptions[4]}"/>
+                                <!-- ReSharper restore Xaml.StyleClassNotFound -->
+                            </StackPanel>
+                            <Border
+                                Grid.Row="1"
+                                Background="#0B0B0E"
+                                BorderBrush="#1F1F23"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="4">
+                                <ScrollViewer x:Name="ConsoleScrollViewer">
+                                    <SelectableTextBlock
+                                        x:Name="ConsoleText"
+                                        Margin="10,6"
+                                        FontFamily="Cascadia Mono,Consolas,Microsoft YaHei UI,Microsoft YaHei,SimSun,MS Gothic"
+                                        FontSize="14"
+                                        TextWrapping="Wrap" />
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="{x:Static lang:Resources.ConsoleStdoutTabText}">
+                        <Border
+                            Background="#0B0B0E"
+                            BorderBrush="#1F1F23"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="4">
+                            <ScrollViewer x:Name="StdoutScrollViewer">
+                                <SelectableTextBlock
+                                    x:Name="StdoutText"
+                                    Margin="10,6"
+                                    FontFamily="Cascadia Mono,Consolas,Microsoft YaHei UI,Microsoft YaHei,SimSun,MS Gothic"
+                                    FontSize="14"
+                                    TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </Border>
+                    </TabItem>
+                </TabControl>
+                <TextBlock Grid.Row="1"
+                           Margin="2,8,0,0"
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"
+                           Text="{x:Static lang:Resources.ConsoleCommandPaletteHintText}"/>
             </Grid>
         </suki:GroupBox>
     </suki:GlassCard>

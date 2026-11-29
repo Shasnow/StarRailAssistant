@@ -944,6 +944,33 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Command failed.
+        /// </summary>
+        public static string CommandPaletteCommandFailedError {
+            get {
+                return ResourceManager.GetString("CommandPaletteCommandFailedError", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Enter a command to run.
+        /// </summary>
+        public static string CommandPaletteEmptyCommandError {
+            get {
+                return ResourceManager.GetString("CommandPaletteEmptyCommandError", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to History.
+        /// </summary>
+        public static string CommandPaletteHistoryText {
+            get {
+                return ResourceManager.GetString("CommandPaletteHistoryText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to No matching commands.
         /// </summary>
         public static string CommandPaletteNoResults {
@@ -1039,6 +1066,33 @@ namespace SRAFrontend.Localization {
         public static string ConnectingMessage {
             get {
                 return ResourceManager.GetString("ConnectingMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Press Ctrl+Shift+P to open the command palette; prefix a command with &quot;&gt;&quot; to run it on the backend..
+        /// </summary>
+        public static string ConsoleCommandPaletteHintText {
+            get {
+                return ResourceManager.GetString("ConsoleCommandPaletteHintText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Logs.
+        /// </summary>
+        public static string ConsoleLogTabText {
+            get {
+                return ResourceManager.GetString("ConsoleLogTabText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Standard output.
+        /// </summary>
+        public static string ConsoleStdoutTabText {
+            get {
+                return ResourceManager.GetString("ConsoleStdoutTabText", resourceCulture);
             }
         }
         

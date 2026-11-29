@@ -548,6 +548,13 @@ class Localization:
         return self.get_translation("cli.jsonHelp")
 
     @property
+    def cli_commands_listTitle(self) -> str:
+        """可用命令
+
+        From cli.commands.listTitle"""
+        return self.get_translation("cli.commands.listTitle")
+
+    @property
     def cli_argHelp_command(self) -> str:
         """启动后执行的命令
 

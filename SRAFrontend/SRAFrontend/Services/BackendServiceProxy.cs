@@ -46,6 +46,7 @@ public class BackendServiceProxy(BundledBackendService bundledBackendService, Cu
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string>? Outputted;
+    public event Action<string>? StandardOutputted;
 
     public bool IsTaskRunning
     {
@@ -242,18 +243,25 @@ public class BackendServiceProxy(BundledBackendService bundledBackendService, Cu
     private void AttachToCurrentBackend()
     {
         _currentBackend.Outputted += OnBackendOutputted;
+        _currentBackend.StandardOutputted += OnBackendStandardOutputted;
         _currentBackend.PropertyChanged += OnBackendPropertyChanged;
     }
 
     private void DetachFromCurrentBackend()
     {
         _currentBackend.Outputted -= OnBackendOutputted;
+        _currentBackend.StandardOutputted -= OnBackendStandardOutputted;
         _currentBackend.PropertyChanged -= OnBackendPropertyChanged;
     }
 
     private void OnBackendOutputted(string message)
     {
         Outputted?.Invoke(message);
+    }
+
+    private void OnBackendStandardOutputted(string message)
+    {
+        StandardOutputted?.Invoke(message);
     }
 
     private void OnBackendPropertyChanged(object? sender, PropertyChangedEventArgs e)

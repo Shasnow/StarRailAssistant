@@ -18,6 +18,15 @@
     <data name="ConsoleText" xml:space="preserve">
         <value>控制台</value>
     </data>
+    <data name="ConsoleLogTabText" xml:space="preserve">
+        <value>日志</value>
+    </data>
+    <data name="ConsoleStdoutTabText" xml:space="preserve">
+        <value>标准输出</value>
+    </data>
+    <data name="ConsoleCommandPaletteHintText" xml:space="preserve">
+        <value>按 Ctrl+Shift+P 打开命令面板；输入以 &gt; 开头可执行后端命令。</value>
+    </data>
     <data name="RegularText" xml:space="preserve">
         <value>常规</value>
     </data>
@@ -1260,7 +1269,16 @@
         <value>没有匹配的命令</value>
     </data>
     <data name="CommandPalettePlaceholder" xml:space="preserve">
-        <value>搜索命令...</value>
+        <value>搜索命令，输入 > 执行后端命令</value>
+    </data>
+    <data name="CommandPaletteCommandFailedError" xml:space="preserve">
+        <value>命令执行失败</value>
+    </data>
+    <data name="CommandPaletteEmptyCommandError" xml:space="preserve">
+        <value>请输入要执行的后端命令</value>
+    </data>
+    <data name="CommandPaletteHistoryText" xml:space="preserve">
+        <value>历史</value>
     </data>
     <data name="DeveloperScreenshotText" xml:space="preserve">
         <value>开发人员：获取游戏截图</value>

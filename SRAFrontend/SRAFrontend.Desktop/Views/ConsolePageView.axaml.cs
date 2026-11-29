@@ -2,7 +2,6 @@ using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SRAFrontend.Desktop.ViewModels;
@@ -17,6 +16,8 @@ public partial class ConsolePageView : UserControl
     private const double AutoFollowThreshold = 40;
 
     private bool _refreshScheduled;
+    private bool _consoleDirty = true;
+    private bool _stdoutDirty = true;
 
     public ConsolePageView()
     {
@@ -25,7 +26,19 @@ public partial class ConsolePageView : UserControl
 
     private void OnModelOnPropertyChanged(object? _, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(ConsolePageViewModel.ConsoleLines)) ScheduleConsoleRefresh();
+        switch (args.PropertyName)
+        {
+            case nameof(ConsolePageViewModel.ConsoleLines):
+                _consoleDirty = true;
+                break;
+            case nameof(ConsolePageViewModel.StdoutLines):
+                _stdoutDirty = true;
+                break;
+            default:
+                return;
+        }
+
+        ScheduleConsoleRefresh();
     }
 
     /// <summary>防抖合并连续日志事件，避免高频输出时整页行内样式反复重建</summary>
@@ -43,15 +56,46 @@ public partial class ConsolePageView : UserControl
 
     private void RefreshConsole()
     {
-        if (DataContext is ConsolePageViewModel model) ConsoleText.Inlines = model.ConsoleLines;
+        if (DataContext is ConsolePageViewModel model)
+        {
+            // 只重建发生变化的一侧，避免高频日志把 stdout 行内集合也反复重建
+            if (_consoleDirty)
+            {
+                ConsoleText.Inlines = model.ConsoleLines;
+                _consoleDirty = false;
+            }
+
+            if (_stdoutDirty)
+            {
+                StdoutText.Inlines = model.StdoutLines;
+                _stdoutDirty = false;
+            }
+        }
+
         // 仅在视口原本贴底时才滚动：ScrollToEnd 会触发布局，且用户回看历史时不应被强制拉回底部
-        if (IsNearBottom()) ConsoleScrollViewer.ScrollToEnd();
+        ScrollToEndIfNearBottom(ConsoleScrollViewer);
+        ScrollToEndIfNearBottom(StdoutScrollViewer);
     }
 
-    private bool IsNearBottom()
+    /// <summary>隐藏标签页的视口未测量（Extent 为 0），不参与贴底判断与滚动</summary>
+    private static void ScrollToEndIfNearBottom(ScrollViewer scroller)
     {
-        var scroller = ConsoleScrollViewer;
+        if (scroller.IsEffectivelyVisible && IsNearBottom(scroller)) scroller.ScrollToEnd();
+    }
+
+    private static bool IsNearBottom(ScrollViewer scroller)
+    {
         return scroller.Offset.Y + scroller.Viewport.Height >= scroller.Extent.Height - AutoFollowThreshold;
+    }
+
+    /// <summary>切换标签页时贴底：隐藏期间布局未测量，需要在新内容完成布局后再滚一次</summary>
+    private void ConsoleTabs_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            ScrollToEndIfNearBottom(ConsoleScrollViewer);
+            ScrollToEndIfNearBottom(StdoutScrollViewer);
+        }, DispatcherPriority.Background);
     }
 
     protected override void OnLoaded(RoutedEventArgs e)
@@ -70,9 +114,10 @@ public partial class ConsolePageView : UserControl
     private void ScrollToEndAfterLayout(object? sender, EventArgs e)
     {
         // 尚未完成测量（Viewport 为 0）时保留订阅，等下一次布局再滚
-        if (ConsoleScrollViewer.Viewport.Height <= 0) return;
+        if (ConsoleScrollViewer.Viewport.Height <= 0 && StdoutScrollViewer.Viewport.Height <= 0) return;
         ConsoleScrollViewer.LayoutUpdated -= ScrollToEndAfterLayout;
-        ConsoleScrollViewer.ScrollToEnd();
+        ScrollToEndIfNearBottom(ConsoleScrollViewer);
+        ScrollToEndIfNearBottom(StdoutScrollViewer);
     }
 
     protected override void OnUnloaded(RoutedEventArgs e)
@@ -80,15 +125,5 @@ public partial class ConsolePageView : UserControl
         base.OnUnloaded(e);
         ConsoleScrollViewer.LayoutUpdated -= ScrollToEndAfterLayout;
         if (DataContext is ConsolePageViewModel model) model.PropertyChanged -= OnModelOnPropertyChanged;
-    }
-
-    private void InputElement_OnKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            if (sender is not TextBox textBox) return;
-            if (textBox.Text != null) (DataContext as ConsolePageViewModel)?.HandleInput(textBox.Text);
-            textBox.Text = string.Empty;
-        }
     }
 }

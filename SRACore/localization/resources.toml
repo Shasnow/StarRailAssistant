@@ -698,6 +698,11 @@ zh-cn = "扩展状态"
 en-us = "Extension status"
 ru-ru = "Состояние расширений"
 
+[cli.commands.listTitle]
+zh-cn = "可用命令"
+en-us = "Available commands"
+ru-ru = "Доступные команды"
+
 [cli.argHelp.command]
 zh-cn = "启动后执行的命令"
 en-us = "The command to execute AFTER launch"

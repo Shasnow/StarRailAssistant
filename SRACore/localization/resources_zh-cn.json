@@ -66,6 +66,7 @@
     "cli.operator.callJsonError": "JSON 解析错误: {error}",
     "cli.operator.listTitle": "Operator 方法",
     "cli.jsonHelp": "以 JSON 格式输出",
+    "cli.commands.listTitle": "可用命令",
     "cli.argHelp.command": "启动后执行的命令",
     "cli.argHelp.noAdmin": "不要求管理员权限",
     "cli.argHelp.subcommand": "子命令；输入 '<子命令> --help' 查看详细说明",

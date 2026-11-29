@@ -66,6 +66,7 @@
     "cli.operator.callJsonError": "Invalid JSON: {error}",
     "cli.operator.listTitle": "Operator methods",
     "cli.jsonHelp": "Output JSON instead of plain text",
+    "cli.commands.listTitle": "Available commands",
     "cli.argHelp.command": "The command to execute AFTER launch",
     "cli.argHelp.noAdmin": "Do not require admin privileges",
     "cli.argHelp.subcommand": "Subcommands; type '<subcommand> --help' for more information",

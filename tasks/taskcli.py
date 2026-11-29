@@ -7,7 +7,7 @@ from pathlib import Path
 import cmd2
 from loguru import logger
 
-from SRACore.cli2 import SRACli
+from SRACore.cli2 import SRACli, SRACmd2ArgumentParser
 from SRACore.localization import Resources
 from SRACore.util.const import AppRootDir
 
@@ -93,7 +93,7 @@ class CurrencyWarsCommands(cmd2.CommandSet[SRACli]):
     @staticmethod
     def _build_strategy_parser() -> cmd2.Cmd2ArgumentParser:
         strategy_description = '管理货币战争攻略'
-        strategy_parser = cmd2.Cmd2ArgumentParser(description=strategy_description)
+        strategy_parser = SRACmd2ArgumentParser(description=strategy_description)
         strategy_parser.add_subparsers(metavar="SUBCOMMAND", help="子命令", required=True)
         return strategy_parser
 

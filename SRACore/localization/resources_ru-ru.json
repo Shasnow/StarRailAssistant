@@ -66,6 +66,7 @@
     "cli.operator.callJsonError": "Ошибка JSON: {error}",
     "cli.operator.listTitle": "Методы Operator",
     "cli.jsonHelp": "Выводить в формате JSON",
+    "cli.commands.listTitle": "Доступные команды",
     "cli.argHelp.command": "Команда, выполняемая после запуска",
     "cli.argHelp.noAdmin": "Не требовать права администратора",
     "cli.argHelp.subcommand": "Подкоманды; '<subcommand> --help' для подробностей",
