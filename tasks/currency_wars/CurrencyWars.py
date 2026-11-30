@@ -89,6 +89,9 @@ class CurrencyWars(Executable):
     # 战斗结束后画面还在过渡时，偶尔只有「收起」图标能被匹配到，单次命中就终止
     # 会抢跑跳过刚弹出的遭遇节点/补给阶段界面。
     FOLD_CONFIRM_TIMES = 5
+    # 连续多少次未能识别到任何关卡状态（且无特殊事件可处理）后终止关卡切换，
+    # 避免停在未知界面时无限点商店空转（每次约 15 秒识别超时）。
+    STAGE_DETECT_MAX_RETRIES = 10
 
     def __init__(self, operator, runtimes, isPointRewardsEnabled: bool = False):
         super().__init__(operator)
@@ -1130,14 +1133,25 @@ class CurrencyWars(Executable):
 
         prev_stage_name: StageName | None = None
         fold_hits = 0  # 连续识别到 FOLD（无）的次数
+        no_stage_retries = 0  # 连续未识别到任何关卡的次数
         while True:  # 用无限循环 + 内部break控制退出
             stage_index, _ = self.operator.wait_any_img(img_list, timeout=15, interval=1)
             self.operator.sleep(1.5)
             # 检查是否超时（未识别到任何状态）
             if stage_index == -1:
+                # 弹窗类特殊事件（如「机心巧匠」选择强化）会遮挡全部关卡模板，
+                # 此时先尝试处理特殊事件，避免一直点商店陷入死循环
+                if self.handle_special_event():
+                    no_stage_retries = 0
+                    continue
+                no_stage_retries += 1
+                if no_stage_retries > self.STAGE_DETECT_MAX_RETRIES:
+                    raise RuntimeError(
+                        f"连续 {self.STAGE_DETECT_MAX_RETRIES} 次未识别到任何关卡状态，停止关卡切换")
                 if self.operator.click_img(CWIMG.STORE):
                     continue
                 raise RuntimeError("关卡状态检测超时，未识别到任何图片")
+            no_stage_retries = 0
 
             # 获取当前状态配置
             img_path, stage_name, handle_func = stage_config[stage_index]
@@ -1328,20 +1342,53 @@ class CurrencyWars(Executable):
         return self._handle_selection_event((0.22, 0.12, 0.85, 0.17),
                                             self.strategy_special_events.get("苍龙濯世", ""))
 
-    def detect_special_event(self) -> str:
-        """检测当前是否有特殊事件发生，并返回事件名称"""
+    def _read_event_title(self) -> str:
+        """OCR 事件标题区域，返回去噪后的标题文字（无文字时为空串）"""
         # 标题按字数居中，两字标题（如“从师”）会超出 0.49 左边界，识别区域需要留出余量
         result = self.operator.ocr(from_x=0.42, from_y=0.038, to_x=0.60, to_y=0.11)
         if not result:
             return ""
         # OCR 可能把标题切成多个片段，括号等符号也容易被识别成噪声（如“我来当(?策划”），
         # 因此先按坐标拼接，再只保留汉字匹配标题
-        text = re.sub(r"[^\u4e00-\u9fff]", "", _merge_ocr_text(result))
+        return re.sub(r"[^\u4e00-\u9fff]", "", _merge_ocr_text(result))
+
+    def detect_special_event(self) -> str:
+        """检测当前是否有特殊事件发生，并返回事件名称"""
+        text = self._read_event_title()
+        if not text:
+            return ""
         # 遍历特殊事件列表，匹配标题
         for event, (title, handler) in self.special_events.items():
             if title in text:
                 return event
         return ""
+
+    def _is_unknown_special_event(self) -> bool:
+        """判断当前是否为「标题不在特殊事件列表中」的未知特殊事件界面。
+
+        仅凭标题文字容易把普通界面的 OCR 噪声误判成事件，因此还要求界面
+        存在通用确认按钮（IMG.ENSURE2），与已知事件弹窗的形态一致。
+        """
+        text = self._read_event_title()
+        if not 2 <= len(text) <= 8:
+            return False
+        if any(title in text for title, _ in self.special_events.values()):
+            return False
+        return self.operator.locate(IMG.ENSURE2) is not None
+
+    def handle_unknown_special_event(self) -> bool:
+        """未知特殊事件的通用处理：选择一个默认选项并点击确认。
+
+        返回是否成功关闭弹窗；失败不抛错，由调用方决定后续处理。
+        """
+        if not self.operator.locate(IMG.ENSURE2):
+            return False
+        try:
+            # 区域覆盖常见事件弹窗的选项卡标题行；无关键词匹配时 _handle_selection_event
+            # 默认选择第一个选项，再点击确认按钮
+            return self._handle_selection_event((0.22, 0.28, 0.86, 0.40), "")
+        except RuntimeError:
+            return False
 
     def handle_silver_wolf_lv999(self):
         return self._handle_selection_event((0.22, 0.34, 0.85, 0.4),
@@ -1351,12 +1398,18 @@ class CurrencyWars(Executable):
         """处理特殊事件的逻辑，返回是否检测到并处理了事件"""
         logger.debug("检测特殊事件")
         event = self.detect_special_event()
-        if not event:
+        if event:
+            logger.info(f"检测到特殊事件：{event}")
+            handler = self.special_events[event][1]
+            if not handler():
+                raise RuntimeError("特殊事件处理失败")
+        elif self._is_unknown_special_event():
+            # 标题不在事件列表中：先尝试通用处理，失败才抛错
+            logger.info("检测到未知特殊事件，尝试通用处理")
+            if not self.handle_unknown_special_event():
+                raise RuntimeError("未知特殊事件通用处理失败")
+        else:
             return False
-        logger.info(f"检测到特殊事件：{event}")
-        handler = self.special_events[event][1]
-        if not handler():
-            raise RuntimeError("特殊事件处理失败")
         self.handle_special_event()  # 递归处理
         return True
 
@@ -1454,7 +1507,9 @@ class CurrencyWars(Executable):
 
     def handle_machine_master(self) -> bool:
         """处理「机心巧匠」节点的逻辑"""
-        return self._handle_selection_event((0.24, 0.31, 0.85, 0.37),
+        # 强化效果卡牌标题较靠上（约 0.30），OCR 区域需上移才不影响识别；
+        # 下界保持在 0.38 以内以避开卡牌下方的「详情」按钮
+        return self._handle_selection_event((0.24, 0.30, 0.86, 0.38),
                                             self.strategy_special_events.get("机心巧匠", ""))
 
     def shopping(self):
