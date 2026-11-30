@@ -2,6 +2,7 @@
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SRAFrontend.Data;
@@ -15,6 +16,7 @@ public class ReportService(
     ILogger<ReportService> logger)
 {
     private const string ReportUrl = "https://shasnow.top/s/api/report";
+    private const string ErrorReportUrl = "https://shasnow.top/s/api/error/report";
     private string? _deviceIdCache;
 
     public string GetDeviceId()
@@ -95,5 +97,55 @@ public class ReportService(
         {
             logger.LogError(ex, "Failed to report event {EventType}.", eventType);
         }
+    }
+
+    /// <summary>
+    /// 上报客户端异常；崩溃场景下尽力发送，绝不向外抛异常。
+    /// </summary>
+    /// <param name="exception">要上报的异常</param>
+    /// <param name="source">错误来源：unhandled / task / manual</param>
+    /// <param name="timeoutMs">上报超时时间，避免阻塞退出流程</param>
+    public void ReportError(Exception exception, string source, int timeoutMs = 3000)
+    {
+        try
+        {
+            var httpClient = httpClientFactory.CreateClient("GlobalClient");
+            httpClient.Timeout = TimeSpan.FromMilliseconds(timeoutMs);
+
+            var report = new ClientErrorReport
+            {
+                DeviceId = GetDeviceId(),
+                AppId = "SRA",
+                AppVersion = AppSettings.Version,
+                ErrorType = Truncate(exception.GetType().FullName ?? exception.GetType().Name, 128),
+                Message = Truncate(exception.Message, 512),
+                StackTrace = Truncate(exception.ToString(), 8000),
+                Source = Truncate(source, 32),
+                OsVersion = Truncate(RuntimeInformation.OSDescription, 128),
+                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            };
+
+            var response = httpClient.PostAsJsonAsync(ErrorReportUrl, report).GetAwaiter().GetResult();
+            response.EnsureSuccessStatusCode();
+            logger.LogInformation("Reported {Source} error successfully.", source);
+        }
+        catch (TaskCanceledException ex)
+        {
+            logger.LogWarning("Report error {Source} canceled or timed out: {Message}", source, ex.Message);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning("Failed to report error {Source}: {Message}", source, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to report error {Source}.", source);
+        }
+    }
+
+    private static string Truncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        return value.Length <= maxLength ? value : value[..maxLength];
     }
 }

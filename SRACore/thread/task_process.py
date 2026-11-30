@@ -8,6 +8,7 @@ from SRACore.services.setting_service import SettingsService
 from SRACore.task import BaseTask, get_task_classes, task_registry
 from SRACore.thread.runner import Runner
 from SRACore.util.data_persister import load_cache, load_config
+from SRACore.util.error_reporting import report_exception
 from SRACore.util.errors import ThreadStoppedError
 from SRACore.util.logger import logger
 from SRACore.util.task_recovery import TaskRecovery
@@ -127,6 +128,8 @@ class TaskManager(Runner):
                             return False
                         # 捕获任务执行中的异常（如未处理的错误）
                         logger.exception(Resources.task_taskCrashed(str(task), str(e)))
+                        # 批量执行会吞掉异常，这里主动上报，否则 Runner 层收不到
+                        report_exception(e, "task")
                         task.on_failed()
                         # 尝试重试
                         if self._recovery.should_retry():

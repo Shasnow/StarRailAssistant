@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -38,6 +39,20 @@ public class App : Application
         ConfigureCulture(settingsService.Settings.Display.Language);
 
         global::SRAFrontend.Desktop.Styles.RussianTypography.Apply(this, settingsService.Settings.Display.Language);
+
+        // 全局异常上报：崩溃与未观察的任务异常都写入后端错误监控（best-effort，不影响流程）
+        var reportService = serviceProvider.GetRequiredService<ReportService>();
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+                reportService.ReportError(exception, "unhandled");
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            reportService.ReportError(args.Exception, "task");
+            args.SetObserved();
+        };
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Avoid duplicate validations from both Avalonia and the CommunityToolkit. 

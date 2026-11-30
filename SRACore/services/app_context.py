@@ -31,6 +31,7 @@ from SRACore.services.setting_service import SettingsService
 from SRACore.thread.task_process import TaskManager
 from SRACore.util import dynamic_import
 from SRACore.util.const import AppDataDir, CacheDir, ConfigsDir
+from SRACore.util.error_reporting import install_error_reporting
 from SRACore.util.logger import setup_logger
 from SRACore.util.standard_io import configure_standard_streams
 
@@ -58,6 +59,8 @@ class AppContext:
         self.settings: SettingsService = SettingsService()
         Resources.set_language(self.settings.settings.Display.Language)
         setup_logger(level=log_level)
+        # 日志就绪后挂载全局异常上报，覆盖 CLI 与内嵌服务端
+        install_error_reporting()
 
         self.log_stream = LogStreamService()
         self._log_level = log_level
