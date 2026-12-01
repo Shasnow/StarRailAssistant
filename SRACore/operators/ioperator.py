@@ -152,6 +152,14 @@ class IOperator(ABC):
         """终止目标应用程序进程，并清理已缓存的窗口句柄。"""
         ...
 
+    def dispose(self):
+        """释放操作器持有的运行时资源。
+
+        默认实现为空：本地操作器只依赖系统窗口与输入，没有需要释放的资源。
+        云游戏实现会在调用后安排空闲释放浏览器，避免进程长期驻留占用内存。
+        """
+        ...
+
     def set_window_context(self, window_title: str | None = None, executable: str | None = None, full_screen: bool | None = None) -> WindowContext:
         """设置窗口上下文，包括窗口标题、进程名和整屏操作模式。
 

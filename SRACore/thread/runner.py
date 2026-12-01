@@ -181,5 +181,9 @@ class Runner(ABC):
         finally:
             if self._info.status is RunStatus.RUNNING:
                 self._set_status(RunStatus.STOPPED if self.stop_event.is_set() else RunStatus.COMPLETED)
+            self._cleanup()
             logger.debug("[Done]")
             Runner._shared_thread = None
+
+    def _cleanup(self) -> None:
+        """工作线程结束后的资源清理钩子，子类按需覆盖（如释放操作器持有的资源）。"""

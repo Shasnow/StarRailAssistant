@@ -38,6 +38,10 @@ class BrowserType(enum.StrEnum):
 class WebDriverManager:
     # 多浏览器驱动缓存池
     _driver_pool: dict[BrowserType, WebDriver] = {}
+    # 浏览器空闲多久（秒）后释放；期间重新获取驱动则取消释放
+    IDLE_RELEASE_SECONDS = 300
+    _release_timer: threading.Timer | None = None
+    _release_lock = threading.Lock()
     # 全局常量统一管理
     CLOUD_URL = "https://sr.mihoyo.com/cloud"
     # 云游戏页面语言，跟随 Accept-Language；容器内默认 en-US 会让界面变英文
@@ -58,6 +62,8 @@ class WebDriverManager:
 
     @classmethod
     def get_driver(cls, browser: BrowserType, binary_path: str = "", headless: bool = False, mute_audio: bool = False) -> WebDriver:
+        # 有新的使用方，取消可能已安排的空闲释放
+        cls.cancel_idle_release()
         # 复用已存在的驱动实例
         if browser in cls._driver_pool:
             return cls._driver_pool[browser]
@@ -180,6 +186,34 @@ class WebDriverManager:
         for drv in cls._driver_pool.values():
             drv.quit()
         cls._driver_pool.clear()
+
+    @classmethod
+    def schedule_idle_release(cls):
+        """安排空闲释放：``IDLE_RELEASE_SECONDS`` 秒内没有重新获取驱动就关闭已缓存的浏览器。
+
+        短时间内连续运行多个任务时浏览器保持复用，避免每次都要重新拉起（需十几秒）。
+        """
+        cls.cancel_idle_release()
+        timer = threading.Timer(cls.IDLE_RELEASE_SECONDS, cls._release_if_idle)
+        timer.daemon = True
+        with cls._release_lock:
+            cls._release_timer = timer
+        timer.start()
+
+    @classmethod
+    def cancel_idle_release(cls):
+        """取消已安排的空闲释放（有新的使用方获取驱动时调用）。"""
+        with cls._release_lock:
+            if cls._release_timer is not None:
+                cls._release_timer.cancel()
+                cls._release_timer = None
+
+    @classmethod
+    def _release_if_idle(cls):
+        """空闲到期：关闭缓存的浏览器进程，回收其占用的内存。"""
+        with cls._release_lock:
+            cls._release_timer = None
+        cls.dispose_all()
 
 
 class BrowserOperator(IOperator):
@@ -948,3 +982,10 @@ class BrowserOperator(IOperator):
         browser_type = BrowserType(self.settings.General.cloudGameBrowser)
         WebDriverManager.close_browser(browser_type)
         self._driver = None  # pyright: ignore[reportAttributeAccessIssue]
+
+    def dispose(self):
+        """任务/扩展结束后调用：安排空闲释放浏览器，避免 Chromium 进程长期驻留占内存。
+
+        登录态保存在 ``selenium_profile`` 目录中，释放后下次任务重新拉起即可，不会丢失。
+        """
+        WebDriverManager.schedule_idle_release()

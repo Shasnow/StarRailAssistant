@@ -615,7 +615,15 @@ class ExtensionRunner(Runner):
         self.extensions: dict[str, BaseExtension[Any]] = {}
         self._background_thread: threading.Thread | None = None
         self._background_stop_event = threading.Event()
+        # 最近一次创建的扩展 operator，供运行结束后统一释放其资源
+        self._last_operator = None
         self._config_manager.set_extension_config_changed_callback(self.reload_extension)
+
+    def _cleanup(self) -> None:
+        """运行结束后释放操作器持有的资源（云游戏模式下由操作器安排浏览器空闲释放）。"""
+        operator, self._last_operator = self._last_operator, None
+        if operator is not None:
+            operator.dispose()
 
     def _create_operator(self) -> 'IOperator':
         """根据设置创建 IOperator 实例"""
@@ -658,6 +666,7 @@ class ExtensionRunner(Runner):
         self._set_progress(0, 1)
 
         instance = self.create(ext_id)
+        self._last_operator = instance.operator
 
         instance.on_start()
         try:
