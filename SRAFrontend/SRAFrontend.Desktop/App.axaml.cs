@@ -70,7 +70,7 @@ public class App : Application
                 serviceProvider.GetRequiredService<CacheService>().SaveCache();
                 serviceProvider.GetRequiredService<IBackendService>().StopBackend();
                 serviceProvider.GetRequiredService<RegistryService>().RestoreUserPcResolution();
-                serviceProvider.GetRequiredService<ReportService>().Report("logout", string.Empty);
+                // 活跃事件由后端在退出时上报，前端不再重复上报
                 Log.CloseAndFlush();
             };
         }

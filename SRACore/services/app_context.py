@@ -30,6 +30,7 @@ from SRACore.services.log_stream import LogStreamService
 from SRACore.services.setting_service import SettingsService
 from SRACore.thread.task_process import TaskManager
 from SRACore.util import dynamic_import
+from SRACore.util.activity_reporting import install_activity_reporting
 from SRACore.util.const import AppDataDir, CacheDir, ConfigsDir
 from SRACore.util.error_reporting import install_error_reporting
 from SRACore.util.logger import setup_logger
@@ -61,6 +62,8 @@ class AppContext:
         setup_logger(level=log_level)
         # 日志就绪后挂载全局异常上报，覆盖 CLI 与内嵌服务端
         install_error_reporting()
+        # 活跃事件由后端上报，覆盖直接启动后端与 Docker 部署
+        install_activity_reporting()
 
         self.log_stream = LogStreamService()
         self._log_level = log_level
