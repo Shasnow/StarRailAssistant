@@ -1658,16 +1658,30 @@ class CurrencyWars(Executable):
                 logger.warning(f"无法解析最大队伍人数：{result[-1][1]}")
 
     def load_strategy(self, name: str):
-        """加载攻略文件"""
-        if not name.strip():
+        """加载攻略文件。
+
+        支持攻略名（自动补全目录与后缀）或 JSON 完整路径；文件缺失或内容损坏时
+        回退到默认攻略，避免攻略被删除（如升级后自定义攻略未迁移）导致任务直接崩溃。
+        """
+        if not name or not name.strip():
             logger.warning("未指定攻略文件名，将使用默认策略")
             name = "template"
+        name = name.strip()
         if ".json" in name:
             path = name
         else:
             path = f"tasks/currency_wars/strategies/{name}.json"
-        with open(path, "r", encoding="utf-8") as f:
-            strategy_data: dict[str, Any] = json.load(f)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                strategy_data: dict[str, Any] = json.load(f)
+        except (OSError, json.JSONDecodeError, ValueError) as e:
+            default_path = "tasks/currency_wars/strategies/template.json"
+            if path == default_path:
+                raise RuntimeError(f"默认攻略文件不可用：{default_path}（{e}）") from e
+            logger.error(f"加载攻略失败，回退到默认攻略：{path}（{e}）")
+            logger.warning("攻略可能已被删除（例如升级后自定义攻略未迁移），请在配置中重新选择或重新导入。")
+            with open(default_path, "r", encoding="utf-8") as f:
+                strategy_data = json.load(f)
         strategy_title = strategy_data.get("title", "")
         description = strategy_data.get("description", "")
         self.min_coins = strategy_data.get("min_coins", 40)
