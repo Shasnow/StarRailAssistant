@@ -1,8 +1,11 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SRAFrontend.Data;
@@ -120,6 +123,7 @@ public class ReportService(
                 ErrorType = Truncate(exception.GetType().FullName ?? exception.GetType().Name, 128),
                 Message = Truncate(exception.Message, 512),
                 StackTrace = Truncate(exception.ToString(), 8000),
+                RecentLogs = ReadRecentLogs(),
                 Source = Truncate(source, 32),
                 OsVersion = Truncate(RuntimeInformation.OSDescription, 128),
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
@@ -140,6 +144,45 @@ public class ReportService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to report error {Source}.", source);
+        }
+    }
+
+    /// <summary>
+    /// 读取前端当前日志文件末尾的最近 100 行，读取失败时返回空字符串。
+    /// </summary>
+    private string ReadRecentLogs(int maxLines = 100)
+    {
+        try
+        {
+            if (!Directory.Exists(DataPath.FrontendLogsDir)) return string.Empty;
+
+            var logFile = new DirectoryInfo(DataPath.FrontendLogsDir)
+                .GetFiles("sra*.log")
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .FirstOrDefault();
+            if (logFile is null) return string.Empty;
+
+            // 日志仍被 Serilog 使用，必须共享读取，不能独占
+            using var stream = new FileStream(
+                logFile.FullName,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+
+            var lines = new LinkedList<string>();
+            while (reader.ReadLine() is { } line)
+            {
+                lines.AddLast(line);
+                if (lines.Count > maxLines) lines.RemoveFirst();
+            }
+
+            return Truncate(string.Join(Environment.NewLine, lines), 16000);
+        }
+        catch
+        {
+            // 日志读取属于辅助信息，失败不影响上报
+            return string.Empty;
         }
     }
 

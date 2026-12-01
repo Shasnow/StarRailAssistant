@@ -19,6 +19,9 @@ public class ClientErrorReport
     public string Message { get; set; } = string.Empty;
     [JsonPropertyName("stackTrace")]
     public string StackTrace { get; set; } = string.Empty;
+    /// <summary>上报时客户端最近 100 条日志。</summary>
+    [JsonPropertyName("recentLogs")]
+    public string RecentLogs { get; set; } = string.Empty;
     [JsonPropertyName("source")]
     public string Source { get; set; } = string.Empty;
     [JsonPropertyName("osVersion")]

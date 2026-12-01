@@ -20,7 +20,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from SRACore.util.const import AppDataDir, VERSION
+from SRACore.util.const import AppDataDir, LogsDir, VERSION
 
 _REPORT_URL = "https://shasnow.top/s/api/error/report"
 _MAX_ERROR_TYPE = 128
@@ -28,6 +28,8 @@ _MAX_MESSAGE = 512
 _MAX_STACK_TRACE = 8000
 _MAX_SOURCE = 32
 _MAX_OS_VERSION = 128
+_MAX_RECENT_LOGS = 16000
+_RECENT_LOG_LINES = 100
 _REPORT_TIMEOUT = 3
 
 _installed = False
@@ -76,6 +78,7 @@ def report_exception(exception: BaseException, source: str = "unhandled") -> Non
             "stackTrace": _truncate(_format_stack(exception), _MAX_STACK_TRACE),
             "source": _truncate(source, _MAX_SOURCE),
             "osVersion": _truncate(platform.platform(), _MAX_OS_VERSION),
+            "recentLogs": _read_recent_logs(),
             "timestamp": int(time.time()),
         }
         response_status, response_body = _post_json(_REPORT_URL, payload)
@@ -111,6 +114,25 @@ def install_error_reporting() -> None:
 
     sys.excepthook = _sys_excepthook
     threading.excepthook = _thread_excepthook
+
+
+def _read_recent_logs() -> str:
+    """读取当前日志文件末尾的最近 100 行；读取失败时返回空字符串。"""
+    try:
+        candidates = [path for path in LogsDir.glob("SRA*.log") if path.is_file()]
+        if not candidates:
+            return ""
+        log_path = max(candidates, key=lambda path: path.stat().st_mtime)
+        size = log_path.stat().st_size
+        # 只读文件末尾，避免把整天的大日志全部载入内存
+        read_size = min(size, 256 * 1024)
+        with log_path.open("rb") as log_file:
+            log_file.seek(size - read_size)
+            text = log_file.read().decode("utf-8", errors="replace")
+        lines = text.splitlines()[-_RECENT_LOG_LINES:]
+        return _truncate("\n".join(lines), _MAX_RECENT_LOGS)
+    except OSError:
+        return ""
 
 
 def _post_json(url: str, payload: dict) -> tuple[int, str]:
