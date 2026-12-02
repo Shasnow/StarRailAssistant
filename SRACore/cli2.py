@@ -65,6 +65,15 @@ class SRACli(cmd2.Cmd):
         self._use_json = '--json' in getattr(statement, 'raw', statement)
         return super().precmd(statement)
 
+    def do__eof(self, _) -> bool:
+        """EOF（Ctrl+Z / Ctrl+D）退出时不额外打印换行。
+
+        cmd2 默认会通过 Rich 的 legacy Windows 渲染器输出一个换行，
+        当控制台句柄失效（例如后端以管道方式启动、终端已关闭）时会抛
+        ``OSError: [Errno 22]``，导致进程带着异常堆栈退出。
+        """
+        return self.do_quit("")
+
     # region 任务管理
     @staticmethod
     def _build_task_parser() -> cmd2.Cmd2ArgumentParser:

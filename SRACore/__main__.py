@@ -59,7 +59,12 @@ def main():
     if args.inline:
         cli_instance.intro = ''
         cli_instance.prompt = ''
-    cli_instance.cmdloop()
+    try:
+        cli_instance.cmdloop()
+    except OSError as e:
+        # 控制台句柄失效（终端被关闭、stdout 被管道重定向等）时 Rich 输出会抛 OSError，
+        # 退出交互模式即可，不应以异常堆栈结束进程
+        logger.debug(f"CLI 输出失败，已退出：{e}")
 
 
 def setup_argumentparser(parser: argparse.ArgumentParser) -> None:
