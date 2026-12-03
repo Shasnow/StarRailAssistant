@@ -1,3 +1,4 @@
+# Yukki/ssyb：成绩加成后当前人数与上限仍按完整计数字形核实，禁止把截断片段认成较小人口。
 """1920×1080 准备页人口计数的单帧证据恢复。
 
 本模块不截图、不等待，也不确认页面身份。调用方必须取得两张新鲜帧并
@@ -11,12 +12,17 @@ import math
 import re
 from dataclasses import dataclass
 
-from .ocr_geometry import foreground_pixels, ground_crop_rows
+from .ocr_geometry import foreground_pixels, ground_crop_rows, _glyph_components
 
 
-POPULATION_ROI = (0.46, 0.185, 0.54, 0.26)
+# S2 数字底部超过旧框的 y=281；保留到 y=297，仍在“前台区域”标签之上。
+# 恢复必须补取原图，不能给截断字形补白后当作完整数字。
+POPULATION_ROI = (0.46, 0.185, 0.54, 0.275)
 # 最后的恢复才补取外围原始像素；正常字形增强仍使用计数区，避免并入图标。
 POPULATION_RECOVERY_ROI = (0.425, 0.16, 0.575, 0.28)
+# 加成后的总人口可达到 12，包含支援角色；不同于商店等级上限 10。
+MAX_POPULATION_CAPACITY = 12
+POPULATION_COUNTER_ROI = (0.44, 0.185, 0.57, 0.275)
 MIN_CONFIDENCE = 0.9
 _TRANSLATION = str.maketrans("０１２３４５６７８９／", "0123456789/")
 _LABELS = frozenset({"人口", "上阵人数", "出战人数", "已上阵"})
@@ -147,7 +153,7 @@ def _readings(tokens, *, minimum_confidence=MIN_CONFIDENCE):
             return
         current = int(match[1]) if match else None
         capacity = int(match[2]) if match else int(partial[1])
-        if not 1 <= capacity <= 10 or current is not None and not 0 <= current <= capacity:
+        if not 1 <= capacity <= MAX_POPULATION_CAPACITY or current is not None and not 0 <= current <= capacity:
             invalid = True
             return
         capacities.add(capacity)
@@ -211,6 +217,62 @@ def _duplicate_counter_boxes(tokens):
     return False
 
 
+def _counter_continues_right(frame):
+    """核心框可能恰好落在字符间隙，仍须检查右邻原像素中的完整数字。
+
+    10/11 的首尾 1 可完全位于核心框外，核心中的 0/1 本身不贴边。
+    先检查同排相邻字形，避免这种片段通过高置信度和双帧认证。
+    左侧人口图标不参与这个判断，短计数保留原来的窄框读取。
+    """
+    left = round(POPULATION_ROI[2] * frame.width)
+    right = round(POPULATION_COUNTER_ROI[2] * frame.width)
+    top, bottom = round(POPULATION_ROI[1] * frame.height), round(POPULATION_ROI[3] * frame.height)
+    neighbor = frame.crop((left, top, right, bottom))
+    components = _glyph_components(foreground_pixels(neighbor, kind="population"), neighbor.size)
+    return any(24 <= b - t <= 72 and 2 <= r - l <= 55 and l <= (b - t) * .5
+               for l, t, r, b in components)
+
+
+def _counter_after_population_icon(frame):
+    """用完整小人图标分隔原图计数，避免加宽框中的半个图标干扰校验。
+
+    只在已校准人口栏内认证圆头、下窄的身体和紧邻的完整字形行。
+    保留图标右侧的全部字形；不按 OCR 文本挑子串，也不删除首尾数字。
+    返回的框仍须经过原有 OCR 分数、原像素边界和双帧一致性检查。
+    """
+    box = (768, 200, 1094, 297)
+    crop = frame.crop(box)
+    ink = foreground_pixels(crop, kind="population")
+    parts = _glyph_components(ink, crop.size)
+    if not 5 <= len(parts) <= 7:
+        return None
+    head, body = sorted(parts[:2], key=lambda part: part[1])
+    hl, ht, hr, hb = head
+    bl, bt, br, bb = body
+    if not (20 <= hr - hl <= 32 and 16 <= hb - ht <= 26
+            and 24 <= br - bl <= 36 and 32 <= bb - bt <= 46
+            and 0 <= bt - hb <= 6 and abs((hl + hr) - (bl + br)) <= 8
+            and 8 <= ht <= 40 and 65 <= bb <= 94
+            and 28 <= min(hl, bl) <= 100):
+        return None
+    # 身体逐渐变窄，不能把分裂数字或两个矩形当作人口图标。
+    bottom_ink = [x for x, y in ink if bl <= x < br and bt + (bb - bt) * .75 <= y < bb]
+    if not bottom_ink or not .3 <= (max(bottom_ink) - min(bottom_ink) + 1) / (br - bl) <= .65:
+        return None
+    digits = parts[2:]
+    top, bottom = min(part[1] for part in digits), max(part[3] for part in digits)
+    if not (40 <= bottom - top <= 58
+            and 8 <= digits[0][0] - max(hr, br) <= 32
+            and all(10 <= right - left <= 46 and abs(t - top) <= 5 and abs(b - bottom) <= 5
+                    for left, t, right, b in digits)
+            and all(3 <= right[0] - left[2] <= (bottom - top) * .65
+                    for left, right in zip(digits, digits[1:]))
+            and digits[-1][2] <= crop.width - 8):
+        return None
+    bounds = (box[0] + digits[0][0] - 8, box[1], box[0] + digits[-1][2] + 8, box[3])
+    return tuple(value / size for value, size in zip(bounds, (1920, 1080, 1920, 1080)))
+
+
 # Yukki：同帧变体仅用于恢复文字，不能累计为多帧证据。
 def read_population_frame(frame, ocr, check_stop, *, enhance=False, on_attempt=None) -> PopulationFrameEvidence:
     """处理一张完整帧，正常一次 OCR，失败时总计最多三次。
@@ -225,8 +287,13 @@ def read_population_frame(frame, ocr, check_stop, *, enhance=False, on_attempt=N
     from PIL import Image, ImageOps
 
     original = frame.convert("RGB")
-    modes = (("population_2x_contrast" if enhance else "population_2x", POPULATION_ROI, 2, "contrast" if enhance else "color"),
-             ("population_foreground_3x", POPULATION_ROI, 3, "foreground"),
+    wide_counter = _counter_continues_right(original)
+    separated = _counter_after_population_icon(original)
+    count_roi = separated or (POPULATION_COUNTER_ROI if wide_counter else POPULATION_ROI)
+    mode_prefix = ("population_icon_separated" if separated else
+                   "population_counter_expanded" if wide_counter else "population")
+    modes = ((mode_prefix + ("_2x_contrast" if enhance else "_2x"), count_roi, 2, "contrast" if enhance else "color"),
+             ("population_foreground_3x", count_roi, 3, "foreground"),
              ("population_expanded_2x", POPULATION_RECOVERY_ROI, 2, "color"))
     readings, capacities, attempts, raw_parts = set(), set(), [], []
     invalid = False
@@ -238,9 +305,9 @@ def read_population_frame(frame, ocr, check_stop, *, enhance=False, on_attempt=N
             # 四/五字计数会从中心向两侧增长。补取原图字形，同时避开
             # 左侧随计数一起移动的人口图标，不能把图标的 i 并入 n/m。
             lengths = [len(token.text) for token in tokens if _COUNT.fullmatch(token.text)]
-            left = .44 if lengths and max(lengths) == 5 else .45
+            left = .44 if wide_counter or lengths and max(lengths) == 5 else .45
             name, roi, scale, processing = ("population_counter_expanded_2x",
-                (left, .185, .57, .26), 2, "color")
+                (left, .185, .57, .275), 2, "color")
         elif crop_recovery_needed and index == 2:
             name, roi, scale, processing = modes[1]
         elif (low_confidence_seen and index == 2

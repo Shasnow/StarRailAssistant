@@ -1,0 +1,252 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SRAFrontend.Desktop.ViewModels"
+        xmlns:views="clr-namespace:SRAFrontend.Desktop.Views"
+        x:Class="SRAFrontend.Desktop.Views.CurrencyWarsConfigWindow"
+        x:DataType="vm:CurrencyWarsConfigViewModel"
+        Title="货币战争优化版配置" Icon="/Assets/SRAicon.ico"
+        Width="860" Height="650" MinWidth="380" MinHeight="320"
+        CanResize="True" SizeToContent="Manual" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14"
+        Background="{DynamicResource PageBackground}" Foreground="{DynamicResource PageText}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PageBackground">#F5F7FA</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelBackground">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelLine">#D5DFEA</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageText">#202D40</SolidColorBrush>
+                    <SolidColorBrush x:Key="HelpText">#526578</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageAccent">#205CA5</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentText">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentSurface">#E6EFFA</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PageBackground">#202630</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelBackground">#2A323D</SolidColorBrush>
+                    <SolidColorBrush x:Key="PanelLine">#475361</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageText">#EEF3F8</SolidColorBrush>
+                    <SolidColorBrush x:Key="HelpText">#C0CBD7</SolidColorBrush>
+                    <SolidColorBrush x:Key="PageAccent">#9AC5FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentText">#102944</SolidColorBrush>
+                    <SolidColorBrush x:Key="AccentSurface">#30455C</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="Border.panel">
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PanelLine}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style Selector="TextBlock.fieldName">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.help">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource HelpText}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource HelpText}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="TabSurface" CornerRadius="6" Padding="14,8" Margin="0,0,4,0" Background="Transparent">
+                        <ContentPresenter Content="{TemplateBinding Header}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabItem:selected, TabItem:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource PageAccent}"/>
+        </Style>
+        <Style Selector="TabItem:selected /template/ Border#TabSurface">
+            <Setter Property="Background" Value="{DynamicResource AccentSurface}"/>
+        </Style>
+        <Style Selector="Button.save">
+            <Setter Property="Background" Value="{DynamicResource PageAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="UniformGrid.columns">
+            <Setter Property="Columns" Value="2"/>
+            <Setter Property="ColumnSpacing" Value="16"/>
+            <Setter Property="RowSpacing" Value="12"/>
+        </Style>
+        <Style Selector="Window.compact UniformGrid.columns">
+            <Setter Property="Columns" Value="1"/>
+        </Style>
+        <Style Selector="Border.pickerOrder">
+            <Setter Property="Grid.Column" Value="1"/>
+        </Style>
+        <Style Selector="Window.compact Grid.pickerLists">
+            <Setter Property="RowSpacing" Value="12"/>
+        </Style>
+        <Style Selector="Window.compact Border.pickerOrder">
+            <Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/>
+        </Style>
+        <Style Selector="Window.compact Border.pickerCatalog">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/>
+        </Style>
+        <Style Selector="ScrollViewer.page">
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Visible"/>
+            <Setter Property="AllowAutoHide" Value="False"/>
+            <Setter Property="Padding" Value="0,14,4,10"/>
+        </Style>
+        <Style Selector="CheckBox:checked TextBlock.optionTitle">
+            <Setter Property="Foreground" Value="{DynamicResource PageAccent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </Window.Styles>
+
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:StringFieldViewModel">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="fieldName" Text="{Binding Label}"/>
+                <TextBox Text="{Binding Value, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}"/>
+                <TextBlock Classes="help" Text="{Binding Description}" IsVisible="{Binding HasDescription}"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="vm:IntegerFieldViewModel">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="fieldName" Text="{Binding Label}"/>
+                <NumericUpDown Value="{Binding Value, Mode=TwoWay}" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
+                               FormatString="0" AutomationProperties.Name="{Binding Label}"/>
+                <TextBlock Classes="help" Text="{Binding Description}" IsVisible="{Binding HasDescription}"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="vm:BooleanFieldViewModel">
+            <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Classes="fieldName" Text="{Binding Label}" VerticalAlignment="Center"/>
+                    <!-- Suki enlarges the switch after layout. Draw at its measured size inside this row. -->
+                    <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" RenderTransform="{x:Null}" IsChecked="{Binding Value, Mode=TwoWay}"
+                                  OnContent="开启" OffContent="关闭" AutomationProperties.Name="{Binding Label}"/>
+                </Grid>
+                <TextBlock Classes="help" Text="{Binding Description}" IsVisible="{Binding HasDescription}"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="vm:EnumFieldViewModel">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="fieldName" Text="{Binding Label}"/>
+                <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Label}">
+                    <ComboBox.Styles>
+                        <Style Selector="ComboBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="MaxWidth" Value="{Binding $parent[ComboBox].Bounds.Width}"/>
+                        </Style>
+                    </ComboBox.Styles>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EnumOption">
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="help" Text="{Binding Description}" IsVisible="{Binding HasDescription}"/>
+                <Expander Header="自定义攻略路径" IsVisible="{Binding AllowCustom}" HorizontalAlignment="Stretch">
+                    <TextBox Text="{Binding RawText, Mode=TwoWay}" PlaceholderText="攻略 JSON 的完整路径"
+                             AutomationProperties.Name="攻略 JSON 的完整路径"/>
+                </Expander>
+                <WrapPanel IsVisible="{Binding Refreshable}">
+                    <Button Content="{Binding RefreshLabel}" Command="{Binding RefreshOptionsCommand}" Margin="0,4,10,4"/>
+                    <TextBlock Classes="help" Text="{Binding OptionsStatus}" VerticalAlignment="Center"/>
+                </WrapPanel>
+                <TextBlock Classes="help" Text="正在扫描…" IsVisible="{Binding IsRefreshing}"/>
+                <TextBlock Classes="error" Text="{Binding RefreshError}" IsVisible="{Binding HasRefreshError}"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="vm:OrderedSelectionFieldViewModel">
+            <views:CurrencyWarsRotationPicker/>
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <Grid RowDefinitions="*,Auto">
+        <TabControl x:Name="Pages" Margin="16,12,16,0" IsVisible="{Binding Sections, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsEnabled="{Binding !IsSaving}">
+            <TabItem Header="运行设置">
+                <ScrollViewer Classes="page">
+                    <Border Classes="panel" VerticalAlignment="Top">
+                        <ItemsControl ItemsSource="{Binding Sections.Run}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Classes="columns"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </Border>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="攻略与轮换">
+                <ScrollViewer Classes="page">
+                    <StackPanel Spacing="12">
+                        <Border Classes="panel" IsVisible="{Binding Sections.RotationSwitch, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <ContentControl Content="{Binding Sections.RotationSwitch}" HorizontalContentAlignment="Stretch"/>
+                        </Border>
+                        <Border x:Name="SingleStrategyPane" Classes="panel" IsVisible="{Binding !Sections.RotationSwitch.Value, FallbackValue=True}">
+                            <ContentControl Content="{Binding Sections.Strategy}" HorizontalContentAlignment="Stretch"/>
+                        </Border>
+                        <StackPanel x:Name="RotationPane" Spacing="12" IsVisible="{Binding Sections.RotationSwitch.Value, FallbackValue=False}">
+                            <Expander x:Name="RotationRules" Header="轮换规则" HorizontalAlignment="Stretch"
+                                      IsVisible="{Binding !!Sections.RotationRules.Count}">
+                                <ItemsControl ItemsSource="{Binding Sections.RotationRules}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><UniformGrid Classes="columns"/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Expander>
+                            <ContentControl Content="{Binding Sections.RotationList}" HorizontalContentAlignment="Stretch"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="高级设置" IsVisible="{Binding !!Sections.Advanced.Count}">
+                <ScrollViewer Classes="page">
+                    <ItemsControl ItemsSource="{Binding Sections.Advanced}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConfigFieldViewModel">
+                                <Border Classes="panel" Margin="0,0,0,12">
+                                    <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch"/>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <TextBlock Classes="help" Text="正在加载配置…" IsVisible="{Binding IsLoading}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Button x:Name="RetryLoad" Content="重新加载" Click="ReloadClicked" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Button.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="HasError"/>
+                <Binding Path="Sections" Converter="{x:Static ObjectConverters.IsNull}"/>
+            </MultiBinding></Button.IsVisible>
+        </Button>
+
+        <Border Grid.Row="1" BorderBrush="{DynamicResource PanelLine}" Background="{DynamicResource PanelBackground}"
+                BorderThickness="0,1,0,0" Padding="18,10">
+            <StackPanel Spacing="8">
+                <ScrollViewer MaxHeight="64" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasError}">
+                    <TextBlock Classes="error" Text="{Binding Error}"/>
+                </ScrollViewer>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="help" Text="正在保存…" IsVisible="{Binding IsSaving}" VerticalAlignment="Center"/>
+                    <Button x:Name="CancelButton" Grid.Column="1" Content="取消" IsCancel="True" Click="CancelClicked"
+                            MinWidth="76" IsEnabled="{Binding !IsSaving}"/>
+                    <Button x:Name="SaveButton" Grid.Column="2" Content="保存配置" Classes="save" Click="SaveClicked"
+                            MinWidth="96" IsEnabled="{Binding CanSave}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

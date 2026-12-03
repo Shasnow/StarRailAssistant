@@ -1,4 +1,4 @@
-"""在宿主重载后统一本包的类型身份，不改动宿主或其他扩展。"""
+"""宿主热重载后统一当前扩展中已加载模块的身份。"""
 from __future__ import annotations
 
 import importlib
@@ -7,74 +7,84 @@ import sys
 from types import FunctionType, ModuleType
 
 
-# ssyb：基础模块排在使用者之前，重新执行模块时一并刷新默认参数与缓存。
-_MODULE_ORDER = (
-    "characters", "economy", "equipment_choice", "equipment_policy", "formation",
-    "layout", "logic", "ocr_geometry", "paths", "policy", "preparation",
-    "reward_fast", "session", "runtime_rebuild", "shop_overlay", "shop_stall_recovery",
-    "shopping_batch", "stop_compat", "bench_full", "coins", "images",
-    "population_vision", "scoped_logging", "silver_wolf_fee_recovery",
-    "strategy_catalog", "unicode_templates", "game_input", "vision", "CurrencyWars",
-)
-
-
 def _loaded_package_modules() -> dict[str, ModuleType]:
-    """只收录此包目录内、名单中已经加载的运行模块。"""
-    if not __package__:
+    """按所属包和文件路径识别依赖，包括新增模块。排除入口和本辅助模块，避免重复注册或替换正在执行的函数。
+    重置状态模块位于 cw_plus 旁，因此隔离范围是整个拓展包。
+    """
+    if not __package__ or "." not in __package__:
         return {}
-    root = Path(__file__).resolve().parent
-    modules = {}
-    for stem in _MODULE_ORDER:
-        name = f"{__package__}.{stem}"
-        module = sys.modules.get(name)
+    package = __package__.rsplit(".", 1)[0]
+    root = Path(__file__).resolve().parent.parent
+    result = {}
+    for name, module in tuple(sys.modules.items()):
+        if name == __name__ or not name.startswith(package + "."):
+            continue
         if not isinstance(module, ModuleType):
             continue
         filename = vars(module).get("__file__")
-        if filename is None:
+        if filename is None or Path(filename).name == "__init__.py":
             continue
         try:
-            if Path(filename).resolve().parent != root:
-                continue
+            Path(filename).resolve().relative_to(root)
         except (OSError, TypeError, ValueError):
             continue
-        modules[name] = module
-    return modules
+        result[name] = module
+    return result
+
+
+def _owners(module: ModuleType, modules: dict[str, ModuleType]) -> set[str]:
+    owners = set()
+    for value in tuple(vars(module).values()):
+        if not isinstance(value, (type, FunctionType)):
+            continue
+        owner = value.__module__
+        if owner in modules and owner != module.__name__:
+            owners.add(owner)
+    return owners
 
 
 def _has_mixed_identities(modules: dict[str, ModuleType]) -> bool:
-    """检查跨模块导入的顶层类与函数是否仍指向定义模块的当前对象。"""
     missing = object()
-    for consumer_name, consumer in modules.items():
+    for consumer in modules.values():
         for value in tuple(vars(consumer).values()):
             if not isinstance(value, (type, FunctionType)):
                 continue
-            owner_name = value.__module__
-            if owner_name == consumer_name or owner_name not in modules:
+            owner = value.__module__
+            if owner == consumer.__name__ or owner not in modules:
                 continue
-            # 局部闭包与嵌套类型不对应模块顶层名称，不用它们推断重载状态。
             if value.__qualname__ != value.__name__:
                 continue
-            current = vars(modules[owner_name]).get(value.__name__, missing)
-            if current is not value:
+            if vars(modules[owner]).get(value.__name__, missing) is not value:
                 return True
     return False
 
 
-def align_runtime_modules() -> tuple[str, ...]:
-    """仅在自身依赖身份混杂时，按依赖顺序重载已经加载的模块。
+def _dependency_order(modules: dict[str, ModuleType]) -> tuple[str, ...]:
+    remaining = {name: _owners(module, modules) for name, module in modules.items()}
+    ordered = []
+    while remaining:
+        ready = sorted(name for name, dependencies in remaining.items() if not dependencies)
+        if not ready:
+            # 依赖循环须显式处理。混用新旧类对象会破坏 isinstance 判断和单例状态。
+            raise ImportError("货币战争扩展依赖存在循环，不能安全热重载：" + ", ".join(sorted(remaining)))
+        for name in ready:
+            ordered.append(name)
+            del remaining[name]
+        for dependencies in remaining.values():
+            dependencies.difference_update(ready)
+    return tuple(ordered)
 
-    初次导入及一致的重复导入不会额外重载。入口在读取引擎类型之前
-    调用本函数，宿主仍负责禁止运行期间重新加载扩展。
+
+def align_runtime_modules() -> tuple[str, ...]:
+    """只有依赖对象出现新旧混用时，才按依赖顺序刷新当前已加载的使用方。扫描自动覆盖轮换、诊断、备战席和补给道具、状态重置及后续赛季模块。
+    宿主和其他拓展不纳入依赖图，运行中的任务仍受宿主禁止重载的限制。
     """
     modules = _loaded_package_modules()
     if not _has_mixed_identities(modules):
         return ()
-
-    reloaded = []
-    for name, module in modules.items():
-        # 不重载本辅助模块或包入口，避免在修复过程中替换当前执行函数。
-        importlib.reload(module)
-        reloaded.append(name)
+    ordered = _dependency_order(modules)
+    for name in ordered:
+        importlib.reload(modules[name])
     if _has_mixed_identities(_loaded_package_modules()):
         raise ImportError("货币战争扩展依赖重载后仍存在不一致的类型引用。")
-    return tuple(reloaded)
+    return ordered

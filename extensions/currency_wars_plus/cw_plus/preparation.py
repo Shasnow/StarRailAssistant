@@ -59,6 +59,12 @@ def observation_identity(observation: Any) -> tuple[str, str | None] | None:
         return "empty", None
     if state == "locked":
         return "locked", None
+    if (state == "item" and getattr(observation, "character", None) is None
+            and getattr(observation, "occupied", None) is True
+            and getattr(observation, "stars", None) is None
+            and getattr(observation, "item_kind", None) == "framed_consumable"
+            and getattr(observation, "evidence", "") == "two_frame_bench_item"):
+        return "item", observation.item_kind
     name = getattr(getattr(observation, "character", None), "name", None)
     if state == "known" and isinstance(name, str) and name.strip() and not name.isdecimal():
         return "known", name
@@ -114,14 +120,23 @@ def recovery_signature(observations: Any, *, layout_revision: int,
     )
 
 
+# Yukki/ssyb：道具只能在双帧核实的部署来源格替代空槽，其他道具端点保持未决。
 def classify_move(source_before: Any, target_before: Any,
-                  source_after: Any, target_after: Any) -> MoveResult:
+                  source_after: Any, target_after: Any, *, bench_deployment: bool = False) -> MoveResult:
     before = observation_identity(source_before), observation_identity(target_before)
     after = observation_identity(source_after), observation_identity(target_after)
     if None in before or None in after:
         return MoveResult(MoveStatus.INDETERMINATE, "move_endpoints_not_confirmed")
     if any(identity[0] == "locked" for identity in before + after):
         return MoveResult(MoveStatus.INDETERMINATE, "move_endpoint_locked")
+    if any(identity[0] == "item" for identity in before + after):
+        source_stars = getattr(source_before, "stars", None)
+        target_stars = getattr(target_after, "stars", None)
+        if (bench_deployment and before[0][0] == "known" and before[1] == ("empty", None)
+                and after == (("item", "framed_consumable"), before[0])
+                and (source_stars is None or target_stars is None or source_stars == target_stars)):
+            return MoveResult(MoveStatus.CONFIRMED_CHANGED, "bench_item_occupied_vacated_source")
+        return MoveResult(MoveStatus.INDETERMINATE, "move_endpoint_item")
     if before[0] == before[1] and before[0][0] == "known" and after == before:
         old_stars = tuple(getattr(obs, "stars", None) for obs in (source_before, target_before))
         new_stars = tuple(getattr(obs, "stars", None) for obs in (source_after, target_after))
@@ -141,7 +156,7 @@ def classify_move(source_before: Any, target_before: Any,
 
 def validate_preparation_budget(raw: Any) -> dict[str, int]:
     result = {"seconds": 120, "actions": 20, "recoveries": 2,
-              "move_retries": 1, "total_seconds": 300, "field_refresh_seconds": 60,
+              "move_retries": 1, "total_seconds": 300, "field_refresh_seconds": 180,
               "confirmation_seconds": 30}
     if raw is None:
         return result

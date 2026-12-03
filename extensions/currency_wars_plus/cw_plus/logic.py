@@ -8,14 +8,25 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any, Callable, Mapping, Sequence
+
+from .ocr_geometry import merge_character_name_rows
 
 CharacterLookup = Callable[[str], Any | None]
 
 # 仅收录实际观测到的明确 OCR 错误；规范名称仍须经白名单批准。
 _OCR_NAME_ALIASES = {"干冶·刃": "千冶·刃"}
+_REVIEWED_SHOP_ITEMS = {
+    "和平手枪": (4,),
+    "生命之花": (4,),
+    "阿哈·简易武装箱": (4, 6),
+    "光能电池": (4,),
+    "幸运星": (4,),
+    "量产型装甲": (4,),
+    "轮滑鞋": (4,),
+}
 
 
 class SlotState(str, Enum):
@@ -23,6 +34,7 @@ class SlotState(str, Enum):
     EMPTY = "empty"
     KNOWN = "known"
     LOCKED = "locked"  # 明确不可用；既不是占位角色，也不是空位。
+    ITEM = "item"  # 已确认的非角色道具，占用备战槽；不能布阵、出售或当空位。
 
 
 @dataclass(frozen=True)
@@ -34,6 +46,7 @@ class SlotObservation:
     evidence: str = ""
     revision: int = 0
     stars: int | None = None
+    item_kind: str | None = None
 
 
 class ShopState(str, Enum):
@@ -54,10 +67,27 @@ class ShopCard:
 
 
 @dataclass(frozen=True)
+class ShopItem:
+    slot_index: int
+    name: str
+    price: int
+
+
+@dataclass(frozen=True)
+class ShopItemName:
+    slot_index: int
+    name: str
+    right_edge: float
+
+
+@dataclass(frozen=True)
 class ShopObservation:
     state: ShopState
     cards: tuple[ShopCard, ...] = ()
     reason: str = ""
+    unresolved_slots: tuple[int, ...] = ()
+    items: tuple[ShopItem, ...] = field(default=(), kw_only=True)
+    item_price_candidates: tuple[ShopItemName, ...] = field(default=(), kw_only=True)
 
 
 class ActionResult(str, Enum):
@@ -158,6 +188,16 @@ def _character_key(character: Any) -> str:
 
 def _resolve_name_details(tokens: Sequence[_Token], lookup: CharacterLookup) -> tuple[Any | None, str, tuple[_Token, ...]]:
     """优先使用完整白名单名称，并拒绝相互冲突的名称片段。"""
+    # 只在已经关联的角色和槽位内去除重叠的姓名片段，独立价格数字保留原识别框。整排合并会把相邻卡片与价格混在一起。
+    fragments = [token for token in tokens if not token.text.isdecimal()]
+    if fragments and all(token.box is not None for token in fragments):
+        rows = [([[token.box[0], token.box[1]], [token.box[2], token.box[1]],
+                  [token.box[2], token.box[3]], [token.box[0], token.box[3]]], token.text, 1.0)
+                for token in fragments]
+        merged, malformed = _tokens(merge_character_name_rows(rows))
+        if malformed or not merged:
+            return None, "conflicting_names", ()
+        tokens = [*merged, *(token for token in tokens if token.text.isdecimal())]
     ordered = _reading_order(tokens)
     if not ordered:
         return None, "no_text", ()
@@ -308,6 +348,79 @@ def _bench_full(tokens: Sequence[_Token]) -> bool:
     return any(marker in text for marker in markers for text in texts)
 
 
+def _store_slot_edges(xs, crop_from_x, crop_to_x):
+    left = max(crop_from_x, xs[0] - (xs[1] - xs[0]) / 2) if len(xs) > 1 else crop_from_x
+    # 最后一槽的价格在外推边界之外，保留原有已审核的裁剪右缘。
+    return (left, *((a + b) / 2 for a, b in zip(xs, xs[1:])), crop_to_x)
+
+
+def store_slot_review_bounds(results, store_area, width, slots, crop_from_x=0.19, crop_to_x=0.88):
+    """在原整行布局内给指定槽划小区域；跨界名称不可裁成另一个名称。"""
+    ordered = sorted(range(len(store_area)), key=lambda i: store_area[i][0])
+    edges = _store_slot_edges([store_area[i][0] for i in ordered], crop_from_x, crop_to_x)
+    tokens, _ = _tokens(results)
+    for index, slot in enumerate(ordered):
+        if slot not in slots:
+            continue
+        left, right = (round(edge * width) for edge in edges[index:index + 2])
+        origin = round(crop_from_x * width)
+        # 框边允许 2px 误差，留存原始字形边缘；真正横跨槽边的框本次不补读。
+        if any(token.box and any(ch.isalpha() for ch in token.text)
+               and any(origin + token.box[0] + 2 < boundary < origin + token.box[2] - 2
+                       for boundary in (left, right)) for token in tokens):
+            continue
+        yield slot, left, right
+
+
+def scan_store_slot(results, lookup, store_area, width, slot, left, right, height):
+    """仅接受完整落在小区域内、能映射回此槽的单一角色。"""
+    tokens, malformed = _tokens(results)
+    if malformed or not tokens or any(token.box is None or not (
+            0 < token.box[0] < token.box[2] < right - left
+            and 0 < token.box[1] < token.box[3] < height)
+            for token in tokens):
+        return None
+    offer = scan_store_cards(results, lookup, (store_area[slot],), width,
+                             crop_from_x=left / width, crop_to_x=right / width)
+    if offer.state == ShopState.READY and not offer.unresolved_slots:
+        card, = offer.cards
+        return ShopCard(slot, card.character, card.target, card.raw_text,
+                        card.price, card.price_evidence)
+    return None
+
+
+def permits_store_feature_name(results, lookup, name, left, right, height, *, cropped):
+    """同一物理槽位出现矛盾的 OCR 结果时拒绝确认，允许结果保持未知。"""
+    tokens, malformed = _tokens(results)
+    if malformed or any(token.box is None for token in tokens):
+        return False
+    selected = []
+    for token in tokens:
+        x0, y0, x1, y1 = token.box
+        if not cropped and not left <= (x0 + x1) / 2 <= right:
+            continue
+        if not (left <= x0 < x1 <= right and 0 <= y0 < y1 <= height):
+            if token.text.isdecimal() and not cropped:
+                continue
+            return False
+        selected.append(token)
+    observed, reason, _ = _resolve_name_details(selected, lookup)
+    return observed.name == name if observed is not None else reason in {"no_text", "no_whitelist_match"}
+
+
+def read_independent_store_digit(results, width, height):
+    """在专用价格裁图内读取一个完整的正整数。"""
+    tokens, malformed = _tokens(results)
+    if malformed or len(tokens) != 1:
+        return None
+    token = tokens[0]
+    if token.box is None or not token.text.isdecimal() or len(token.text) > 2:
+        return None
+    x0, y0, x1, y1 = token.box
+    price = int(token.text)
+    return price if 0 < x0 < x1 < width and 0 < y0 < y1 < height and price > 0 else None
+
+
 def scan_store_cards(
     results: Any,
     lookup: CharacterLookup,
@@ -315,6 +428,9 @@ def scan_store_cards(
     width: int | float,
     crop_from_x: float = 0.19,
     crop_to_x: float = 0.88,
+    *,
+    isolate_slots: bool = False,
+    reviewed_items: bool = False,
 ) -> ShopObservation:
     """将 OCR 裁剪区域内的框映射到真实商店槽位，不压缩空缺。
     OCR 没有文本绝不能证明商店为空。
@@ -350,12 +466,8 @@ def scan_store_cards(
     xs = [targets[i][0] for i in sorted_slots]
     if any(b - a <= 0 for a, b in zip(xs, xs[1:])):
         return ShopObservation(ShopState.UNKNOWN, reason="duplicate_store_centers")
-    boundaries = [(a + b) / 2 for a, b in zip(xs, xs[1:])]
-    left_edge = max(crop_from_x, xs[0] - (xs[1] - xs[0]) / 2) if len(xs) > 1 else crop_from_x
-    # 最后购买点不是最后角色的中心；其真实价格
-    # 超出外推的 .86 边界，但仍在已审核的 .88 OCR 裁剪区内。
-    right_edge = crop_to_x
-    slot_edges = [left_edge, *boundaries, right_edge]
+    slot_edges = _store_slot_edges(xs, crop_from_x, crop_to_x)
+    left_edge, *boundaries, right_edge = slot_edges
     slot_bounds = {slot: ((slot_edges[i] - crop_from_x) * width,
                           (slot_edges[i + 1] - crop_from_x) * width)
                    for i, slot in enumerate(sorted_slots)}
@@ -382,24 +494,62 @@ def scan_store_cards(
         grouped.setdefault(slot_index, []).append(token)
 
     cards: list[ShopCard] = []
-    unknown_names = False
+    items: list[ShopItem] = []
+    item_price_candidates: list[ShopItemName] = []
+    unresolved_slots: list[int] = []
     for slot_index in sorted(grouped):
         slot_tokens = grouped[slot_index]
         character, reason, name_tokens = _resolve_name_details(slot_tokens, lookup)
         if reason in ("conflicting_names", "unmatched_name_fragment"):
+            if isolate_slots:
+                unresolved_slots.append(slot_index)
+                continue
             return ShopObservation(ShopState.UNKNOWN, reason="conflicting_slot_names")
         if character is None:
-            if any(any(ch.isalpha() for ch in token.text) for token in slot_tokens):
-                unknown_names = True
+            if reviewed_items and reason == "no_whitelist_match":
+                item_name, _, item_tokens = _resolve_name_details(
+                    slot_tokens, lambda label: label if label in _REVIEWED_SHOP_ITEMS else None)
+                bounds = slot_bounds[slot_index]
+                if item_name is not None and all(bounds[0] <= token.box[0] < token.box[2] <= bounds[1]
+                                                 for token in item_tokens):
+                    price, proof = _parse_card_price(slot_tokens, item_tokens, bounds)
+                    if price in _REVIEWED_SHOP_ITEMS[item_name] and proof == "same_slot_independent_digit":
+                        items.append(ShopItem(slot_index, item_name, price))
+                        continue
+                    if (proof == "price_not_observed" and len(slot_tokens) == 1
+                            and slot_tokens[0].text == item_name):
+                        right_edge = round(crop_from_x * width) + slot_tokens[0].box[2]
+                        item_price_candidates.append(ShopItemName(slot_index, item_name, right_edge))
+            if any(any(ch.isalpha() for ch in token.text)
+                   or ((isolate_slots or reviewed_items) and token.text.isdecimal())
+                   for token in slot_tokens):
+                unresolved_slots.append(slot_index)
             continue
         price, price_evidence = _parse_card_price(slot_tokens, name_tokens, slot_bounds[slot_index])
         cards.append(ShopCard(slot_index, character, targets[slot_index],
                               "".join(token.text for token in _reading_order(slot_tokens)),
                               price, price_evidence))
     if not cards:
-        return ShopObservation(ShopState.UNKNOWN, reason="no_known_store_cards")
+        return ShopObservation(ShopState.UNKNOWN, reason="no_known_store_cards", items=tuple(items))
     return ShopObservation(ShopState.READY, tuple(cards),
-                           "partial_unrecognized_cards" if unknown_names else "")
+                           "partial_unrecognized_cards" if unresolved_slots else "",
+                           tuple(unresolved_slots), items=tuple(items),
+                           item_price_candidates=tuple(item_price_candidates))
+
+
+def confirm_shop_item_prices(offer, prices):
+    items = []
+    for candidate in offer.item_price_candidates:
+        price = prices.get(candidate.slot_index)
+        if type(price) is int and price in _REVIEWED_SHOP_ITEMS[candidate.name]:
+            items.append(ShopItem(candidate.slot_index, candidate.name, price))
+    if not items:
+        return offer
+    resolved = {item.slot_index for item in items}
+    unresolved = tuple(slot for slot in offer.unresolved_slots if slot not in resolved)
+    ordered_items = tuple(sorted((*offer.items, *items), key=lambda item: item.slot_index))
+    return replace(offer, items=ordered_items, unresolved_slots=unresolved,
+                   reason=offer.reason if unresolved else "", item_price_candidates=())
 
 
 def validate_main_c_config(
@@ -572,6 +722,11 @@ def evaluate_purchase(
     def decision(can_buy: bool, reason: str) -> PurchaseDecision:
         return PurchaseDecision(can_buy, reason, {**details, "reason": reason})
 
+    if (not getattr(card.character, "purchasable", True)
+            or getattr(card.character, "is_hidden", False)
+            or getattr(card.character, "is_locked", False)
+            or getattr(card.character, "is_npc", False)):
+        return decision(False, "character_not_purchasable")
     if target_stars is None:
         return decision(False, "not_in_strategy")
     if type(target_stars) is not int or not 1 <= target_stars <= 3:

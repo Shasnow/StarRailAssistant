@@ -1,0 +1,7767 @@
+{
+  "schema": 1,
+  "season": 2,
+  "reference_size": [
+    1920,
+    1080
+  ],
+  "sources": {
+    "shop-a": {
+      "sha256": "2f0c94fb617e03712597e75501b137cca1b23c522dda9748e7ff7b08559497aa",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-b": {
+      "sha256": "01bd43a9e6ca0732a99d33d7d8db7e1463b15dda07cfdd270a26ca880ef59d16",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-c": {
+      "sha256": "bcbc73cdc0ff41f08a4e873224523314041a086cd6edaa894a583b55fc3c4ea0",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-d": {
+      "sha256": "89b7f98771ef31a5ed2f60b9c8a162ecc9dc7644af90e169261c2d6b6e3864f2",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-e": {
+      "sha256": "ea8d7552f23f11cea9c636d811d6b8efe9dec215f3f9b7f4ec6e477aad4084b2",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-f": {
+      "sha256": "d8ea336802ef2df6b090b781fdc1270a7ff378c56745a09b76f5509a16598a28",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-g": {
+      "sha256": "1d5e3eb23551a25a9eeb91aa0d999ba39318e870e2d001552ace3a54c7e21107",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-h": {
+      "sha256": "599c5c5aa28852f94d6a3759ed04c9ef61a07f746b2eb22e3b96d225d20dd8af",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-i": {
+      "sha256": "f80daf3c85a80b74f64c0c0ae24c8ebb598abe937d9fa45ca90c48245f5e77c0",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-j": {
+      "sha256": "a03b28063ba1a7d945b9e70ef576d74bf08be9188fe7b8643637b2d4e1a5f68e",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-k": {
+      "sha256": "12464ad9945121c94cb01e6c4fab133dcda76ac7d347434ade9636e407f4a756",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-l": {
+      "sha256": "02e48f15d1d6e5ea8cda5aee0d7fabaa46801bfbe5d6ecf10941e451f87dce02",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-m": {
+      "sha256": "e783b50eb662327c9949a549319bcc17b62db35f6fcb954d7382c5aaf449150f",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-n": {
+      "sha256": "5ec00ea0f7c8a2375e1b6bbac0a16f82a57996b71648bc164ee2cf7ee8af2026",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-o": {
+      "sha256": "6bea8336035d9fbbe9476e1ee77c4f1764f246a39e9f0fe8cdcc2ceb40ee28e4",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "shop-p": {
+      "sha256": "1634cd8a1fdbf74a11e7341c69444b6868900c4ec923518b7b23e790d4c8d4a0",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "arena-a": {
+      "sha256": "d9c39301a12130d647f3e125a54dc0307ec4b2a11d0f52b81d990d694402feb2",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "arena-b": {
+      "sha256": "5505e5407fcfa391c105f91b75de790bb22134d2dfcc3ea4fa9d2835e785857c",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "arena-c": {
+      "sha256": "fe28c1ab4315102a8115ea2599fbc8b78382940f3d0550a6905ed64dd35b3f09",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "arena-d": {
+      "sha256": "a97af24e21ee61042856860dfea588a94eed781c7ac17b18f1ce21b1375a180e",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "arena-e": {
+      "sha256": "6112808b6d86418e714d3c7bd4dd9c7cdb9037dc236cd80abd2f6a61e09f817e",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "live-14f2a02f1a2730b969f7": {
+      "sha256": "14f2a02f1a2730b969f7000f0b029fc43b86155ba9a6a848286fd7a970af277e",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-cdd63b0400fb661bb040": {
+      "sha256": "cdd63b0400fb661bb040620bb4648959b7235f96f0ac536b088fa3a5202a9f48",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        524,
+        859
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-fd96f9d118bb85df70a2": {
+      "sha256": "fd96f9d118bb85df70a29225f50f4e122c9a1edc5e72a1de7455fe79f929927e",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        774,
+        859
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-8594226c0f9bb0d4db73": {
+      "sha256": "8594226c0f9bb0d4db731a606ba2b8da888364ec14b85ad054a4dfc19de079ca",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        698,
+        350
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-db589bc3e9f2726cd138": {
+      "sha256": "db589bc3e9f2726cd1386d36e327ebfc9e8907b94d9c26f985dbbee9aa879bc1",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        846,
+        350
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-40940813571c4d00bcab": {
+      "sha256": "40940813571c4d00bcab9fe3b780c6591c9f9e91664603e69fc31bf6e57a1def",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        989,
+        350
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-017cbac88c503177e225": {
+      "sha256": "017cbac88c503177e225014fd1511e2c8986c4c1669ac3db485876d9e76b4b3e",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        650,
+        79
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-cc9dd8ab06140e16511e": {
+      "sha256": "cc9dd8ab06140e16511e1b5656402f712237431965d910756f0350d129cf1ff0",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1456,
+        79
+      ],
+      "session": "20261126T050447Z-20872-4daed0db"
+    },
+    "live-7ac6161ddd9e3e9824c1": {
+      "sha256": "7ac6161ddd9e3e9824c12fb8a09dea4728ed83bc46d9d341c341e3dbefe12f2d",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261126T164800Z-28028-5ab81a98"
+    },
+    "live-46b1e36f64403495cd0f": {
+      "sha256": "46b1e36f64403495cd0fd988a399d61a1cbe9995398df321ea6bb41f8fc31097",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1133,
+        350
+      ],
+      "session": "20261126T170233Z-27176-b185a3c1"
+    },
+    "live-d71a787f30d7a22afb04": {
+      "sha256": "d71a787f30d7a22afb0409e06c6d71b0630854c578e71afe0eee474961f324cc",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        381,
+        79
+      ],
+      "session": "20261126T170233Z-27176-b185a3c1"
+    },
+    "support-f33d03335a113cffacc9": {
+      "sha256": "f33d03335a113cffacc9d842be738ee7071c0e1e2491dec3e4c9d07b33e133a5",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "live-9822e3b880729639fec8": {
+      "sha256": "9822e3b880729639fec867334fae73c732fec156db36412f697398540a5adbc6",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        381,
+        79
+      ],
+      "session": "20261126T172043Z-28860-debe9a13"
+    },
+    "live-d558b5cd84a378fadcbf": {
+      "sha256": "d558b5cd84a378fadcbf2892b0960d9b8deb1a386426b2ee7efd5ff455e25c9b",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        524,
+        859
+      ],
+      "session": "20261126T172043Z-28860-debe9a13"
+    },
+    "live-5ba8846861834881d272": {
+      "sha256": "5ba8846861834881d2724b167c726a093078de01433533c9496abeae841681e8",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        649,
+        859
+      ],
+      "session": "20261126T172043Z-28860-debe9a13"
+    },
+    "live-f6657627b2fd7de6faaa": {
+      "sha256": "f6657627b2fd7de6faaa41e6c9df52d9e0a13d3168eca6a0538fc95557b9d432",
+      "size": [
+        86,
+        101
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        702,
+        616
+      ],
+      "session": "20261126T172043Z-28860-debe9a13"
+    },
+    "live-8b8d068f9df5a8468f1e": {
+      "sha256": "8b8d068f9df5a8468f1e4a81cc6b1c6a9e40b737feba68792545cb1c6bd9b932",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1187,
+        79
+      ],
+      "session": "20261126T175957Z-29872-64316e42"
+    },
+    "live-2e54f44b72aaec0bc28e": {
+      "sha256": "2e54f44b72aaec0bc28e576dbee793bd068ccd97de5c63457836e4c39e85e185",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1456,
+        79
+      ],
+      "session": "20261126T175957Z-29872-64316e42"
+    },
+    "live-ae741fe09a7aa7f19805": {
+      "sha256": "ae741fe09a7aa7f198054e89e5d728a7a9a15864b032e7d11f569455dc0c4339",
+      "size": [
+        86,
+        101
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        845,
+        616
+      ],
+      "session": "20261126T175957Z-29872-64316e42"
+    },
+    "support-4e7342d77830c6ff154d": {
+      "sha256": "4e7342d77830c6ff154d4934e9d4d8cb97fb33d96e32d5136cab8ec1fd2cd927",
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    "live-62424782fabe407a6037": {
+      "sha256": "62424782fabe407a6037e7c20e80633552730f494922f43600987fd3a4bcae3c",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        649,
+        859
+      ],
+      "session": "20261126T175957Z-29872-64316e42"
+    },
+    "live-b696ae52f43382aaef18": {
+      "sha256": "b696ae52f43382aaef183c1b5157e61e7be3212b35b8e0a86e03fe8e42ca87e7",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        774,
+        859
+      ],
+      "session": "20261126T175957Z-29872-64316e42"
+    },
+    "live-02c634cf18db5497d1ee": {
+      "sha256": "02c634cf18db5497d1ee46ae022229b2b2c4ee24723d57bf0951d1b9af18387d",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1456,
+        79
+      ],
+      "session": "20261126T183904Z-8344-ff0b1168"
+    },
+    "live-25166e1b09cd40857516": {
+      "sha256": "25166e1b09cd40857516d89175d96dd58fbdafa5d7fc02692a817771d2b38a6a",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        918,
+        79
+      ],
+      "session": "20261126T183904Z-8344-ff0b1168"
+    },
+    "live-20e53f2ccea921982909": {
+      "sha256": "20e53f2ccea9219829095745e96340da4cec576436fc08ee6f2eeaf7f05123f8",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1187,
+        79
+      ],
+      "session": "20261126T183904Z-8344-ff0b1168"
+    },
+    "live-81adca1cfb062783563d": {
+      "sha256": "81adca1cfb062783563d62bbef57c8f10ddec5df0c99350a33fb4f4705a8611d",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261126T183904Z-8344-ff0b1168"
+    },
+    "live-ee4ff8090cafc680aab4": {
+      "sha256": "ee4ff8090cafc680aab4cd53dc66bc00c3e78a56dd41b5e46cbc094bc0884285",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        774,
+        859
+      ],
+      "session": "20261126T183904Z-8344-ff0b1168"
+    },
+    "live-bb1c306dfad851b72caf": {
+      "sha256": "bb1c306dfad851b72cafd2fd62c82239d09b8a4111ae1d6777709614c0a675e6",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        918,
+        79
+      ],
+      "session": "20261126T185734Z-28396-c704150a"
+    },
+    "live-3e00b3133e754acf3cd7": {
+      "sha256": "3e00b3133e754acf3cd7e649f00724316370e7d24c6c8b5efc9c92afc57ab216",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1456,
+        79
+      ],
+      "session": "20261126T185734Z-28396-c704150a"
+    },
+    "live-80120729291f5b7ab803": {
+      "sha256": "80120729291f5b7ab80342c6202452fce0002f1b935f29861d8827f692a2cf7b",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        899,
+        859
+      ],
+      "session": "20261126T185734Z-28396-c704150a"
+    },
+    "live-3e136eefd258be7ea0c9": {
+      "sha256": "3e136eefd258be7ea0c9a54af0e7c91cd9ffef9195bdcae20e8def15b4af82e2",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1024,
+        859
+      ],
+      "session": "20261126T191637Z-31996-bf90daf6"
+    },
+    "live-0dc2e505559419adc994": {
+      "sha256": "0dc2e505559419adc9941962fbbd2d6e20d8984760859424672cbd18564295a0",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1149,
+        859
+      ],
+      "session": "20261126T191637Z-31996-bf90daf6"
+    },
+    "live-c4ec13a47c43ca95435c": {
+      "sha256": "c4ec13a47c43ca95435c0fb3c7d6758bcd1a8cc3d44b9a0685705c366aebc654",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1187,
+        79
+      ],
+      "session": "20261126T195211Z-29932-727c1b5e"
+    },
+    "live-ccce68136758dc9361bc": {
+      "sha256": "ccce68136758dc9361bc63d6c7dc7eb4f7d4c9213e6f2f6646192e05110c9dec",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        649,
+        859
+      ],
+      "session": "20261126T202641Z-29536-1d7b7669"
+    },
+    "live-895c41fa079d165dd1c9": {
+      "sha256": "895c41fa079d165dd1c93c897eba71fb7a2f94627a8a3699deea2c6cca241a9c",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        774,
+        859
+      ],
+      "session": "20261126T202641Z-29536-1d7b7669"
+    },
+    "live-bba7cc073db0c480359f": {
+      "sha256": "bba7cc073db0c480359f47403245619f1800d808ec98cf5dd372aaaa2f707aa6",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        899,
+        859
+      ],
+      "session": "20261126T202641Z-29536-1d7b7669"
+    },
+    "live-7768f743163d848f80b5": {
+      "sha256": "7768f743163d848f80b562603b55c23b0006c6f0a28dd3cc13df56c497d65470",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1187,
+        79
+      ],
+      "session": "20261126T202641Z-29536-1d7b7669"
+    },
+    "live-0329434dab8b87412bff": {
+      "sha256": "0329434dab8b87412bffdcff651bfd8ed3e6ca348b73764132c255d004c41153",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        381,
+        79
+      ],
+      "session": "20261126T205637Z-33492-5d990fbf"
+    },
+    "live-2f3fad3bba36a0df2a4b": {
+      "sha256": "2f3fad3bba36a0df2a4b8dc6a092dd417760c345c072612c199f208773079474",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        918,
+        79
+      ],
+      "session": "20261126T205637Z-33492-5d990fbf"
+    },
+    "live-a72019bff129bcb8eac5": {
+      "sha256": "a72019bff129bcb8eac5533beeae98eb57e024eb9fd885d6c7ecbd380642ae7c",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        899,
+        859
+      ],
+      "session": "20261126T205637Z-33492-5d990fbf"
+    },
+    "live-bf1aaef218822e71f7ea": {
+      "sha256": "bf1aaef218822e71f7eac4e3cc3c37d510ec12fd7d91bb8560e496182333cbc4",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1024,
+        859
+      ],
+      "session": "20261126T205637Z-33492-5d990fbf"
+    },
+    "live-5cab4a4acb6c5e7c27b0": {
+      "sha256": "5cab4a4acb6c5e7c27b0439095b8c00b99a38ce77551dcf5e2d309250c32d8bf",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1149,
+        859
+      ],
+      "session": "20261126T205637Z-33492-5d990fbf"
+    },
+    "live-783ed322c810bdf0aa12": {
+      "sha256": "783ed322c810bdf0aa1209f290913a8ff50d82058611e65abe8090f30fdf84a5",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261126T221133Z-34704-3d695276"
+    },
+    "live-3d58b1c14a0bcc4a72cd": {
+      "sha256": "3d58b1c14a0bcc4a72cd9434e2b95949bec6dfa8f98bcb16b7bd6bf6fd91327d",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261126T221133Z-34704-3d695276"
+    },
+    "live-0af3d79688dbdb348b29": {
+      "sha256": "0af3d79688dbdb348b29065da13173e8762483a337bbe4389324210216c804e9",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261126T224227Z-32824-478c9e75"
+    },
+    "live-cdad4945b3ce48232d66": {
+      "sha256": "cdad4945b3ce48232d6692df373b73c6488bb34e582153823b8bfd1433db4e8d",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        698,
+        350
+      ],
+      "session": "20261126T224227Z-32824-478c9e75"
+    },
+    "live-2c9172fcea3fbc18e39a": {
+      "sha256": "2c9172fcea3fbc18e39a567d234f189adf7fb20a15006503572e021dff86ee19",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        989,
+        350
+      ],
+      "session": "20261126T231157Z-33696-ed81e03b"
+    },
+    "live-efb4f03802bbcbd690e0": {
+      "sha256": "efb4f03802bbcbd690e0a2e6067de794bd1f4dacb6a4e6e0b038c5604b69f31a",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        524,
+        859
+      ],
+      "session": "20261126T231157Z-33696-ed81e03b"
+    },
+    "live-bccb5271899c7751e197": {
+      "sha256": "bccb5271899c7751e1971533360254cea06e200dbb0473cbe71bccf2e0dfb0b4",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1024,
+        859
+      ],
+      "session": "20261126T231157Z-33696-ed81e03b"
+    },
+    "live-53650f8d73a5ea60c6a1": {
+      "sha256": "53650f8d73a5ea60c6a13f91cabeb390d8a409e163cb97a510d2f6e55e834925",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        918,
+        79
+      ],
+      "session": "20261126T234200Z-34008-de397c0b"
+    },
+    "live-046921a03ac3c02b7030": {
+      "sha256": "046921a03ac3c02b7030a5374ab0ef623636dd609cb41148f4064a0995659209",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1024,
+        859
+      ],
+      "session": "20261126T234200Z-34008-de397c0b"
+    },
+    "live-3d90eef95df4766ea73b": {
+      "sha256": "3d90eef95df4766ea73b4a3b9d85d1ef590f88c972c098fd0313c163f03f159f",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1149,
+        859
+      ],
+      "session": "20261126T234200Z-34008-de397c0b"
+    },
+    "live-e155c337576f50181058": {
+      "sha256": "e155c337576f50181058fe4314821a47dbff465503fc00d19198f4106d367625",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        698,
+        350
+      ],
+      "session": "20261126T234200Z-34008-de397c0b"
+    },
+    "live-6cc804ce648c40847d6e": {
+      "sha256": "6cc804ce648c40847d6e8c914e8610dc2a1bf443e2afbcd6d38d56d8386a1fc6",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1187,
+        79
+      ],
+      "session": "20261127T003429Z-35128-e93bfe10"
+    },
+    "live-ed975f4947dfe51de2ec": {
+      "sha256": "ed975f4947dfe51de2ece14cf5f68fb05e66843728da19be37ff393a1b373781",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        918,
+        79
+      ],
+      "session": "20261127T005504Z-34528-548d0463"
+    },
+    "live-906686a3fa3f93443965": {
+      "sha256": "906686a3fa3f9344396524a1a299417c4b42f3055b14acd056cf8d6e33fc000f",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        698,
+        350
+      ],
+      "session": "20261127T022039Z-36440-d8adfad9"
+    },
+    "live-c9fafad476fadff9ff69": {
+      "sha256": "c9fafad476fadff9ff6982a934c2396189c0ba15dfd0374c104920e81f77a17e",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        846,
+        350
+      ],
+      "session": "20261127T022039Z-36440-d8adfad9"
+    },
+    "live-603d2d0998c00d3beb8e": {
+      "sha256": "603d2d0998c00d3beb8e68f249b8d3e0e0f2bf7d9fdb5468a9fb395cd303ed73",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        774,
+        859
+      ],
+      "session": "20261127T030832Z-6284-bc9e7796"
+    },
+    "live-e6a1d345d9d3870a4dae": {
+      "sha256": "e6a1d345d9d3870a4daed653304dec95c1f56a9ed88a02770f52c0b3e0d93b42",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261127T040310Z-31416-9479eb4e"
+    },
+    "live-d54e77807165e2228951": {
+      "sha256": "d54e77807165e22289510f6fb1d25c38287f4007b18d5f0af4de74e695ab8c31",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        846,
+        350
+      ],
+      "session": "20261127T040310Z-31416-9479eb4e"
+    },
+    "live-0103d8a16004fabfb873": {
+      "sha256": "0103d8a16004fabfb8736f00e165fa1f67e34032e61f8c680a3ea0e9368e2810",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        989,
+        350
+      ],
+      "session": "20261127T040310Z-31416-9479eb4e"
+    },
+    "live-67497bad3861b2dbe5b0": {
+      "sha256": "67497bad3861b2dbe5b0734df1afe64061941f62f4af7ef532f3944d9f9694a2",
+      "size": [
+        81,
+        107
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        399,
+        859
+      ],
+      "session": "20261127T042334Z-30300-d491f9ef"
+    },
+    "live-a54d86920faedb447689": {
+      "sha256": "a54d86920faedb447689b4bb3e331453bedbeb833894bf81a18d823c0cc7a1d9",
+      "size": [
+        85,
+        108
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1133,
+        350
+      ],
+      "session": "20261127T042334Z-30300-d491f9ef"
+    },
+    "live-12ebb7d120672eefe43d": {
+      "sha256": "12ebb7d120672eefe43d2ad19f83df6a73a578e89b9d4c37b500a5219ba0d6a2",
+      "size": [
+        86,
+        101
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        560,
+        616
+      ],
+      "session": "20261127T042334Z-30300-d491f9ef"
+    },
+    "live-949d5eb31bac217cd5bf": {
+      "sha256": "949d5eb31bac217cd5bf4df2a53942e358d3c5fe52d7959527b6a8324ae382f1",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        1456,
+        79
+      ],
+      "session": "20261127T044851Z-35984-43beaf97"
+    },
+    "live-eca2c00f5083e6ce5de1": {
+      "sha256": "eca2c00f5083e6ce5de1a5549e0eed871d361a5c6953358ba699eb1874158a95",
+      "size": [
+        222,
+        242
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        918,
+        79
+      ],
+      "session": "20261127T044851Z-35984-43beaf97"
+    },
+    "live-6ee2cb8db37ccc867128": {
+      "sha256": "6ee2cb8db37ccc86712812a371e691a11e77b94af93d8eedd0eb42dfe3c5a5dd",
+      "size": [
+        86,
+        101
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        702,
+        616
+      ],
+      "session": "20261127T051132Z-20644-74f35b44"
+    },
+    "live-795331c2842d5f49bf11": {
+      "sha256": "795331c2842d5f49bf1158a9668b9da4cc3bd1f19fe5f6ad896f5d31d0319e44",
+      "size": [
+        86,
+        101
+      ],
+      "frame_size": [
+        1920,
+        1080
+      ],
+      "frame_origin": [
+        845,
+        616
+      ],
+      "session": "20261127T051132Z-20644-74f35b44"
+    },
+    "collection-s2-4.7-1-1": {
+      "sha256": "5347524a51e1c28a16a781cc2672df8c513ab958c229d6a24d0713da56ef3880",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 1,
+      "collection_review": 1,
+      "frame_pixel_sha256": "37cac69aa1a9189354addb70707f36eacaa870533d2b642940d9dac0fe41fb3b",
+      "crop_pixel_sha256": "6889717aa9f2e3bdaa1e2016b9ffb7e2bfbc7575b5bead42cd239c003a4c928e",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-2": {
+      "sha256": "c5dcc0435a9f99db6d09acfbd26e942a2e0c1d40b8c315a5b4262ac08155dccd",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 2,
+      "collection_review": 2,
+      "frame_pixel_sha256": "a910388d511ce98aa7c89ad2856f41ea2bc67dcb5513536d1c574c7b7282874c",
+      "crop_pixel_sha256": "b75a032b50f9f5834c1ea0157037f0cf9e56e74d66ea5eba38ec1d3f0c2371df",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-3": {
+      "sha256": "6981d1bf702b3b222634e3ce41cfded881369225824543cacb54a0ff79780404",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 3,
+      "collection_review": 3,
+      "frame_pixel_sha256": "ca6e7d9d152488b0b628fdb9242285c7a3e8a97df54ff8275f4146b119949727",
+      "crop_pixel_sha256": "066d5d6a5a57f19ebdb1a954e41138183ec3fd5305262c36499188981ed23334",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-4": {
+      "sha256": "1cb5a7784c8c3a6868479d98c1e02a4fcb7f7012d3f9c7b45535f1b9a130dd71",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 4,
+      "collection_review": 4,
+      "frame_pixel_sha256": "fccd3ade230920a0b8d3a907a0230545d78ba4c7ecd966e99d65c88c5b925f18",
+      "crop_pixel_sha256": "989e02e481fab3b305d737d3963da249ca4aa5d8d28ebf9be0a7f6bca9676fbe",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-7": {
+      "sha256": "e92a0fe01ce72e8069cc61f1c7c9d42277f93464522df62489c69f5880c5b3d0",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 7,
+      "collection_review": 5,
+      "frame_pixel_sha256": "d73fc0bbfb00f50393725f2e0c2ea6a0ebc0dc5d46e15d9b2a1938572077db0a",
+      "crop_pixel_sha256": "c5ea3210561cbf4143fabf59b8b25b9d2d9883f05ee04be82495decb62d98eaf",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-8": {
+      "sha256": "e92a0fe01ce72e8069cc61f1c7c9d42277f93464522df62489c69f5880c5b3d0",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 8,
+      "collection_review": 6,
+      "frame_pixel_sha256": "d73fc0bbfb00f50393725f2e0c2ea6a0ebc0dc5d46e15d9b2a1938572077db0a",
+      "crop_pixel_sha256": "0cd1f9572ae61767887e235e6acbfc4bddef7345bc48519536ed289a75abde30",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-9": {
+      "sha256": "e92a0fe01ce72e8069cc61f1c7c9d42277f93464522df62489c69f5880c5b3d0",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 9,
+      "collection_review": 7,
+      "frame_pixel_sha256": "d73fc0bbfb00f50393725f2e0c2ea6a0ebc0dc5d46e15d9b2a1938572077db0a",
+      "crop_pixel_sha256": "4ed9f4cd68057d4a142470688847ba6e18291c912beaa76726cd3f882e6f19c7",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-12": {
+      "sha256": "ec82e2ead744a3c213a0c994820346234f3705a8e6dab3b3d5b952fa2cddd446",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 12,
+      "collection_review": 10,
+      "frame_pixel_sha256": "4b54fd9679547440ffc883d0c87f079afe8a46ca6c7ea1058b00b10fe576ed53",
+      "crop_pixel_sha256": "1d6b525ee47bb962c7fa2f140ee85ea6a20f69d185c42deb0a1051e47055ee01",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-13": {
+      "sha256": "9f56ebdb51a7c21c8e70cc4d30b36c4b59fa2909e34662c11e5f4334af0a7c70",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 13,
+      "collection_review": 11,
+      "frame_pixel_sha256": "567bc345146c8354c003fedee087e3229a820ba0a3279f877f5176d469bd157d",
+      "crop_pixel_sha256": "29aba9da1392915864a2fc45ef04b065152a725e527344d20853c2ec162040ad",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-14": {
+      "sha256": "60efee8cea12fcab0b3270450ed71d0ace1450ef7b47950c469d8032e452df8a",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 14,
+      "collection_review": 12,
+      "frame_pixel_sha256": "5c383fce1403f22d17a3417aa71d749d66e4cd32edf4e1b053b8dd15eb32b8de",
+      "crop_pixel_sha256": "df83278d586f38926a46c2fd344fbd26878cdf461aeb55e3e1fac174ff0b9594",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-15": {
+      "sha256": "fabf11e6e56d18ce2bdfcf9060f0572bee23d8d9fe8aaa064f42e5bd8b00fb78",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 15,
+      "collection_review": 13,
+      "frame_pixel_sha256": "3c75088f6a5da4b9bda592fd0a5114cf71b3f0b857cf0254510839b9e825cf86",
+      "crop_pixel_sha256": "68beca58b6e822a4c89a1b114262e395a1e78c597a4192266b7615667edc0539",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-16": {
+      "sha256": "7c1426e29d719407c315254c4968fe1073c5906e465f92bbd699b7abf79a3599",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 16,
+      "collection_review": 14,
+      "frame_pixel_sha256": "e1b8f569319b9fe7c3a502728c29b4d2f5091b8ae434adbd4e67a54c142ac93e",
+      "crop_pixel_sha256": "c794458a93bc76a0d78af4220fa2769a0a42382124ec6765ab84b5cd2f9e0418",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-17": {
+      "sha256": "701cff7fc860622d86802f6b99307e5a571f01e54ef3969354f8273efe5d1b38",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 17,
+      "collection_review": 15,
+      "frame_pixel_sha256": "8791cb86490b188fc03948d8c0acdbba9789264087ab46bc1ad793e7d758551f",
+      "crop_pixel_sha256": "c67c4a87ac52765318ce3b5c6de2fda7b8c78b2b627348e953bce005631111a2",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-18": {
+      "sha256": "70f82c26b6882ba0d5723448b956e8e74c67e2ae4f9550358dc48d02be13e71e",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 18,
+      "collection_review": 16,
+      "frame_pixel_sha256": "33fe81620b4d2ff5b680e6941000531a740989eae9d1da8bcd8a564fddb6c656",
+      "crop_pixel_sha256": "b52156f9b482ff5ee0486f3fa9e639c41eaffa1ac97debba53856190d6b02370",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-19": {
+      "sha256": "49d8dfb7aea493eac3625af7548233d67eba387f63214632208c07fd59a9613d",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 19,
+      "collection_review": 17,
+      "frame_pixel_sha256": "29a59f9436ec43122ec8b7587789126d9e6621642857dba784b898fbe69c2f7b",
+      "crop_pixel_sha256": "312c0aac8211d7a5f11ff44288b50c2c4c2d4367df487b498f444e73a47098ee",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-20": {
+      "sha256": "505adb8de974b94db27afb464a95a3efe68c97e74d7c890f893869ad0ddbd1e6",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 20,
+      "collection_review": 18,
+      "frame_pixel_sha256": "90c08901f7b61f839df11966a442ce2e3305d83214e55c700d65d2beabbd7055",
+      "crop_pixel_sha256": "bf08cd67a84c545d399bd8525b3a43de269c7d336b8e9f6d9972e11244b42962",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-21": {
+      "sha256": "b5f827b4f5e446c4744716002f9cd94a604e237a10c7fd648ecea379ea8caa59",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 21,
+      "collection_review": 19,
+      "frame_pixel_sha256": "e2660733c3d25bc9c1a5105c8cf71c28db5f13b4dbab2714463dd3732a1713a5",
+      "crop_pixel_sha256": "54d77c6f731d75479b49dae02f2b09da1399b75c26a12367583372183833ff80",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-22": {
+      "sha256": "313b0feba716999251c5cfcff1c2da29396ddd2116d1de975bb9ac6304d44c20",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 22,
+      "collection_review": 20,
+      "frame_pixel_sha256": "26cc14c65509679b07ef9a0526d2854e6cc9bcb04bdc01e4f877a2d8b87c7d2e",
+      "crop_pixel_sha256": "42af6518b5e4cfe1300defaa8f905c21e703ac68b35d15255e587be6a8d43921",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-23": {
+      "sha256": "5d565b45684a70148643a5c19bba414e976dcc08193fa1ea02e911b9b21a6a8f",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 23,
+      "collection_review": 21,
+      "frame_pixel_sha256": "ec08cf8bdb1d63873b455e6f218f78233bb9cc4f44774a405c60f5f49aafa284",
+      "crop_pixel_sha256": "76722ac4a08492503f77b08788d25b7d4de04a19f75bfe22bf32531d69adf2cd",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-24": {
+      "sha256": "c381ff2bcce17bb11620c62971d3bdd4a0d331f5afb24d6816426c95c07fe8fa",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 24,
+      "collection_review": 22,
+      "frame_pixel_sha256": "59fd8f63b0ec7464dffc21f0b6bb6787f566ca9f56b94dfbf1aa9650a02a8557",
+      "crop_pixel_sha256": "defd611f5cfc013ba433c481b87f9f245a34c1a870bc287be5ea811da26461ab",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-25": {
+      "sha256": "f2b328d74ea84b58bc4084b4895912bea79c11dfffa2ff7c0641912074273adb",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 25,
+      "collection_review": 23,
+      "frame_pixel_sha256": "933955303cab8a57749779475197cb56f3f8b60713cef3929f78484605094c98",
+      "crop_pixel_sha256": "52cd41ccf82a54949a16238ab65b2bc6b1a55468cc09720e9ee60bc8bc343afa",
+      "independent_observations": [
+        5
+      ]
+    },
+    "collection-s2-4.7-1-26": {
+      "sha256": "f2b328d74ea84b58bc4084b4895912bea79c11dfffa2ff7c0641912074273adb",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 26,
+      "collection_review": 24,
+      "frame_pixel_sha256": "933955303cab8a57749779475197cb56f3f8b60713cef3929f78484605094c98",
+      "crop_pixel_sha256": "9e3022e3c2c2fd2a8adb8a896c092e4fa2ac4cb825be4ec9f9d9c31acd17cf46",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-27": {
+      "sha256": "5ad31e373b6918c628289a24d30e282d6fc82e456741e1331fe86cfeecead464",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 27,
+      "collection_review": 25,
+      "frame_pixel_sha256": "c7f77b6cab20cfa048da3d17bc4ed8640afe6ee8075ea30effd7bd960845ca7c",
+      "crop_pixel_sha256": "6b3c052dbbe3d5936e5800d4b4d9721dbbcf987358e4da05480548069169566d",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-28": {
+      "sha256": "068f139c98545cb5a88d14b849e46345536302537f680f7bfbb32574867f940a",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 28,
+      "collection_review": 26,
+      "frame_pixel_sha256": "475ae83d6fa66e3c5068f00a6bdf2f48c729fbdb3318dcb42ac54d1b2c477da8",
+      "crop_pixel_sha256": "84bf94f2437d44571b55ef27e06bb35f35446b58f8b4b3ddd4cb8e78749c09a9",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-29": {
+      "sha256": "eb8f7945f5635787909b0bc91b2c4ab316f04ca921c119f8667e1a21b1ac2e9e",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 29,
+      "collection_review": 27,
+      "frame_pixel_sha256": "ad0c22399b76ca50de1a7fb88bb78c6048eb80b5c411ff49ad68f29bc3cbd464",
+      "crop_pixel_sha256": "8abc392f1579f8617d15c0d2150a70476cc135b47eb200f900181f92c4a40e0d",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-30": {
+      "sha256": "9662750b6859ac6ababaf5d4586d7f41bdb5f6f380546ef1636a741b0d5aca24",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 30,
+      "collection_review": 28,
+      "frame_pixel_sha256": "a979e9541c1d9bf07747da4cc0df78295b792d66d98dcd47b713f44331466ca0",
+      "crop_pixel_sha256": "f1264fbb3c5cc072cad3d0135b66d5d164e75bd47bac0cbba837976b491bfcee",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-31": {
+      "sha256": "9c200302a06c19f20a023dbc49050e8b5c02731d8f08d94e6c72d0e28b61ebdd",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 31,
+      "collection_review": 29,
+      "frame_pixel_sha256": "922506803495c973e68a6e633e9de7e8638db2572f6d99c540ca99239615f515",
+      "crop_pixel_sha256": "e30331e97e18353a143a12e34ad88a00988699ae3a7e3dd26337bc0d1ebed51d",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-32": {
+      "sha256": "0ca5c0724717c294d2646c725b34c800faaba9414c2ec962bb5f225b99ba2c1c",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 32,
+      "collection_review": 30,
+      "frame_pixel_sha256": "a5f5c9012c1279b91783cca530c6a849251ab6818709d266784eb93466972f50",
+      "crop_pixel_sha256": "a3563006cea4be5aba43d8dd61b0325ad77366051c8546865b15b814def7f91d",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-33": {
+      "sha256": "11754f1b8229d1b905bcd3756e871a733588b331e05aaf765f9885c71961b460",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 33,
+      "collection_review": 31,
+      "frame_pixel_sha256": "28539b1babd03a90871e4b33bc2e63331c3f2bb56887bd7370b288276190e918",
+      "crop_pixel_sha256": "0dc8b2cf5eb713e4e4c2dc48d5841a2f88c6508028838e226a650e2749bbc952",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-34": {
+      "sha256": "3f15ef80373015512509e754fb37f91d3d6ccbbfa663c99d82ee66581f717494",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 34,
+      "collection_review": 32,
+      "frame_pixel_sha256": "84fef4b6d3c3cf855ca411f8cfdf181bf3ba86bf495862fe7925f5094ff35ff0",
+      "crop_pixel_sha256": "d185593b17974837d802d75cf84965cdb76df128bac77e505817e5d18755b1d0",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-35": {
+      "sha256": "ed5a0905397b2ac1efe413e94a5d56251b7534d455097ec8cb822f7fa0b46651",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 35,
+      "collection_review": 33,
+      "frame_pixel_sha256": "0cce65f2dc38ef858a586741829e39b51123fa8be3fb21df661ce1710ec9b10a",
+      "crop_pixel_sha256": "ce595569f3f75e3566f3a65b0199807c103783d7cd8dc1ee299eef1e49fc4104",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-36": {
+      "sha256": "9efca16957a4c76bb4442ff2e8ca23b89d2506f379db2db8ba4f92149adc6bdd",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 36,
+      "collection_review": 34,
+      "frame_pixel_sha256": "b6448f93e60a61b7f229c60985d8485abbd04dd84c9af57c56199a757c41e1b1",
+      "crop_pixel_sha256": "31796a2991f5c23663b29168419dc43b45692a0677f9ca69ce2310d18df1f73b",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-37": {
+      "sha256": "99cf1c1afec5e2da3fcde39524cf5618aebc11c513d5ad7e8494840ec641eb5f",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 37,
+      "collection_review": 35,
+      "frame_pixel_sha256": "2c2e6ec8b6d5b9f8459acc88d017b060ecfd500cf3018f96db275d482dda6a53",
+      "crop_pixel_sha256": "aa6d3a26761528fd2ee1e66c3f53cd6122223e2d0f6b64656424b59391a3a863",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-38": {
+      "sha256": "10032dc7e76d3950ddebdc6fbc670dcbf9df44dbda64baa79d717046e614f593",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 38,
+      "collection_review": 36,
+      "frame_pixel_sha256": "d70df7c426438a080dcacb2fe219bb8c47b35375627864eedc0040dcfd214961",
+      "crop_pixel_sha256": "a3d622c107ccb06a2b80fe153595077f1b8f0839912996e6bd462616a5ca8894",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-39": {
+      "sha256": "e92e8336b6ec32e9ae33fc01a6cc7d1c8679d3d4a6538124494a8a29ec34b510",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 39,
+      "collection_review": 37,
+      "frame_pixel_sha256": "6904a9ccca1aec79f1b01eaf9c70ebaffc5055313a76cf22233b2d0759defe76",
+      "crop_pixel_sha256": "fd53ea78a84ca601dcf4051ad6d38d7e92c5dce537aad9b78de4468b6348ca55",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-40": {
+      "sha256": "527539a7d41375233ddf989dae61f4881e01c897365e6fc62b1e246973834568",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 40,
+      "collection_review": 38,
+      "frame_pixel_sha256": "f22ddc92ba5bafa8ef56d6b8fceca7fd152ded5b33a40be14e055724d2d6941f",
+      "crop_pixel_sha256": "30854b5da8ed274c2e4857aff9056be0136e50dc8b50a21042b475d27b982b87",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-41": {
+      "sha256": "fdb632ce725f8ff0e5942a66a7ef27eedefd58a0ac905a01072c5a2339841a32",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 41,
+      "collection_review": 39,
+      "frame_pixel_sha256": "d379ff9a8fb450d4c8fa2355d6acbbbbbeffd10144d53703949d76ad4e20191c",
+      "crop_pixel_sha256": "9f2adb269267e3c951636e990102af561458dcf01745be3a6dc1d7a69b000cb0",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-42": {
+      "sha256": "8dbaa91633a616d0519ef5e591b5cca6c9c37625285352c6f584211d47c06742",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 42,
+      "collection_review": 40,
+      "frame_pixel_sha256": "a2bd33f495cb6ab98527548cf35fdc74e086e9c4d29060e02d315bdae8ae86d0",
+      "crop_pixel_sha256": "cae652e8c8667b2cd7840e6834854e370aed5c1f36fbee847debe78fae9d7b1f",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-43": {
+      "sha256": "214731d3fbaeb6cff3fe9191f883d8a54e920e4b6267686854da3b18538c7cd0",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 43,
+      "collection_review": 41,
+      "frame_pixel_sha256": "1de59b9069302e446f3627fcfd6030d398418357cff7ea330b4e8c78059bef79",
+      "crop_pixel_sha256": "c817addb6980129d4bffa52d821d87f61a6d95fe337eaded5369fe612e0e45b0",
+      "independent_observations": [
+        6
+      ]
+    },
+    "collection-s2-4.7-1-44": {
+      "sha256": "81daee0b621425fd96d28633033252d8738888d8f31e43f956601a24294c95ac",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 44,
+      "collection_review": 42,
+      "frame_pixel_sha256": "75c4c547d9994c60b4ce2f2b34708f90cba7b049f8528f7fb910c6145fab292b",
+      "crop_pixel_sha256": "a56c0a12437cf52052144e09bae61f33f26530b18bb36b1e86641c189b8a85ce",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-45": {
+      "sha256": "ee97fbb254138ab8254093e28232de375fb658f7cfb9aa035058516e4f74db7c",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 45,
+      "collection_review": 43,
+      "frame_pixel_sha256": "b17f2362072b748e3e6938f06c2312f7c98a00c7eec0b37b93c4121e94df47f4",
+      "crop_pixel_sha256": "76e189f42b5742cd42bc90ba2163feac00e50a9ba5586f11d7deae022d83c943",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-46": {
+      "sha256": "d8535939a4d4b5b8bc07293a9940ea9aa26d68a97767c3d20d372fcdfd7dbdd8",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 46,
+      "collection_review": 44,
+      "frame_pixel_sha256": "b1541591ec36b2d5af6f2363b9922b2b06b086f8a9a706921979ad16b14404a5",
+      "crop_pixel_sha256": "a54634c601d05c94ddc34fd29171f5185d815399b51f2cee217b9161b098a494",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-47": {
+      "sha256": "df763e28746c762a8c76e5aa4e4e47cdc196d10c5c59a61a82daf01df73620e5",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 47,
+      "collection_review": 45,
+      "frame_pixel_sha256": "faae2b367da9564edcc875192d26223710aa2fb9382e8940851d10383db0e0b6",
+      "crop_pixel_sha256": "3366652a3de94a13b358934192acbde6631cc7d2732efafef4d3cce33e80576d",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-48": {
+      "sha256": "008712066966147d70b176703eabcbb090017a70b3347ff77e21a15397a3aeb7",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 48,
+      "collection_review": 46,
+      "frame_pixel_sha256": "ecaebc156b7368da57717175b934c65979991b9bb3e2e73a2cd9d6f3db385bf2",
+      "crop_pixel_sha256": "196275fc3d8d75006f183b68c4d6e722c0c2dde45133810d9da3b2dc3b02c443",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-49": {
+      "sha256": "e3f8d2e232ded930ef047c308de18a9e8684e03a1837ff945daaec30bdec1d47",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 49,
+      "collection_review": 47,
+      "frame_pixel_sha256": "8d8bbc1b7ef68fa80cddda0543a7c9e307667dcb5d67db4b0dfff7ad18402db9",
+      "crop_pixel_sha256": "e8a5e71056fb84d2e05a2963fbb3ee441ae6b577089f7053cab1eb8ebde25b00",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-50": {
+      "sha256": "dbd8639859d373d1af90d844778def5d659421791cc492301a4ce75926b2f826",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 50,
+      "collection_review": 48,
+      "frame_pixel_sha256": "9692a97ef9ee8652a74e9fbdf08c2e2a31484d7f8a157de41bd016173bbc90d9",
+      "crop_pixel_sha256": "279ee62fcf05d6de835a0dc577c181b56009e6d438562ebd68b79c1d07e3ce74",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-51": {
+      "sha256": "905660614fa42b5cc10c1138b087056e89ccfa7eac5bee5afee9ad3e1206d62d",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 51,
+      "collection_review": 49,
+      "frame_pixel_sha256": "776065e12f6f8446173f46a50b98c88b4180c77a8fc7f044419c869cee0b9e27",
+      "crop_pixel_sha256": "98217c0c8f68af03592d55a3f7e9e836364a7d0153e5502c1ff0ef9254658cc8",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-52": {
+      "sha256": "77c954a4058b4593c1211c9e2f5d79467968f0b558cca2f7fa3b6fdf21e0caee",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 52,
+      "collection_review": 50,
+      "frame_pixel_sha256": "b3e7fed86cc2d6e3fda6743e5bed3b352c32a6c107081a0e9fa6046c17ed7508",
+      "crop_pixel_sha256": "5d0e3a4cc8337be2f8b4e8c2efc7bab9d5d7f958ad81acfe23a8bfa2736ff704",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-53": {
+      "sha256": "8eae11b2f3b348720a4a8bb6957fe27f7e498a9755fedfb6b3c6ed34467d7654",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 53,
+      "collection_review": 51,
+      "frame_pixel_sha256": "a5ea334b379f2653aac8176680a6381c006d6191fe5df7cc13a35486b41d2da0",
+      "crop_pixel_sha256": "f6d1d69dc53c0de95e5bff480cfab367547208c9e0512542ece74cbfcaeb03f3",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-54": {
+      "sha256": "db41603d9702acd6307541172352453760520e867198c28e41cde0bc99a356d4",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 54,
+      "collection_review": 52,
+      "frame_pixel_sha256": "8d4187b92ac3646de7675362ee26d1c2ca6429d54b08029c0efbdd890c5dd935",
+      "crop_pixel_sha256": "9ca9e3b8d47aa768e7c21b89a1c81f64697b3d501cca92b7b587b5eb649385f8",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-55": {
+      "sha256": "5014c7c17f3d4d56fd19812b37b68707f75920c434ecbb7a2fc57f77bd998381",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 55,
+      "collection_review": 53,
+      "frame_pixel_sha256": "9c54d33b398ff6d21d5d2c4e5da55e72d8c7e7ed7827d009c15890529d7471a5",
+      "crop_pixel_sha256": "b124022b730e51feb55b4d6f8088527a38e1c72c41be70a554e80ee12f273eb5",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-56": {
+      "sha256": "8e26ee0f404bcc1fb555349af24b6b4d7a64a9c7ce4614daec7268b4deecec65",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 56,
+      "collection_review": 54,
+      "frame_pixel_sha256": "ffd0b18d69e55ad5f1dac7c96eef75d6700549d84d81d2713ec31d712a63fce8",
+      "crop_pixel_sha256": "55f92202f2d237fc5435033dd2574dc3f6d8c84da0dc1305df3df1e355b757b6",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-57": {
+      "sha256": "db6768dce4580d5be5d27069a026274a686e7018b92371812ea0c139356352d1",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 57,
+      "collection_review": 55,
+      "frame_pixel_sha256": "a23600f72383fa55c309fa266929226e8bedf4efa677de616874b96f9873700c",
+      "crop_pixel_sha256": "9926d901a6f008f3fecfb928b860e338b87c97e3e81ab3323f6ae9c50a1cd65b",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-58": {
+      "sha256": "a1a8b9bba4b25544c741a767a477ff758ea44364b88ec76e9a2ea84211ee24d2",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 58,
+      "collection_review": 56,
+      "frame_pixel_sha256": "f1ebf83dcb3472e038ec0afecdb8bdb9a87270b3bc029dcc5d98b31a333898c8",
+      "crop_pixel_sha256": "489b69922aecf9705356ba8eef355160e02d6bc4995adbd3ef9c615f9f3fd2d3",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-59": {
+      "sha256": "9a303867a9a5b19678aa32ccd1c84d5af1c3d6be20b09b61e4485b089782760d",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 59,
+      "collection_review": 57,
+      "frame_pixel_sha256": "5b57b640cc161d271dfbd7e2274a2546a373037ade6e90ec29dddb57379498a1",
+      "crop_pixel_sha256": "27430fdb8d8a4bd877597839959ab5e28a3b965150e74ebd1c5209a509d025f9",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-60": {
+      "sha256": "b89cfe9e6b00a5191dc6f76e159daed6d318d6d6abee214227e1ffc6c8e1959d",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 60,
+      "collection_review": 58,
+      "frame_pixel_sha256": "421d2b39be114ec5a867ce9fbdedf33b3c39f1e9a0ab7f3e2ab12e532eb82c11",
+      "crop_pixel_sha256": "6ebb7f4d6d29ac9fef2d2d62fb11b124e6b24b72be1a99c42c250cc910933faa",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-61": {
+      "sha256": "fc608bc91769ebf5af9ae471b74f674188fc440de4905c828d157c79ae38a3b4",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 61,
+      "collection_review": 59,
+      "frame_pixel_sha256": "795189b1029e176e9172c9c5ae6848a2f58d570efbf5ff10c5b4b52cd5d3e824",
+      "crop_pixel_sha256": "b43c8040ce4bceadd7a09d7245665635a34171442a55df40e59ee0ff950c3989",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-62": {
+      "sha256": "d44550691726ed8bcb223a698baea43223256539737d5a041b11361b7aab8467",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 62,
+      "collection_review": 60,
+      "frame_pixel_sha256": "6e0e8c9e4cfadc785cd820dc4c2e88a044b5d6aaf3cf759f7737e1a44e87dfd0",
+      "crop_pixel_sha256": "783d717d0571820b926cd3b828f9d30ecdca7df29be39e5336fa2f5168fef397",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-63": {
+      "sha256": "1e3602dd4ad5462276a3858d05e31443c9445c45187ea3daf334a474862ce9a7",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 63,
+      "collection_review": 61,
+      "frame_pixel_sha256": "d717608bdcb2f12bcf8af2f64bdfa30d00c55ae7b480fd1c7c80098beaef6967",
+      "crop_pixel_sha256": "19179cf8170457ad5d56a2465c2d53141993a5dfde42e82efbb35a558af6e68e",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-64": {
+      "sha256": "31bad16d85db39ab89c471ab84f4f13ab6e2424a1bc7999eea022036ecaa9d0a",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 64,
+      "collection_review": 62,
+      "frame_pixel_sha256": "dd455cd0cf39afca766cc6b3517ef3997f8da16354d108fbd049521a845d0694",
+      "crop_pixel_sha256": "1f825a56213e0b9f81a22293581685aabe5ba793b95823650d11f038f5e5badf",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-65": {
+      "sha256": "4a08edbda6eb42105cc90aaf6841039f5091b73554d3ce4a3a83ee885baa6d54",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 65,
+      "collection_review": 63,
+      "frame_pixel_sha256": "2bfd4c2c4692bfa7f93714e41a970fa0dae61988fb8be9b007c2db52cd0b070a",
+      "crop_pixel_sha256": "367b03ecbdb7a11a2c5f4e28320ea5c1b924a301d29330b2d56aeab4625dca4b",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-66": {
+      "sha256": "07ec2eeee5c0f09f710d3dffc77efa0fecfc3e5f4b02aade93f7d9866758640f",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 66,
+      "collection_review": 64,
+      "frame_pixel_sha256": "d16a1af154367bf7d6553a8078b3970aa495d122534a3708a27fb61ecdc282e9",
+      "crop_pixel_sha256": "fe20d1e4ac1f45244959f1fbccb5ba878bd2fd70145c37bce759fad3408591f7",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-67": {
+      "sha256": "c40a9b950fc657fca89176587f5073f3acf39a64fb1e3725b9f242995ab87dac",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 67,
+      "collection_review": 65,
+      "frame_pixel_sha256": "85b6f947b9414785758e4f8c5d432f157b05ee95012c556d29a0a08baa86104a",
+      "crop_pixel_sha256": "58e4ec7275154e092c925f96e5ac2ac7210e8c1e9508292ddf6e44153aaf44f4",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-68": {
+      "sha256": "b7e549448ac5dd19d93b98db138cd504e309b84ba2e772d8f8bb6ef97e7945df",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 68,
+      "collection_review": 66,
+      "frame_pixel_sha256": "5f3262ac404a795215afa057080a149f05105d7a20179a22aeb15da8024c239e",
+      "crop_pixel_sha256": "3171abf20d13fec3ad8821239a3eb11cb8e9be1d2bc040f2260c0735db7de627",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-69": {
+      "sha256": "628d53fb18b6a4bf5365bcdd9c12d02b48f803f2a676c5f2ed0ad743bc59452a",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 69,
+      "collection_review": 67,
+      "frame_pixel_sha256": "b503fbce029a05d408e1c1e4f3bf8bb685020340491b13c6d63f73c817771b47",
+      "crop_pixel_sha256": "180c7d9390edf07fb914c47b3ec98ab26ed73737d189a3cf57f1d1f328e0426e",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-70": {
+      "sha256": "59124f381c3c34f94fc2be3115ba2911b3ba3f109695b0888bd3eaea6dc38c5e",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 70,
+      "collection_review": 68,
+      "frame_pixel_sha256": "6ebca626f01fafde06fc02f34404a71df90313abd78b9507b411c0aed4ad6bcd",
+      "crop_pixel_sha256": "a6627f6a3c82dc12a94d8b8acea98bf5ff703ab742fe35045999b2e06aa407a0",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-72": {
+      "sha256": "3efa954072c8fd4ce1d6d1e077c5e1955d8c30d7fa1e908725dcc7c47fc6aa00",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 72,
+      "collection_review": 70,
+      "frame_pixel_sha256": "ed4bc2fc7d0861b569ab556477842447711a2974eee075042a6c0961752a7c0e",
+      "crop_pixel_sha256": "3cb9b67563e8a44cfba1f60e07bc825590a6dd8c690b13a1e0a4fb4fbd0944ad",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-73": {
+      "sha256": "c68a03ab08d8f814ecf5113bcd3adeb14db4deddc93b3373a8ba9520f0cb9ffa",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 73,
+      "collection_review": 71,
+      "frame_pixel_sha256": "4a8063389d3c9cbc961a0604b0f827d9f6f49b8f0fb10da5392a6cf3938f59ae",
+      "crop_pixel_sha256": "0441eea8212daf783b62cf13a5e36a0e584c8f74240946c6c792ff5ecf64c8b4",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-74": {
+      "sha256": "fe29f9e3f14b82187404cd68b2b16e51cd11269bc5d35f468b47bfeec424e7b6",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 74,
+      "collection_review": 72,
+      "frame_pixel_sha256": "dc754688ab74e78ba1cd218d5b44ad4f94e6faa6b14051bc9d5988229caa8b06",
+      "crop_pixel_sha256": "1fb73244e7a879c02d7a6788c08145af5eb91509fbcd57bc1f06e1dcd899ee5d",
+      "independent_observations": []
+    },
+    "collection-s2-4.7-1-75": {
+      "sha256": "8e5c40afe6d10276ffeee7f454aa7ad1c0c080c1711e2f08cde669c6914dbeb1",
+      "size": [
+        1920,
+        1080
+      ],
+      "collection_observation": 75,
+      "collection_review": 73,
+      "frame_pixel_sha256": "bdd5af6b1fbb6471438c127460b984ac5877805a925555b847331664f3b72df2",
+      "crop_pixel_sha256": "07f08e433de16c3989ce8b1a34bc1270193e7392cc7a4b1634abbd42245bdb71",
+      "independent_observations": []
+    }
+  },
+  "examples": [
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "赛飞儿",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-a-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "name",
+      "label": "赛飞儿",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-a-shop-00-name.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "price",
+      "label": 3,
+      "slot": 0,
+      "source_box": [
+        577,
+        290,
+        603,
+        321
+      ],
+      "file": "shop-a-shop-00-price.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "景元",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-a-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "name",
+      "label": "景元",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-a-shop-01-name.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "price",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        846,
+        290,
+        872,
+        321
+      ],
+      "file": "shop-a-shop-01-price.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "三月七",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-a-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "name",
+      "label": "三月七",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-a-shop-02-name.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "price",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        1114,
+        290,
+        1140,
+        321
+      ],
+      "file": "shop-a-shop-02-price.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "爻光",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-a-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "name",
+      "label": "爻光",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-a-shop-03-name.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "price",
+      "label": 3,
+      "slot": 3,
+      "source_box": [
+        1383,
+        290,
+        1409,
+        321
+      ],
+      "file": "shop-a-shop-03-price.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "长夜月",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-a-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "name",
+      "label": "长夜月",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-a-shop-04-name.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "price",
+      "label": 1,
+      "slot": 4,
+      "source_box": [
+        1652,
+        290,
+        1678,
+        321
+      ],
+      "file": "shop-a-shop-04-price.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "星期日",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-b-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "name",
+      "label": "星期日",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-b-shop-00-name.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "price",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        577,
+        290,
+        603,
+        321
+      ],
+      "file": "shop-b-shop-00-price.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-b-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "name",
+      "label": "银狼LV.999",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-b-shop-01-name.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "price",
+      "label": 3,
+      "slot": 1,
+      "source_box": [
+        846,
+        290,
+        872,
+        321
+      ],
+      "file": "shop-b-shop-01-price.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "椒丘",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-b-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "name",
+      "label": "椒丘",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-b-shop-02-name.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "price",
+      "label": 3,
+      "slot": 2,
+      "source_box": [
+        1114,
+        290,
+        1140,
+        321
+      ],
+      "file": "shop-b-shop-02-price.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "希露瓦",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-b-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "name",
+      "label": "希露瓦",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-b-shop-03-name.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "price",
+      "label": 4,
+      "slot": 3,
+      "source_box": [
+        1383,
+        290,
+        1409,
+        321
+      ],
+      "file": "shop-b-shop-03-price.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "飞霄",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-b-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "name",
+      "label": "飞霄",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-b-shop-04-name.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "price",
+      "label": 3,
+      "slot": 4,
+      "source_box": [
+        1652,
+        290,
+        1678,
+        321
+      ],
+      "file": "shop-b-shop-04-price.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-c-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "name",
+      "label": "花火",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-c-shop-00-name.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "椒丘",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-c-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "name",
+      "label": "椒丘",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-c-shop-01-name.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "price",
+      "label": 3,
+      "slot": 1,
+      "source_box": [
+        846,
+        290,
+        872,
+        321
+      ],
+      "file": "shop-c-shop-01-price.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "镜流",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-c-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "name",
+      "label": "镜流",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-c-shop-02-name.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "符玄",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-c-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "name",
+      "label": "符玄",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-c-shop-03-name.png"
+    },
+    {
+      "source": "shop-c",
+      "zone": "shop",
+      "kind": "price",
+      "label": 5,
+      "slot": 4,
+      "source_box": [
+        1652,
+        290,
+        1678,
+        321
+      ],
+      "file": "shop-c-shop-04-price.png",
+      "appearance": "red event price only"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "忘归人",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-d-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "name",
+      "label": "忘归人",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-d-shop-00-name.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "price",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        577,
+        290,
+        603,
+        321
+      ],
+      "file": "shop-d-shop-00-price.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "大黑塔",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-d-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "name",
+      "label": "大黑塔",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-d-shop-01-name.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "price",
+      "label": 2,
+      "slot": 1,
+      "source_box": [
+        846,
+        290,
+        872,
+        321
+      ],
+      "file": "shop-d-shop-01-price.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "火花",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-d-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "name",
+      "label": "火花",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-d-shop-02-name.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "波提欧",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-d-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "name",
+      "label": "波提欧",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-d-shop-03-name.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "price",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        1383,
+        290,
+        1409,
+        321
+      ],
+      "file": "shop-d-shop-03-price.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "真珠",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-d-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-d",
+      "zone": "shop",
+      "kind": "name",
+      "label": "真珠",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-d-shop-04-name.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "飞霄",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-e-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "飞霄",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-e-shop-00-name.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "娜塔莎",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-e-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "娜塔莎",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-e-shop-01-name.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "符玄",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-e-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "符玄",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-e-shop-02-name.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "长夜月",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-e-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "长夜月",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-e-shop-03-name.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "price",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        1383,
+        290,
+        1409,
+        321
+      ],
+      "file": "shop-e-shop-03-price.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "海瑟音",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-e-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "海瑟音",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-e-shop-04-name.png"
+    },
+    {
+      "source": "shop-e",
+      "zone": "shop",
+      "kind": "price",
+      "label": 2,
+      "slot": 4,
+      "source_box": [
+        1652,
+        290,
+        1678,
+        321
+      ],
+      "file": "shop-e-shop-04-price.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "流萤",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-f-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "name",
+      "label": "流萤",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-f-shop-00-name.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "忘归人",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-f-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "name",
+      "label": "忘归人",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-f-shop-01-name.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "刻律德菈",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-f-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "name",
+      "label": "刻律德菈",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-f-shop-02-name.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "赛飞儿",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-f-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "name",
+      "label": "赛飞儿",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-f-shop-03-name.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-f-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-f",
+      "zone": "shop",
+      "kind": "name",
+      "label": "银狼LV.999",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-f-shop-04-name.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "绯英",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-g-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "name",
+      "label": "绯英",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-g-shop-00-name.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "星期日",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-g-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "name",
+      "label": "星期日",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-g-shop-01-name.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "大黑塔",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-g-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "name",
+      "label": "大黑塔",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-g-shop-02-name.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "price",
+      "label": 2,
+      "slot": 2,
+      "source_box": [
+        1114,
+        290,
+        1140,
+        321
+      ],
+      "file": "shop-g-shop-02-price.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "火花",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-g-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "name",
+      "label": "火花",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-g-shop-03-name.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "绯英",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-g-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-g",
+      "zone": "shop",
+      "kind": "name",
+      "label": "绯英",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-g-shop-04-name.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "白露",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-h-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "name",
+      "label": "白露",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-h-shop-02-name.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "云璃",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-h-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "name",
+      "label": "云璃",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-h-shop-03-name.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "price",
+      "label": 2,
+      "slot": 3,
+      "source_box": [
+        1383,
+        290,
+        1409,
+        321
+      ],
+      "file": "shop-h-shop-03-price.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-h-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-h",
+      "zone": "shop",
+      "kind": "name",
+      "label": "花火",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-h-shop-04-name.png"
+    },
+    {
+      "source": "shop-i",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "桂乃芬",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-i-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-i",
+      "zone": "shop",
+      "kind": "name",
+      "label": "桂乃芬",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-i-shop-00-name.png"
+    },
+    {
+      "source": "shop-i",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "波提欧",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-i-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-i",
+      "zone": "shop",
+      "kind": "name",
+      "label": "波提欧",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-i-shop-01-name.png"
+    },
+    {
+      "source": "shop-i",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "流萤",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-i-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-i",
+      "zone": "shop",
+      "kind": "name",
+      "label": "流萤",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-i-shop-03-name.png"
+    },
+    {
+      "source": "shop-j",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "真珠",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-j-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-j",
+      "zone": "shop",
+      "kind": "name",
+      "label": "真珠",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-j-shop-00-name.png"
+    },
+    {
+      "source": "shop-j",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "托帕&账账",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-j-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-j",
+      "zone": "shop",
+      "kind": "name",
+      "label": "托帕&账账",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-j-shop-03-name.png"
+    },
+    {
+      "source": "shop-j",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "刻律德菈",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-j-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-j",
+      "zone": "shop",
+      "kind": "name",
+      "label": "刻律德菈",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-j-shop-04-name.png"
+    },
+    {
+      "source": "shop-k",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "大丽花",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-k-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-k",
+      "zone": "shop",
+      "kind": "name",
+      "label": "大丽花",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-k-shop-01-name.png"
+    },
+    {
+      "source": "shop-k",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "大丽花",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-k-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-k",
+      "zone": "shop",
+      "kind": "name",
+      "label": "大丽花",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-k-shop-03-name.png"
+    },
+    {
+      "source": "shop-k",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "爻光",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-k-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-k",
+      "zone": "shop",
+      "kind": "name",
+      "label": "爻光",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-k-shop-04-name.png"
+    },
+    {
+      "source": "shop-l",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "黑天鹅",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-l-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-l",
+      "zone": "shop",
+      "kind": "name",
+      "label": "黑天鹅",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-l-shop-00-name.png"
+    },
+    {
+      "source": "shop-l",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "罗刹",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-l-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-l",
+      "zone": "shop",
+      "kind": "name",
+      "label": "罗刹",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-l-shop-03-name.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "万敌",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-m-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "name",
+      "label": "万敌",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-m-shop-01-name.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "云璃",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-m-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "name",
+      "label": "云璃",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-m-shop-02-name.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "砂金·戏浪",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-m-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "name",
+      "label": "砂金·戏浪",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-m-shop-03-name.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "遐蝶",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "shop-m-shop-04-portrait.png"
+    },
+    {
+      "source": "shop-m",
+      "zone": "shop",
+      "kind": "name",
+      "label": "遐蝶",
+      "slot": 4,
+      "source_box": [
+        1456,
+        291,
+        1637,
+        321
+      ],
+      "file": "shop-m-shop-04-name.png"
+    },
+    {
+      "source": "shop-n",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "黄泉",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-n-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-n",
+      "zone": "shop",
+      "kind": "name",
+      "label": "黄泉",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-n-shop-00-name.png"
+    },
+    {
+      "source": "shop-n",
+      "zone": "shop",
+      "kind": "price",
+      "label": 4,
+      "slot": 0,
+      "source_box": [
+        577,
+        290,
+        603,
+        321
+      ],
+      "file": "shop-n-shop-00-price.png"
+    },
+    {
+      "source": "shop-n",
+      "zone": "shop",
+      "kind": "name",
+      "label": "娜塔莎",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-n-shop-01-name.png"
+    },
+    {
+      "source": "shop-o",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "知更鸟·晴歌",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-o-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-o",
+      "zone": "shop",
+      "kind": "name",
+      "label": "知更鸟·晴歌",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-o-shop-01-name.png"
+    },
+    {
+      "source": "shop-o",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "罗刹",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "shop-o-shop-02-portrait.png"
+    },
+    {
+      "source": "shop-o",
+      "zone": "shop",
+      "kind": "name",
+      "label": "罗刹",
+      "slot": 2,
+      "source_box": [
+        918,
+        291,
+        1099,
+        321
+      ],
+      "file": "shop-o-shop-02-name.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "希露瓦",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "shop-p-shop-00-portrait.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "name",
+      "label": "希露瓦",
+      "slot": 0,
+      "source_box": [
+        381,
+        291,
+        562,
+        321
+      ],
+      "file": "shop-p-shop-00-name.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "镜流",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "shop-p-shop-01-portrait.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "name",
+      "label": "镜流",
+      "slot": 1,
+      "source_box": [
+        650,
+        291,
+        831,
+        321
+      ],
+      "file": "shop-p-shop-01-name.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "price",
+      "label": 4,
+      "slot": 2,
+      "source_box": [
+        1114,
+        290,
+        1140,
+        321
+      ],
+      "file": "shop-p-shop-02-price.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "乱破",
+      "slot": 3,
+      "source_box": [
+        1234,
+        79,
+        1359,
+        182
+      ],
+      "file": "shop-p-shop-03-portrait.png"
+    },
+    {
+      "source": "shop-p",
+      "zone": "shop",
+      "kind": "name",
+      "label": "乱破",
+      "slot": 3,
+      "source_box": [
+        1187,
+        291,
+        1368,
+        321
+      ],
+      "file": "shop-p-shop-03-name.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "shop",
+      "kind": "anchor",
+      "label": "visible",
+      "slot": 0,
+      "source_box": [
+        1453,
+        366,
+        1585,
+        412
+      ],
+      "file": "shop-a-shop-00-anchor.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "shop",
+      "kind": "anchor",
+      "label": "visible",
+      "slot": 0,
+      "source_box": [
+        1453,
+        366,
+        1585,
+        412
+      ],
+      "file": "shop-b-shop-00-anchor.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "arena-a-on_field-00-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        704,
+        429,
+        776,
+        458
+      ],
+      "file": "arena-a-on_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "火花",
+      "slot": 1,
+      "source_box": [
+        846,
+        350,
+        931,
+        429
+      ],
+      "file": "arena-a-on_field-01-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        852,
+        429,
+        924,
+        458
+      ],
+      "file": "arena-a-on_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "绯英",
+      "slot": 2,
+      "source_box": [
+        989,
+        350,
+        1074,
+        429
+      ],
+      "file": "arena-a-on_field-02-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        995,
+        429,
+        1067,
+        458
+      ],
+      "file": "arena-a-on_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "海瑟音",
+      "slot": 3,
+      "source_box": [
+        1133,
+        350,
+        1218,
+        429
+      ],
+      "file": "arena-a-on_field-03-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        1139,
+        429,
+        1211,
+        458
+      ],
+      "file": "arena-a-on_field-03-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "真珠",
+      "slot": 0,
+      "source_box": [
+        559,
+        617,
+        645,
+        689
+      ],
+      "file": "arena-a-off_field-00-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        566,
+        689,
+        638,
+        718
+      ],
+      "file": "arena-a-off_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "爻光",
+      "slot": 1,
+      "source_box": [
+        701,
+        617,
+        787,
+        689
+      ],
+      "file": "arena-a-off_field-01-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        708,
+        689,
+        780,
+        718
+      ],
+      "file": "arena-a-off_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "千冶·刃",
+      "slot": 2,
+      "source_box": [
+        845,
+        617,
+        931,
+        689
+      ],
+      "file": "arena-a-off_field-02-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        852,
+        689,
+        924,
+        718
+      ],
+      "file": "arena-a-off_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "arena-a-in_hand-00-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        403,
+        937,
+        475,
+        966
+      ],
+      "file": "arena-a-in_hand-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "千冶·刃",
+      "slot": 1,
+      "source_box": [
+        524,
+        859,
+        605,
+        937
+      ],
+      "file": "arena-a-in_hand-01-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        528,
+        937,
+        600,
+        966
+      ],
+      "file": "arena-a-in_hand-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "爻光",
+      "slot": 2,
+      "source_box": [
+        649,
+        859,
+        730,
+        937
+      ],
+      "file": "arena-a-in_hand-02-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        653,
+        937,
+        725,
+        966
+      ],
+      "file": "arena-a-in_hand-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "云璃",
+      "slot": 3,
+      "source_box": [
+        774,
+        859,
+        855,
+        937
+      ],
+      "file": "arena-a-in_hand-03-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        778,
+        937,
+        850,
+        966
+      ],
+      "file": "arena-a-in_hand-03-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "灵砂",
+      "slot": 4,
+      "source_box": [
+        899,
+        859,
+        980,
+        937
+      ],
+      "file": "arena-a-in_hand-04-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 4,
+      "source_box": [
+        903,
+        937,
+        975,
+        966
+      ],
+      "file": "arena-a-in_hand-04-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "赛飞儿",
+      "slot": 5,
+      "source_box": [
+        1024,
+        859,
+        1105,
+        937
+      ],
+      "file": "arena-a-in_hand-05-portrait.png"
+    },
+    {
+      "source": "arena-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 5,
+      "source_box": [
+        1028,
+        937,
+        1100,
+        966
+      ],
+      "file": "arena-a-in_hand-05-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "shop-a",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "符玄",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "shop-a-in_hand-00-portrait.png"
+    },
+    {
+      "source": "shop-a",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        403,
+        937,
+        475,
+        966
+      ],
+      "file": "shop-a-in_hand-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "shop-b-in_hand-00-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        403,
+        937,
+        475,
+        966
+      ],
+      "file": "shop-b-in_hand-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 1,
+      "source_box": [
+        524,
+        859,
+        605,
+        937
+      ],
+      "file": "shop-b-in_hand-01-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        528,
+        937,
+        600,
+        966
+      ],
+      "file": "shop-b-in_hand-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 2,
+      "source_box": [
+        649,
+        859,
+        730,
+        937
+      ],
+      "file": "shop-b-in_hand-02-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 2,
+      "slot": 2,
+      "source_box": [
+        653,
+        937,
+        725,
+        966
+      ],
+      "file": "shop-b-in_hand-02-star.png",
+      "appearance": "cyan"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "火花",
+      "slot": 3,
+      "source_box": [
+        774,
+        859,
+        855,
+        937
+      ],
+      "file": "shop-b-in_hand-03-portrait.png"
+    },
+    {
+      "source": "shop-b",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        778,
+        937,
+        850,
+        966
+      ],
+      "file": "shop-b-in_hand-03-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-a",
+      "zone": "on_field",
+      "kind": "anchor",
+      "label": "visible",
+      "slot": 0,
+      "source_box": [
+        903,
+        299,
+        1018,
+        330
+      ],
+      "file": "arena-a-on_field-00-anchor.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "arena-b-on_field-00-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        704,
+        429,
+        776,
+        458
+      ],
+      "file": "arena-b-on_field-00-star.png",
+      "appearance": "cyan"
+    },
+    {
+      "source": "arena-b",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "绯英",
+      "slot": 2,
+      "source_box": [
+        989,
+        350,
+        1074,
+        429
+      ],
+      "file": "arena-b-on_field-02-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 2,
+      "source_box": [
+        995,
+        429,
+        1067,
+        458
+      ],
+      "file": "arena-b-on_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-b",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "火花",
+      "slot": 3,
+      "source_box": [
+        1133,
+        350,
+        1218,
+        429
+      ],
+      "file": "arena-b-on_field-03-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        1139,
+        429,
+        1211,
+        458
+      ],
+      "file": "arena-b-on_field-03-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "爻光",
+      "slot": 0,
+      "source_box": [
+        559,
+        617,
+        645,
+        689
+      ],
+      "file": "arena-b-off_field-00-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        566,
+        689,
+        638,
+        718
+      ],
+      "file": "arena-b-off_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "真珠",
+      "slot": 1,
+      "source_box": [
+        701,
+        617,
+        787,
+        689
+      ],
+      "file": "arena-b-off_field-01-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 1,
+      "source_box": [
+        708,
+        689,
+        780,
+        718
+      ],
+      "file": "arena-b-off_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "千冶·刃",
+      "slot": 2,
+      "source_box": [
+        845,
+        617,
+        931,
+        689
+      ],
+      "file": "arena-b-off_field-02-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 2,
+      "source_box": [
+        852,
+        689,
+        924,
+        718
+      ],
+      "file": "arena-b-off_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "刻律德菈",
+      "slot": 3,
+      "source_box": [
+        988,
+        617,
+        1074,
+        689
+      ],
+      "file": "arena-b-off_field-03-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        995,
+        689,
+        1067,
+        718
+      ],
+      "file": "arena-b-off_field-03-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-b",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 4,
+      "source_box": [
+        899,
+        859,
+        980,
+        937
+      ],
+      "file": "arena-b-in_hand-04-portrait.png"
+    },
+    {
+      "source": "arena-b",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 4,
+      "source_box": [
+        903,
+        937,
+        975,
+        966
+      ],
+      "file": "arena-b-in_hand-04-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "砂金·戏浪",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "arena-c-on_field-00-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        704,
+        429,
+        776,
+        458
+      ],
+      "file": "arena-c-on_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "星神★阿哈",
+      "slot": 1,
+      "source_box": [
+        846,
+        350,
+        931,
+        429
+      ],
+      "file": "arena-c-on_field-01-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 2,
+      "source_box": [
+        989,
+        350,
+        1074,
+        429
+      ],
+      "file": "arena-c-on_field-02-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 2,
+      "source_box": [
+        995,
+        429,
+        1067,
+        458
+      ],
+      "file": "arena-c-on_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 3,
+      "source_box": [
+        1133,
+        350,
+        1218,
+        429
+      ],
+      "file": "arena-c-on_field-03-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 3,
+      "source_box": [
+        1139,
+        429,
+        1211,
+        458
+      ],
+      "file": "arena-c-on_field-03-star.png",
+      "appearance": "cyan"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "爻光",
+      "slot": 0,
+      "source_box": [
+        559,
+        617,
+        645,
+        689
+      ],
+      "file": "arena-c-off_field-00-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        566,
+        689,
+        638,
+        718
+      ],
+      "file": "arena-c-off_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "真珠",
+      "slot": 1,
+      "source_box": [
+        701,
+        617,
+        787,
+        689
+      ],
+      "file": "arena-c-off_field-01-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        708,
+        689,
+        780,
+        718
+      ],
+      "file": "arena-c-off_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "绯英",
+      "slot": 2,
+      "source_box": [
+        845,
+        617,
+        931,
+        689
+      ],
+      "file": "arena-c-off_field-02-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 2,
+      "source_box": [
+        852,
+        689,
+        924,
+        718
+      ],
+      "file": "arena-c-off_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "火花",
+      "slot": 3,
+      "source_box": [
+        988,
+        617,
+        1074,
+        689
+      ],
+      "file": "arena-c-off_field-03-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 3,
+      "source_box": [
+        995,
+        689,
+        1067,
+        718
+      ],
+      "file": "arena-c-off_field-03-star.png",
+      "appearance": "cyan"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "克拉拉",
+      "slot": 4,
+      "source_box": [
+        1132,
+        617,
+        1218,
+        689
+      ],
+      "file": "arena-c-off_field-04-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 4,
+      "source_box": [
+        1139,
+        689,
+        1211,
+        718
+      ],
+      "file": "arena-c-off_field-04-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "真珠",
+      "slot": 1,
+      "source_box": [
+        524,
+        859,
+        605,
+        937
+      ],
+      "file": "arena-c-in_hand-01-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        528,
+        937,
+        600,
+        966
+      ],
+      "file": "arena-c-in_hand-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "砂金·戏浪",
+      "slot": 5,
+      "source_box": [
+        1024,
+        859,
+        1105,
+        937
+      ],
+      "file": "arena-c-in_hand-05-portrait.png"
+    },
+    {
+      "source": "arena-c",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 5,
+      "source_box": [
+        1028,
+        937,
+        1100,
+        966
+      ],
+      "file": "arena-c-in_hand-05-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "万敌",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "arena-d-on_field-00-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        704,
+        429,
+        776,
+        458
+      ],
+      "file": "arena-d-on_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "那刻夏",
+      "slot": 1,
+      "source_box": [
+        846,
+        350,
+        931,
+        429
+      ],
+      "file": "arena-d-on_field-01-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        852,
+        429,
+        924,
+        458
+      ],
+      "file": "arena-d-on_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "黑天鹅",
+      "slot": 0,
+      "source_box": [
+        559,
+        617,
+        645,
+        689
+      ],
+      "file": "arena-d-off_field-00-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        566,
+        689,
+        638,
+        718
+      ],
+      "file": "arena-d-off_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "符玄",
+      "slot": 1,
+      "source_box": [
+        701,
+        617,
+        787,
+        689
+      ],
+      "file": "arena-d-off_field-01-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        708,
+        689,
+        780,
+        718
+      ],
+      "file": "arena-d-off_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "长夜月",
+      "slot": 2,
+      "source_box": [
+        845,
+        617,
+        931,
+        689
+      ],
+      "file": "arena-d-off_field-02-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        852,
+        689,
+        924,
+        718
+      ],
+      "file": "arena-d-off_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "刻律德菈",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "arena-d-in_hand-00-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        403,
+        937,
+        475,
+        966
+      ],
+      "file": "arena-d-in_hand-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-d",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "景元",
+      "slot": 1,
+      "source_box": [
+        524,
+        859,
+        605,
+        937
+      ],
+      "file": "arena-d-in_hand-01-portrait.png"
+    },
+    {
+      "source": "arena-d",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        528,
+        937,
+        600,
+        966
+      ],
+      "file": "arena-d-in_hand-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "那刻夏",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "arena-e-on_field-00-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 0,
+      "source_box": [
+        704,
+        429,
+        776,
+        458
+      ],
+      "file": "arena-e-on_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "万敌",
+      "slot": 1,
+      "source_box": [
+        846,
+        350,
+        931,
+        429
+      ],
+      "file": "arena-e-on_field-01-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "on_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        852,
+        429,
+        924,
+        458
+      ],
+      "file": "arena-e-on_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "长夜月",
+      "slot": 0,
+      "source_box": [
+        497,
+        617,
+        583,
+        689
+      ],
+      "file": "arena-e-off_field-00-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 0,
+      "source_box": [
+        504,
+        689,
+        576,
+        718
+      ],
+      "file": "arena-e-off_field-00-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "黑天鹅",
+      "slot": 1,
+      "source_box": [
+        631,
+        617,
+        717,
+        689
+      ],
+      "file": "arena-e-off_field-01-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 2,
+      "slot": 1,
+      "source_box": [
+        638,
+        689,
+        710,
+        718
+      ],
+      "file": "arena-e-off_field-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "符玄",
+      "slot": 2,
+      "source_box": [
+        772,
+        617,
+        858,
+        689
+      ],
+      "file": "arena-e-off_field-02-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "off_field",
+      "kind": "star",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        779,
+        689,
+        851,
+        718
+      ],
+      "file": "arena-e-off_field-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "飞霄",
+      "slot": 1,
+      "source_box": [
+        524,
+        859,
+        605,
+        937
+      ],
+      "file": "arena-e-in_hand-01-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 1,
+      "source_box": [
+        528,
+        937,
+        600,
+        966
+      ],
+      "file": "arena-e-in_hand-01-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "赛飞儿",
+      "slot": 2,
+      "source_box": [
+        649,
+        859,
+        730,
+        937
+      ],
+      "file": "arena-e-in_hand-02-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 2,
+      "source_box": [
+        653,
+        937,
+        725,
+        966
+      ],
+      "file": "arena-e-in_hand-02-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-e",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "海瑟音",
+      "slot": 3,
+      "source_box": [
+        774,
+        859,
+        855,
+        937
+      ],
+      "file": "arena-e-in_hand-03-portrait.png"
+    },
+    {
+      "source": "arena-e",
+      "zone": "in_hand",
+      "kind": "star",
+      "label": 1,
+      "slot": 3,
+      "source_box": [
+        778,
+        937,
+        850,
+        966
+      ],
+      "file": "arena-e-in_hand-03-star.png",
+      "appearance": "gold"
+    },
+    {
+      "source": "arena-c",
+      "zone": "on_field",
+      "kind": "anchor",
+      "label": "visible",
+      "slot": 0,
+      "source_box": [
+        903,
+        299,
+        1018,
+        330
+      ],
+      "file": "arena-c-on_field-00-anchor.png"
+    },
+    {
+      "source": "live-14f2a02f1a2730b969f7",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "托帕&账账",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-f026ec75e8c8bdcc95bb.png"
+    },
+    {
+      "source": "live-cdd63b0400fb661bb040",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "桂乃芬",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-cc76479725849f5dc482.png"
+    },
+    {
+      "source": "live-fd96f9d118bb85df70a2",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "开拓者",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-0c7f9808e14f3b1652dc.png"
+    },
+    {
+      "source": "live-8594226c0f9bb0d4db73",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "托帕&账账",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-50204d953842df53fed2.png"
+    },
+    {
+      "source": "live-db589bc3e9f2726cd138",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "桂乃芬",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-aefd7e1958b23552bade.png"
+    },
+    {
+      "source": "live-40940813571c4d00bcab",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "灵砂",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-42b6b78bdc8b5ad4ae78.png"
+    },
+    {
+      "source": "live-017cbac88c503177e225",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "灵砂",
+      "slot": 1,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-061ca1fe1044cb2d291b.png"
+    },
+    {
+      "source": "live-017cbac88c503177e225",
+      "zone": "shop",
+      "kind": "name",
+      "label": "灵砂",
+      "slot": 1,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-36c3b8011061e7dbe05b.png"
+    },
+    {
+      "source": "live-cc9dd8ab06140e16511e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "那刻夏",
+      "slot": 4,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-b472ca33d6c755b9d8a4.png"
+    },
+    {
+      "source": "live-cc9dd8ab06140e16511e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "那刻夏",
+      "slot": 4,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-17cb895014ce5ec8e6f6.png"
+    },
+    {
+      "source": "live-7ac6161ddd9e3e9824c1",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "瓦尔特",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-d6cb3406f296ff34b67f.png"
+    },
+    {
+      "source": "live-46b1e36f64403495cd0f",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "瓦尔特",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-4c757ca4fa29b68e34e9.png"
+    },
+    {
+      "source": "live-d71a787f30d7a22afb04",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "瓦尔特",
+      "slot": 0,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-7e56ca128c468153d8b3.png"
+    },
+    {
+      "source": "live-d71a787f30d7a22afb04",
+      "zone": "shop",
+      "kind": "name",
+      "label": "瓦尔特",
+      "slot": 0,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-26a7a6983d90e3473a32.png"
+    },
+    {
+      "source": "support-f33d03335a113cffacc9",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "瓦尔特",
+      "slot": 1,
+      "source_box": [
+        697,
+        79,
+        822,
+        182
+      ],
+      "file": "support-shop-portrait-644c49343cc2c12d2355.png"
+    },
+    {
+      "source": "live-9822e3b880729639fec8",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "知更鸟",
+      "slot": 0,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-254d6ce10f3d265793c9.png"
+    },
+    {
+      "source": "live-9822e3b880729639fec8",
+      "zone": "shop",
+      "kind": "name",
+      "label": "知更鸟",
+      "slot": 0,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-4a4e1f86df5a74f5c6a8.png"
+    },
+    {
+      "source": "live-d558b5cd84a378fadcbf",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "乱破",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-6de855e661901d24d960.png"
+    },
+    {
+      "source": "live-5ba8846861834881d272",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "知更鸟",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-8acecded4f2a9112070d.png"
+    },
+    {
+      "source": "live-f6657627b2fd7de6faaa",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "乱破",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        86,
+        72
+      ],
+      "file": "live-off_field-portrait-cfa101b22579e8747c54.png"
+    },
+    {
+      "source": "live-8b8d068f9df5a8468f1e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "开拓者",
+      "slot": 3,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-8f7bc957b1f743f88b08.png"
+    },
+    {
+      "source": "live-8b8d068f9df5a8468f1e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "开拓者",
+      "slot": 3,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-2584bb2ece296aadd03a.png"
+    },
+    {
+      "source": "live-2e54f44b72aaec0bc28e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "风堇",
+      "slot": 4,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-bc82d9da974aa602dc35.png"
+    },
+    {
+      "source": "live-2e54f44b72aaec0bc28e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "风堇",
+      "slot": 4,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-b338815348dd7049fafa.png"
+    },
+    {
+      "source": "live-ae741fe09a7aa7f19805",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "灵砂",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        86,
+        72
+      ],
+      "file": "live-off_field-portrait-ce53a55b5cbc0675adb9.png"
+    },
+    {
+      "source": "support-4e7342d77830c6ff154d",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "托帕&账账",
+      "slot": 3,
+      "source_box": [
+        1133,
+        350,
+        1218,
+        429
+      ],
+      "file": "support-on_field-portrait-11db3f7bc6074c4591da.png"
+    },
+    {
+      "source": "live-62424782fabe407a6037",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "砂金",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-7ced5d3c23c8b7787726.png"
+    },
+    {
+      "source": "live-b696ae52f43382aaef18",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "缇宝",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-0c8c73845af49124f23f.png"
+    },
+    {
+      "source": "live-02c634cf18db5497d1ee",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "昔涟",
+      "slot": 4,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-927c16e30dcf56039c7f.png"
+    },
+    {
+      "source": "live-02c634cf18db5497d1ee",
+      "zone": "shop",
+      "kind": "name",
+      "label": "昔涟",
+      "slot": 4,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-aba3877d5b60ea77fc0e.png"
+    },
+    {
+      "source": "live-25166e1b09cd40857516",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "寒鸦",
+      "slot": 2,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-4dcc3dfb05ba1b3d6474.png"
+    },
+    {
+      "source": "live-25166e1b09cd40857516",
+      "zone": "shop",
+      "kind": "name",
+      "label": "寒鸦",
+      "slot": 2,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-12a11143ab1f2c214494.png"
+    },
+    {
+      "source": "live-20e53f2ccea921982909",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "藿藿",
+      "slot": 3,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-9b3624ff5d10d7a03361.png"
+    },
+    {
+      "source": "live-20e53f2ccea921982909",
+      "zone": "shop",
+      "kind": "name",
+      "label": "藿藿",
+      "slot": 3,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-70cdc46caea4c3c585b2.png"
+    },
+    {
+      "source": "live-81adca1cfb062783563d",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "绯英",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-65a42fc683a777e4ea52.png"
+    },
+    {
+      "source": "live-ee4ff8090cafc680aab4",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "风堇",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-25a0aedceb6429f18888.png"
+    },
+    {
+      "source": "live-bb1c306dfad851b72caf",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "星神★阿哈",
+      "slot": 2,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-e7597de2d7bec761f344.png"
+    },
+    {
+      "source": "live-bb1c306dfad851b72caf",
+      "zone": "shop",
+      "kind": "name",
+      "label": "星神★阿哈",
+      "slot": 2,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-216d5de197e7c806c99d.png"
+    },
+    {
+      "source": "live-3e00b3133e754acf3cd7",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "砂金",
+      "slot": 4,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-b84b954610f7673af34e.png"
+    },
+    {
+      "source": "live-3e00b3133e754acf3cd7",
+      "zone": "shop",
+      "kind": "name",
+      "label": "砂金",
+      "slot": 4,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-697e31463ef35609b086.png"
+    },
+    {
+      "source": "live-80120729291f5b7ab803",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "星神★阿哈",
+      "slot": 4,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-f35283a8e3fa5e59d321.png"
+    },
+    {
+      "source": "live-3e136eefd258be7ea0c9",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "镜流",
+      "slot": 5,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-aa9925772e3e8431540a.png"
+    },
+    {
+      "source": "live-0dc2e505559419adc994",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "大丽花",
+      "slot": 6,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-d0605daa9418725fe363.png"
+    },
+    {
+      "source": "live-c4ec13a47c43ca95435c",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "雪衣",
+      "slot": 3,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-737cf49ea7185e0c319a.png"
+    },
+    {
+      "source": "live-c4ec13a47c43ca95435c",
+      "zone": "shop",
+      "kind": "name",
+      "label": "雪衣",
+      "slot": 3,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-c524ed2c4b009171fc33.png"
+    },
+    {
+      "source": "live-ccce68136758dc9361bc",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "罗刹",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-1ff6f1af57189bb73951.png"
+    },
+    {
+      "source": "live-895c41fa079d165dd1c9",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "阿格莱雅",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-ee4665a03d2847ef7b70.png"
+    },
+    {
+      "source": "live-bba7cc073db0c480359f",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "丹恒·饮月",
+      "slot": 4,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-f813a82a07fbca27308c.png"
+    },
+    {
+      "source": "live-7768f743163d848f80b5",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "姬子·启行",
+      "slot": 3,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-18e1fbd9998c83c191bb.png"
+    },
+    {
+      "source": "live-7768f743163d848f80b5",
+      "zone": "shop",
+      "kind": "name",
+      "label": "姬子·启行",
+      "slot": 3,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-0dc7a980c2294688b238.png"
+    },
+    {
+      "source": "live-0329434dab8b87412bff",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "卡芙卡",
+      "slot": 0,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-de4c49c3ab9f3ff5e8c9.png"
+    },
+    {
+      "source": "live-0329434dab8b87412bff",
+      "zone": "shop",
+      "kind": "name",
+      "label": "卡芙卡",
+      "slot": 0,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-dd1ef04bda0bafa92d0b.png"
+    },
+    {
+      "source": "live-2f3fad3bba36a0df2a4b",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "刃",
+      "slot": 2,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-7b5703852fd12755b6d2.png"
+    },
+    {
+      "source": "live-2f3fad3bba36a0df2a4b",
+      "zone": "shop",
+      "kind": "name",
+      "label": "刃",
+      "slot": 2,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-d09f3cbbb1131b26fb6c.png"
+    },
+    {
+      "source": "live-a72019bff129bcb8eac5",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "刃",
+      "slot": 4,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-3edd7735c13c50448d59.png"
+    },
+    {
+      "source": "live-bf1aaef218822e71f7ea",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "寒鸦",
+      "slot": 5,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-c7f14974fc6fb336af56.png"
+    },
+    {
+      "source": "live-5cab4a4acb6c5e7c27b0",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "藿藿",
+      "slot": 6,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-81f7c33c07c8774a146f.png"
+    },
+    {
+      "source": "live-783ed322c810bdf0aa12",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "黑天鹅",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-c9f68d15392e9ab27cee.png"
+    },
+    {
+      "source": "live-3d58b1c14a0bcc4a72cd",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "知更鸟·晴歌",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-8204e4b01f832e06451c.png"
+    },
+    {
+      "source": "live-0af3d79688dbdb348b29",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "星期日",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-a4afe42141cba6c44f04.png"
+    },
+    {
+      "source": "live-cdad4945b3ce48232d66",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-60a72e222d742763035f.png"
+    },
+    {
+      "source": "live-2c9172fcea3fbc18e39a",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "星期日",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-bf9bba4b923d8e8ccb0f.png"
+    },
+    {
+      "source": "live-efb4f03802bbcbd690e0",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "忘归人",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-ee012c31802a9658108c.png"
+    },
+    {
+      "source": "live-bccb5271899c7751e197",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "长夜月",
+      "slot": 5,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-d084347d3b8ffaa50a55.png"
+    },
+    {
+      "source": "live-53650f8d73a5ea60c6a1",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "翡翠",
+      "slot": 2,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-04200ba32031807ae3e0.png"
+    },
+    {
+      "source": "live-53650f8d73a5ea60c6a1",
+      "zone": "shop",
+      "kind": "name",
+      "label": "翡翠",
+      "slot": 2,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-cc01c30ea72d06d8a46f.png"
+    },
+    {
+      "source": "live-046921a03ac3c02b7030",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "流萤",
+      "slot": 5,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-c30745321865ceab9999.png"
+    },
+    {
+      "source": "live-3d90eef95df4766ea73b",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "万敌",
+      "slot": 6,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-72723bd9b89fde07de29.png"
+    },
+    {
+      "source": "live-e155c337576f50181058",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-23708e8cd152ca590d58.png"
+    },
+    {
+      "source": "live-6cc804ce648c40847d6e",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "千冶·刃",
+      "slot": 3,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-22151ed3141972cc83bf.png"
+    },
+    {
+      "source": "live-6cc804ce648c40847d6e",
+      "zone": "shop",
+      "kind": "name",
+      "label": "千冶·刃",
+      "slot": 3,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-d0956550695d35bbcb2f.png"
+    },
+    {
+      "source": "live-ed975f4947dfe51de2ec",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "丹恒·饮月",
+      "slot": 2,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-92d0f6bf22afddf76b1e.png"
+    },
+    {
+      "source": "live-ed975f4947dfe51de2ec",
+      "zone": "shop",
+      "kind": "name",
+      "label": "丹恒·饮月",
+      "slot": 2,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-5e68f585e7d19d533bcf.png"
+    },
+    {
+      "source": "live-906686a3fa3f93443965",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "花火",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-5022f8562181a41140a4.png"
+    },
+    {
+      "source": "live-c9fafad476fadff9ff69",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "银狼LV.999",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-7de1d846373bcd987e59.png"
+    },
+    {
+      "source": "live-603d2d0998c00d3beb8e",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "昔涟",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-c25f091335b5cb3ab68e.png"
+    },
+    {
+      "source": "live-e6a1d345d9d3870a4dae",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "娜塔莎",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-85ff60c0be6f1b0b7763.png"
+    },
+    {
+      "source": "live-d54e77807165e2228951",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "景元",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-3f44322802b208c5ea3f.png"
+    },
+    {
+      "source": "live-0103d8a16004fabfb873",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "飞霄",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-5a4ab97d67aee34c4ffa.png"
+    },
+    {
+      "source": "live-67497bad3861b2dbe5b0",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "白露",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        81,
+        78
+      ],
+      "file": "live-in_hand-portrait-5b8a0028567550fd414a.png"
+    },
+    {
+      "source": "live-a54d86920faedb447689",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "流萤",
+      "slot": 3,
+      "source_box": [
+        0,
+        0,
+        85,
+        79
+      ],
+      "file": "live-on_field-portrait-15ce4ce7d408d348703b.png"
+    },
+    {
+      "source": "live-12ebb7d120672eefe43d",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "景元",
+      "slot": 0,
+      "source_box": [
+        0,
+        0,
+        86,
+        72
+      ],
+      "file": "live-off_field-portrait-43deeb3f912367d4ced9.png"
+    },
+    {
+      "source": "live-949d5eb31bac217cd5bf",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "娜塔莎",
+      "slot": 4,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-f2a479ab7dc91156d51c.png"
+    },
+    {
+      "source": "live-949d5eb31bac217cd5bf",
+      "zone": "shop",
+      "kind": "name",
+      "label": "娜塔莎",
+      "slot": 4,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-1c2a061f079bccb8cf37.png"
+    },
+    {
+      "source": "live-eca2c00f5083e6ce5de1",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "缇宝",
+      "slot": 2,
+      "source_box": [
+        47,
+        0,
+        172,
+        103
+      ],
+      "file": "live-shop-portrait-eb4032d0645391a1eb59.png"
+    },
+    {
+      "source": "live-eca2c00f5083e6ce5de1",
+      "zone": "shop",
+      "kind": "name",
+      "label": "缇宝",
+      "slot": 2,
+      "source_box": [
+        0,
+        212,
+        181,
+        242
+      ],
+      "file": "live-shop-name-40d89fee492e7c12986a.png"
+    },
+    {
+      "source": "live-6ee2cb8db37ccc867128",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "白露",
+      "slot": 1,
+      "source_box": [
+        0,
+        0,
+        86,
+        72
+      ],
+      "file": "live-off_field-portrait-55a201e84123c51d024a.png"
+    },
+    {
+      "source": "live-795331c2842d5f49bf11",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "景元",
+      "slot": 2,
+      "source_box": [
+        0,
+        0,
+        86,
+        72
+      ],
+      "file": "live-off_field-portrait-95e1e1baa31e22fb5ea1.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-1",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "波提欧",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-6889717aa9f2e3bdaa1e.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-2",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "大丽花",
+      "slot": 1,
+      "source_box": [
+        846,
+        350,
+        931,
+        429
+      ],
+      "file": "collection-on_field-portrait-b75a032b50f9f5834c1e.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-3",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "波提欧",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-066d5d6a5a57f19ebdb1.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-4",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "海瑟音",
+      "slot": 0,
+      "source_box": [
+        560,
+        616,
+        646,
+        688
+      ],
+      "file": "collection-off_field-portrait-989e02e481fab3b305d7.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-7",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "白厄",
+      "slot": 8,
+      "source_box": [
+        1399,
+        859,
+        1480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-c5ea3210561cbf4143fa.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-8",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "开拓者",
+      "slot": 3,
+      "source_box": [
+        989,
+        616,
+        1075,
+        688
+      ],
+      "file": "collection-off_field-portrait-0cd1f9572ae61767887e.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-9",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "星期日",
+      "slot": 4,
+      "source_box": [
+        1132,
+        616,
+        1218,
+        688
+      ],
+      "file": "collection-off_field-portrait-4ed9f4cd68057d4a1424.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-12",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "大黑塔",
+      "slot": 3,
+      "source_box": [
+        774,
+        859,
+        855,
+        937
+      ],
+      "file": "collection-in_hand-portrait-1d6b525ee47bb962c7fa.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-13",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "大黑塔",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-29aba9da1392915864a2.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-14",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "丹恒·饮月",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-df83278d586f38926a46.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-15",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "遐蝶",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-68beca58b6e822a4c89a.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-16",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "遐蝶",
+      "slot": 5,
+      "source_box": [
+        1274,
+        616,
+        1360,
+        688
+      ],
+      "file": "collection-off_field-portrait-c794458a93bc76a0d78a.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-17",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "知更鸟·晴歌",
+      "slot": 0,
+      "source_box": [
+        560,
+        616,
+        646,
+        688
+      ],
+      "file": "collection-off_field-portrait-c67c4a87ac52765318ce.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-18",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "知更鸟·晴歌",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-b52156f9b482ff5ee048.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-19",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "黄泉",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-312c0aac8211d7a5f11f.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-20",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "卡芙卡",
+      "slot": 6,
+      "source_box": [
+        1149,
+        859,
+        1230,
+        937
+      ],
+      "file": "collection-in_hand-portrait-bf08cd67a84c545d399b.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-21",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "翡翠",
+      "slot": 7,
+      "source_box": [
+        1274,
+        859,
+        1355,
+        937
+      ],
+      "file": "collection-in_hand-portrait-54d77c6f731d75479b49.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-22",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "遐蝶",
+      "slot": 4,
+      "source_box": [
+        899,
+        859,
+        980,
+        937
+      ],
+      "file": "collection-in_hand-portrait-42af6518b5e4cfe1300d.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-23",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "娜塔莎",
+      "slot": 0,
+      "source_box": [
+        560,
+        616,
+        646,
+        688
+      ],
+      "file": "collection-off_field-portrait-76722ac4a08492503f77.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-24",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "黄泉",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-defd611f5cfc013ba433.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-25",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "白厄",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "collection-shop-portrait-52cd41ccf82a54949a16.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-26",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "不死途",
+      "slot": 4,
+      "source_box": [
+        1503,
+        79,
+        1628,
+        182
+      ],
+      "file": "collection-shop-portrait-9e3022e3c2c2fd2a8adb.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-27",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "不死途",
+      "slot": 0,
+      "source_box": [
+        560,
+        616,
+        646,
+        688
+      ],
+      "file": "collection-off_field-portrait-6b3c052dbbe3d5936e58.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-28",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "不死途",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-84bf94f2437d44571b55.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-29",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "大丽花",
+      "slot": 0,
+      "source_box": [
+        560,
+        616,
+        646,
+        688
+      ],
+      "file": "collection-off_field-portrait-8abc392f1579f8617d15.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-30",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "卡芙卡",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-f1264fbb3c5cc072cad3.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-31",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "翡翠",
+      "slot": 1,
+      "source_box": [
+        703,
+        616,
+        789,
+        688
+      ],
+      "file": "collection-off_field-portrait-e30331e97e18353a143a.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-32",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "椒丘",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-a3563006cea4be5aba43.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-33",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "云璃",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-0dc8b2cf5eb713e4e4c2.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-34",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "开拓者",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-d185593b17974837d802.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-35",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "雪衣",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-ce595569f3f75e3566f3.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-36",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "雪衣",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-31796a2991f5c23663b2.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-37",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "镜流",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-aa6d3a26761528fd2ee1.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-38",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "云璃",
+      "slot": 5,
+      "source_box": [
+        1274,
+        616,
+        1360,
+        688
+      ],
+      "file": "collection-off_field-portrait-a3d622c107ccb06a2b80.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-39",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "藿藿",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-fd53ea78a84ca601dcf4.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-40",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "镜流",
+      "slot": 3,
+      "source_box": [
+        989,
+        616,
+        1075,
+        688
+      ],
+      "file": "collection-off_field-portrait-30854b5da8ed274c2e48.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-41",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "椒丘",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-9f2adb269267e3c95163.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-42",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "托帕&账账",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-cae652e8c8667b2cd784.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-43",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "克拉拉",
+      "slot": 0,
+      "source_box": [
+        428,
+        79,
+        553,
+        182
+      ],
+      "file": "collection-shop-portrait-c817addb6980129d4bff.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-44",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "克拉拉",
+      "slot": 4,
+      "source_box": [
+        899,
+        859,
+        980,
+        937
+      ],
+      "file": "collection-in_hand-portrait-a56c0a12437cf5205214.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-45",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "砂金",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-76e189f42b5742cd42bc.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-46",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "砂金",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-a54634c601d05c94ddc3.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-47",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "克拉拉",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-3366652a3de94a13b358.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-48",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "知更鸟",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-196275fc3d8d75006f18.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-49",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "长夜月",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-e8a5e71056fb84d2e05a.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-50",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "昔涟",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-279ee62fcf05d6de835a.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-51",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "寒鸦",
+      "slot": 2,
+      "source_box": [
+        845,
+        616,
+        931,
+        688
+      ],
+      "file": "collection-off_field-portrait-98217c0c8f68af03592d.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-52",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "千冶·刃",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-5d0e3a4cc8337be2f8b4.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-53",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "罗刹",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-f6d1d69dc53c0de95e5b.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-54",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "罗刹",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-9ca9e3b8d47aa768e7c2.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-55",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "赛飞儿",
+      "slot": 1,
+      "source_box": [
+        703,
+        616,
+        789,
+        688
+      ],
+      "file": "collection-off_field-portrait-b124022b730e51feb55b.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-56",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "刃",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-55f92202f2d237fc5435.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-57",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "刃",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-9926d901a6f008f3fecf.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-58",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "姬子·启行",
+      "slot": 4,
+      "source_box": [
+        899,
+        859,
+        980,
+        937
+      ],
+      "file": "collection-in_hand-portrait-489b69922aecf9705356.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-59",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "姬子·启行",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-27430fdb8d8a4bd87759.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-60",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "忘归人",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-6ebb7f4d6d29ac9fef2d.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-61",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "忘归人",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-b43c8040ce4bceadd7a0.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-62",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "风堇",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-783d717d0571820b926c.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-63",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "风堇",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-19179cf8170457ad5d56.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-64",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "希露瓦",
+      "slot": 4,
+      "source_box": [
+        899,
+        859,
+        980,
+        937
+      ],
+      "file": "collection-in_hand-portrait-1f825a56213e0b9f81a2.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-65",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "希露瓦",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-367b03ecbdb7a11a2c5f.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-66",
+      "zone": "on_field",
+      "kind": "portrait",
+      "label": "缇宝",
+      "slot": 0,
+      "source_box": [
+        698,
+        350,
+        783,
+        429
+      ],
+      "file": "collection-on_field-portrait-fe20d1e4ac1f45244959.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-67",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "缇宝",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-58e4ec7275154e092c92.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-68",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "桂乃芬",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-3171abf20d13fec3ad88.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-69",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "瓦尔特",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-180c7d9390edf07fb914.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-70",
+      "zone": "shop",
+      "kind": "portrait",
+      "label": "阿格莱雅",
+      "slot": 2,
+      "source_box": [
+        965,
+        79,
+        1090,
+        182
+      ],
+      "file": "collection-shop-portrait-a6627f6a3c82dc12a94d.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-72",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "三月七",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-3cb9b67563e8a44cfba1.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-73",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "三月七",
+      "slot": 1,
+      "source_box": [
+        702,
+        616,
+        788,
+        688
+      ],
+      "file": "collection-off_field-portrait-0441eea8212daf783b62.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-74",
+      "zone": "in_hand",
+      "kind": "portrait",
+      "label": "那刻夏",
+      "slot": 0,
+      "source_box": [
+        399,
+        859,
+        480,
+        937
+      ],
+      "file": "collection-in_hand-portrait-1fb73244e7a879c02d7a.png"
+    },
+    {
+      "source": "collection-s2-4.7-1-75",
+      "zone": "off_field",
+      "kind": "portrait",
+      "label": "万敌",
+      "slot": 2,
+      "source_box": [
+        845,
+        616,
+        931,
+        688
+      ],
+      "file": "collection-off_field-portrait-07f08e433de16c3989ce.png"
+    }
+  ]
+}

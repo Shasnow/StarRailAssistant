@@ -29,13 +29,27 @@
           "path": "field-dynamic-backend-right-empty-0.png",
           "label": "empty",
           "sha256": "cf097959d840d626867c3c696166c7cc754d9dba61b1e495d5be353f8d0e996d",
-          "source_area": "off_field"
+          "source_box_xyxy": [
+            1502,
+            616,
+            1554,
+            722
+          ],
+          "source_area": "off_field",
+          "source_index": 8
         },
         {
           "path": "field-dynamic-backend-right-empty-1.png",
           "label": "empty",
           "sha256": "638e976e923a1b9e925039ccd6b137d57c2bc3222194c6f761298e0a4fafbd21",
-          "source_area": "off_field"
+          "source_box_xyxy": [
+            1502,
+            616,
+            1554,
+            722
+          ],
+          "source_area": "off_field",
+          "source_index": 8
         }
       ],
       "occupied": [
@@ -43,7 +57,14 @@
           "path": "field-dynamic-backend-right-occupied-2.png",
           "label": "occupied",
           "sha256": "62d88926975ba4069d272f827c3e252bac9e4e94ee75bda0e9e83f43a5a7f7a0",
-          "source_area": "off_field"
+          "source_box_xyxy": [
+            1502,
+            616,
+            1554,
+            722
+          ],
+          "source_area": "off_field",
+          "source_index": 8
         }
       ]
     }

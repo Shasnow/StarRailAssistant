@@ -52,6 +52,16 @@ public class ExtensionSchemaProperty
     public List<string>? EnumLabels { get; set; }
     [JsonPropertyName("x-allow-custom")]
     public bool AllowCustom { get; set; }
+    [JsonPropertyName("x-refreshable")]
+    public bool Refreshable { get; set; }
+    [JsonPropertyName("x-refresh-label")]
+    public string RefreshLabel { get; set; } = "";
+    [JsonPropertyName("x-ordered-selection")]
+    public bool OrderedSelection { get; set; }
+    [JsonPropertyName("x-selection-values")]
+    public List<JsonElement>? SelectionValues { get; set; }
+    [JsonPropertyName("x-selection-labels")]
+    public List<string>? SelectionLabels { get; set; }
 }
 
 /// <summary>

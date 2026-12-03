@@ -5,10 +5,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .season_rules import is_final_round
+
 
 @dataclass(frozen=True)
 class RewardPurchaseEvidence:
-    """单次输入前冻结的事实；后续库存读取不能替代这些购前事实。"""
+    """单次输入前记录的事实，后续库存读取不覆盖这些基线。"""
     preparation_id: object
     page_key: tuple
     action_id: str
@@ -46,7 +48,7 @@ def is_reward_fast_round(rounds, current_round) -> bool:
     """强制终局运营始终优先于配置的奖励速战。"""
     return (isinstance(current_round, tuple) and len(current_round) == 2
         and all(type(part) is int and 1 <= part <= 9 for part in current_round)
-        and current_round != (3, 7) and current_round in rounds)
+        and not is_final_round(current_round) and current_round in rounds)
 
 
 # Yukki：奖励回合仅复用已确认需求，后续整备再补足完整观测。

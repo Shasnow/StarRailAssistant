@@ -1,6 +1,6 @@
 {
-  "description": "Standard and overclock strategy; includes latest coin, support recognition, and failure summary fixes.",
-  "name": "Currency Wars Plus",
+  "description": "Season 2 strategy, full-screen matching, and confirmed transaction recovery.",
+  "name": "Currency Wars Plus · v2.01",
   "开拓者名称.description": "Enter the in-game Trailblazer name.",
   "攻略.description": "Choose a strategy; after adding a JSON file, click Refresh. You can also enter the full path to a strategy JSON.",
   "超频博弈.description": "When enabled, runs the overclock strategy; otherwise the standard strategy.",
@@ -15,5 +15,23 @@
   "攻略.title": "Strategy",
   "运行次数.title": "Rounds",
   "难度.title": "Difficulty",
-  "超频博弈.title": "Overclock"
+  "超频博弈.title": "Overclock",
+  "启用攻略轮换.title": "Rotate strategies",
+  "启用攻略轮换.description": "Run the selected strategies in order after whole-game settlement.",
+  "轮换攻略列表.title": "Rotation order",
+  "轮换攻略列表.description": "Select strategy files and reorder the list.",
+  "轮换条件.title": "Rotation condition",
+  "轮换条件.description": "Choose the whole-game result required to advance.",
+  "轮换列表循环.title": "Loop rotation",
+  "轮换列表循环.description": "Return to the first strategy when the list ends.",
+  "轮换进度批次.title": "Rotation batch",
+  "轮换进度批次.description": "Increase this number after a batch finishes to restart the list.",
+  "重置续跑统计.title": "Reset saved progress",
+  "重置续跑统计.description": "The next run archives progress and turns this switch off.",
+  "启用故障诊断.title": "Enable diagnostics",
+  "启用故障诊断.description": "Record local evidence and diagnostic bundles for failures.",
+  "轮换条件.labels": [
+    "After any whole-game settlement",
+    "After a whole-game win"
+  ]
 }

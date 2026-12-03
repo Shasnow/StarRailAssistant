@@ -58,6 +58,7 @@ def _title_labels(rows, size):
     return labels, hinted
 
 
+# Yukki/ssyb：用现有截图的金色线段定位装备卡，后续还要核对卡片行是否完整。
 def _card_rectangles(image):
     """查找真实金色四边框；固定区域只限定搜索范围，不产生点击坐标。"""
     width, height = image.size

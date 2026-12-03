@@ -1,8 +1,5 @@
-"""现有恢复层耗尽后，仅在本进程内串行交接一次任务。
-
-上下文用于转移运行状态的所有权，不是可序列化的存档格式。
-保留全部运行属性，包括不可变收据及其可变重试账本，防止后续功能
-在交接时静默丢失已经消耗的预算。
+"""原恢复层耗尽后，在同一进程串行交接一次任务。此上下文移交的是运行对象的归属，存档格式由原流程负责。
+新运行属性也随对象移交，包括不可变的收据和可变的重试计数，后续功能才能延续已使用的预算。
 """
 from __future__ import annotations
 
@@ -32,9 +29,8 @@ class RuntimeRecoveryContext:
     consumed: bool = False
 
 
-# Yukki：同会话存档核对成功后才允许移交原始收据与预算。
 def capture_runtime_recovery(engine):
-    """保留完整收据，并在停用旧引擎前验证实际存档。"""
+    """旧引擎退役前先校验实际存档，同时保留完整收据。"""
     failure = getattr(engine, '_runtime_flow_failure', None)
     if (not isinstance(failure, RuntimeFlowFailure) or not failure.recoverable
             or not failure.exhausted or getattr(engine, '_runtime_retired', False)
@@ -51,8 +47,7 @@ def capture_runtime_recovery(engine):
     persisted, reason, _ = store._read()
     if reason != 'loaded' or persisted != checkpoint:
         return None
-    # 旧引擎已经完整返回；直接交接状态容器，不重置或复制角色单例，
-    # 停用后的旧引擎不再改动这些状态。
+    # 旧引擎已完全返回。原容器直接交接，不重置或复制角色单例。退役引擎已经无法修改它们。
     excluded = {'operator', '_vision', 'special_events', '_runtime_flow_failure',
                 '_runtime_retired'}
     state = {key: value for key, value in vars(engine).items() if key not in excluded}
@@ -66,7 +61,7 @@ def capture_runtime_recovery(engine):
 
 
 def restore_runtime_recovery(engine, context):
-    """仅限同一进程与宿主线程，原单调时钟截止时间继续有效。"""
+    """仅支持同一进程、同一宿主线程，因此原单调时钟的截止时间依然有效。"""
     if (not isinstance(context, RuntimeRecoveryContext) or context.consumed
             or context.process_id != os.getpid() or context.thread_id != threading.get_ident()
             or time.monotonic() < context.captured_at):
@@ -92,7 +87,7 @@ def restore_runtime_recovery(engine, context):
 
 
 class RuntimeRebuildBudget:
-    """跨引擎实例的重建额度仅由外层控制器持有。"""
+    """任务更换前后，外层控制器始终独占这次重建额度。"""
     def __init__(self):
         self.used = False
         self.last_battle_id = None
@@ -108,16 +103,15 @@ class RuntimeRebuildBudget:
             and (context.session_id != self.session_id or count > self.battle_lower_bound))
         if self.used and not progressed:
             return False
-        self.used = True  # 构造新对象前即消耗额度，即使构造失败也不重授。
+        self.used = True  # 构造新引擎前，先消耗本次额度，构造失败也不会返还。
         self.last_battle_id = battle_id
         self.session_id = context.session_id
         self.battle_lower_bound = count
         return True
 
 
-# ssyb：外层先消耗唯一额度，旧引擎返回后再构造替换对象。
 def run_with_runtime_rebuild(engine, factory):
-    """不创建线程、不另开游戏，用户停止后不重试。"""
+    """在原线程和原对局内执行交接，用户停止直接传播。"""
     budget = RuntimeRebuildBudget()
     result = engine.run()
     while not result:
@@ -125,8 +119,7 @@ def run_with_runtime_rebuild(engine, factory):
         context = engine.export_runtime_rebuild_context()
         if context is None or not budget.consume(context):
             return False
-        # 导出只在旧引擎运行返回后将其停用；停止信号仍属于原操作器，
-        # 新引擎接收上下文前还须重新检查。
+        # 旧引擎的 run() 返回后才导出交接信息并退役。新引擎沿用同一操作器的停止信号，并重新检查。
         event = getattr(engine.operator, 'stop_event', None)
         if event is not None and event.is_set():
             return False

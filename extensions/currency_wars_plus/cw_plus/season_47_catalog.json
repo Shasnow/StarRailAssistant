@@ -1,0 +1,1567 @@
+{
+  "game_version": "4.7",
+  "season_id": "2",
+  "sub_season_id": "1",
+  "source_api": "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg",
+  "source_snapshot_sha256": "1632e99b589ce8b7fafe5e71c90633f424ee74a1259a7b8c7000ecc9381448de",
+  "captured_at": "2026-11-12T12:05:26+08:00",
+  "raw_role_entries": 63,
+  "roles": [
+    {
+      "name": "真珠",
+      "attribute": "Pearl",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "150302"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "千星商会",
+        "守护"
+      ],
+      "trait_ids": [
+        "100302",
+        "100602",
+        "201102"
+      ]
+    },
+    {
+      "name": "火花",
+      "attribute": "Sparxie",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "150102"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "少女乐队",
+        "欢愉"
+      ],
+      "trait_ids": [
+        "100302",
+        "101102",
+        "200702"
+      ]
+    },
+    {
+      "name": "长夜月",
+      "attribute": "Evernight",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "141302"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "梦境交织",
+        "召唤"
+      ],
+      "trait_ids": [
+        "100202",
+        "101002",
+        "200602"
+      ]
+    },
+    {
+      "name": "刻律德菈",
+      "attribute": "Cerydra",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "141202"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "小小巨人",
+        "连击"
+      ],
+      "trait_ids": [
+        "100902",
+        "200402"
+      ]
+    },
+    {
+      "name": "那刻夏",
+      "attribute": "Anaxa",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "140502"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "连击"
+      ],
+      "trait_ids": [
+        "100202",
+        "200402"
+      ]
+    },
+    {
+      "name": "波提欧",
+      "attribute": "Boothill",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "131502"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "击破"
+      ],
+      "trait_ids": [
+        "100402",
+        "200502"
+      ]
+    },
+    {
+      "name": "黑天鹅",
+      "attribute": "BlackSwan",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "130702"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "梦境交织",
+        "持续伤害"
+      ],
+      "trait_ids": [
+        "101002",
+        "200202"
+      ]
+    },
+    {
+      "name": "忘归人",
+      "attribute": "Fugue",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "122502"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "击破"
+      ],
+      "trait_ids": [
+        "100402",
+        "200502"
+      ]
+    },
+    {
+      "name": "三月七",
+      "attribute": "March7th",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "122402"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "开拓银轨",
+        "追击"
+      ],
+      "trait_ids": [
+        "100502",
+        "200102"
+      ]
+    },
+    {
+      "name": "灵砂",
+      "attribute": "Lingsha",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "122202"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "群攻",
+        "治疗"
+      ],
+      "trait_ids": [
+        "100102",
+        "200302",
+        "201002"
+      ]
+    },
+    {
+      "name": "桂乃芬",
+      "attribute": "Guinaifen",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "121002"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "持续伤害"
+      ],
+      "trait_ids": [
+        "100102",
+        "200202"
+      ]
+    },
+    {
+      "name": "景元",
+      "attribute": "JingYuan",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "120402"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "云上五骁",
+        "召唤"
+      ],
+      "trait_ids": [
+        "100702",
+        "200602"
+      ]
+    },
+    {
+      "name": "托帕&账账",
+      "attribute": "TopazAndNumby",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "111202"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "千星商会",
+        "追击"
+      ],
+      "trait_ids": [
+        "100602",
+        "200102"
+      ]
+    },
+    {
+      "name": "瓦尔特",
+      "attribute": "Welt",
+      "cost": 1,
+      "cost_variants": [
+        1
+      ],
+      "role_ids": [
+        "100402"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "开拓银轨",
+        "群攻"
+      ],
+      "trait_ids": [
+        "100502",
+        "200302"
+      ]
+    },
+    {
+      "name": "知更鸟·晴歌",
+      "attribute": "Robin_Summeretto",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "151202"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "千星商会",
+        "召唤",
+        "能量"
+      ],
+      "trait_ids": [
+        "100602",
+        "200602",
+        "200902"
+      ]
+    },
+    {
+      "name": "绯英",
+      "attribute": "Evanescia",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "150502"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "能量"
+      ],
+      "trait_ids": [
+        "100302",
+        "200902"
+      ]
+    },
+    {
+      "name": "海瑟音",
+      "attribute": "Hysilens",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "141002"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "持续伤害"
+      ],
+      "trait_ids": [
+        "100202",
+        "200202"
+      ]
+    },
+    {
+      "name": "万敌",
+      "attribute": "Mydei",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "140402"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "黄金大饭店",
+        "反击"
+      ],
+      "trait_ids": [
+        "100202",
+        "101202",
+        "200802"
+      ]
+    },
+    {
+      "name": "大黑塔",
+      "attribute": "TheHerta",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "140102"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "群攻"
+      ],
+      "trait_ids": [
+        "100402",
+        "200302"
+      ]
+    },
+    {
+      "name": "星期日",
+      "attribute": "Sunday",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "131302"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "开拓银轨",
+        "连击"
+      ],
+      "trait_ids": [
+        "100302",
+        "100502",
+        "200402"
+      ]
+    },
+    {
+      "name": "流萤",
+      "attribute": "Firefly",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "131002"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星核猎手",
+        "击破"
+      ],
+      "trait_ids": [
+        "100802",
+        "200502"
+      ]
+    },
+    {
+      "name": "知更鸟",
+      "attribute": "Robin",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "130902"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "少女乐队",
+        "追击"
+      ],
+      "trait_ids": [
+        "101102",
+        "200102"
+      ]
+    },
+    {
+      "name": "花火",
+      "attribute": "Sparkle",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "130602"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "小小巨人",
+        "梦境交织",
+        "欢愉"
+      ],
+      "trait_ids": [
+        "100902",
+        "101002",
+        "200702"
+      ]
+    },
+    {
+      "name": "云璃",
+      "attribute": "Yunli",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "122102"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "反击"
+      ],
+      "trait_ids": [
+        "100102",
+        "200802"
+      ]
+    },
+    {
+      "name": "白露",
+      "attribute": "Bailu",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "121102"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "云上五骁",
+        "连击",
+        "治疗"
+      ],
+      "trait_ids": [
+        "100702",
+        "200402",
+        "201002"
+      ]
+    },
+    {
+      "name": "娜塔莎",
+      "attribute": "Natasha",
+      "cost": 2,
+      "cost_variants": [
+        2
+      ],
+      "role_ids": [
+        "110502"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "持续伤害",
+        "治疗"
+      ],
+      "trait_ids": [
+        "100402",
+        "200202",
+        "201002"
+      ]
+    },
+    {
+      "name": "开拓者",
+      "attribute": "Trailblazer",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "800902"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "开拓银轨",
+        "星核猎手",
+        "能量"
+      ],
+      "trait_ids": [
+        "100502",
+        "100802",
+        "200902"
+      ]
+    },
+    {
+      "name": "银狼LV.999",
+      "attribute": "SilverWolfLV999",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "150602"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "星核猎手",
+        "欢愉"
+      ],
+      "trait_ids": [
+        "100302",
+        "100802",
+        "200702"
+      ]
+    },
+    {
+      "name": "爻光",
+      "attribute": "YaoGuang",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "150202"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "千星商会",
+        "欢愉"
+      ],
+      "trait_ids": [
+        "100602",
+        "200702"
+      ]
+    },
+    {
+      "name": "遐蝶",
+      "attribute": "Castorice",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "140702"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "黄金大饭店",
+        "召唤"
+      ],
+      "trait_ids": [
+        "101202",
+        "200602"
+      ]
+    },
+    {
+      "name": "赛飞儿",
+      "attribute": "Cipher",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "140602"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "群攻"
+      ],
+      "trait_ids": [
+        "100202",
+        "200302"
+      ]
+    },
+    {
+      "name": "大丽花",
+      "attribute": "TheDahlia",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "132102"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "梦境交织",
+        "击破"
+      ],
+      "trait_ids": [
+        "101002",
+        "200502"
+      ]
+    },
+    {
+      "name": "乱破",
+      "attribute": "Rappa",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "131702"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "少女乐队",
+        "击破"
+      ],
+      "trait_ids": [
+        "101102",
+        "200502"
+      ]
+    },
+    {
+      "name": "飞霄",
+      "attribute": "Feixiao",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "122002"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "追击"
+      ],
+      "trait_ids": [
+        "100102",
+        "200102"
+      ]
+    },
+    {
+      "name": "椒丘",
+      "attribute": "Jiaoqiu",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "121802"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "持续伤害"
+      ],
+      "trait_ids": [
+        "100102",
+        "200202"
+      ]
+    },
+    {
+      "name": "镜流",
+      "attribute": "Jingliu",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "121202"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "云上五骁",
+        "连击"
+      ],
+      "trait_ids": [
+        "100702",
+        "200402"
+      ]
+    },
+    {
+      "name": "符玄",
+      "attribute": "FuXuan",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "120802"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "小小巨人",
+        "反击",
+        "守护"
+      ],
+      "trait_ids": [
+        "100902",
+        "200802",
+        "201102"
+      ]
+    },
+    {
+      "name": "罗刹",
+      "attribute": "Luocha",
+      "cost": 3,
+      "cost_variants": [
+        3
+      ],
+      "role_ids": [
+        "120302"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "治疗"
+      ],
+      "trait_ids": [
+        "100402",
+        "201002"
+      ]
+    },
+    {
+      "name": "砂金·戏浪",
+      "attribute": "Aventurine_Waveflair",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "151302"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "千星商会",
+        "欢愉"
+      ],
+      "trait_ids": [
+        "100602",
+        "200702"
+      ]
+    },
+    {
+      "name": "星神★阿哈",
+      "attribute": "Aeon_Aha",
+      "cost": 4,
+      "cost_variants": [
+        4,
+        5,
+        7
+      ],
+      "role_ids": [
+        "151112",
+        "151122",
+        "151132"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "欢愉",
+        "幻乐之主"
+      ],
+      "trait_ids": [
+        "200702",
+        "300602"
+      ]
+    },
+    {
+      "name": "姬子·启行",
+      "attribute": "Himoko_Nova",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "151002"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "开拓银轨",
+        "能量"
+      ],
+      "trait_ids": [
+        "100502",
+        "200902"
+      ]
+    },
+    {
+      "name": "千冶·刃",
+      "attribute": "Mortenax_Blade",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "150702"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "星核猎手",
+        "群攻"
+      ],
+      "trait_ids": [
+        "100302",
+        "100802",
+        "200302"
+      ]
+    },
+    {
+      "name": "昔涟",
+      "attribute": "Cyrene",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "141502"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "黄金大饭店",
+        "召唤"
+      ],
+      "trait_ids": [
+        "101202",
+        "200602"
+      ]
+    },
+    {
+      "name": "风堇",
+      "attribute": "Hyacine",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "140902"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "召唤",
+        "治疗"
+      ],
+      "trait_ids": [
+        "100202",
+        "200602",
+        "201002"
+      ]
+    },
+    {
+      "name": "缇宝",
+      "attribute": "Tribbie",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "140302"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "小小巨人",
+        "追击"
+      ],
+      "trait_ids": [
+        "100902",
+        "200102"
+      ]
+    },
+    {
+      "name": "黄泉",
+      "attribute": "Acheron",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "130802"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "梦境交织",
+        "群攻"
+      ],
+      "trait_ids": [
+        "101002",
+        "200302"
+      ]
+    },
+    {
+      "name": "砂金",
+      "attribute": "Aventurine",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "130402"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "追击",
+        "守护"
+      ],
+      "trait_ids": [
+        "100402",
+        "200102",
+        "201102"
+      ]
+    },
+    {
+      "name": "藿藿",
+      "attribute": "Huohuo",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "121702"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "小小巨人",
+        "能量",
+        "治疗"
+      ],
+      "trait_ids": [
+        "100902",
+        "200902",
+        "201002"
+      ]
+    },
+    {
+      "name": "寒鸦",
+      "attribute": "Hanya",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "121502"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "连击"
+      ],
+      "trait_ids": [
+        "100102",
+        "200402"
+      ]
+    },
+    {
+      "name": "刃",
+      "attribute": "Blade",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "120502"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "云上五骁",
+        "反击"
+      ],
+      "trait_ids": [
+        "100702",
+        "200802"
+      ]
+    },
+    {
+      "name": "希露瓦",
+      "attribute": "Serval",
+      "cost": 4,
+      "cost_variants": [
+        4
+      ],
+      "role_ids": [
+        "110302"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "少女乐队",
+        "持续伤害"
+      ],
+      "trait_ids": [
+        "101102",
+        "200202"
+      ]
+    },
+    {
+      "name": "帕姆王",
+      "attribute": "KingPomPom",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "604202"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "开拓银轨"
+      ],
+      "trait_ids": [
+        "100502"
+      ]
+    },
+    {
+      "name": "不死途",
+      "attribute": "Ashveil",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "150402"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "幻月游戏",
+        "追击",
+        "巡海游侠"
+      ],
+      "trait_ids": [
+        "100302",
+        "200102",
+        "300302"
+      ]
+    },
+    {
+      "name": "丹恒·腾荒",
+      "attribute": "DanHeng_PermansorTerrae",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "141402"
+      ],
+      "position": "Back",
+      "hidden": true,
+      "purchasable": false,
+      "traits": [
+        "双龙吟"
+      ],
+      "trait_ids": [
+        "300102"
+      ]
+    },
+    {
+      "name": "白厄",
+      "attribute": "Phainon",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "140802"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "黄金大饭店",
+        "盗火行者"
+      ],
+      "trait_ids": [
+        "101202",
+        "300202"
+      ]
+    },
+    {
+      "name": "阿格莱雅",
+      "attribute": "Aglaea",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "140202"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "奇兽花园",
+        "连击"
+      ],
+      "trait_ids": [
+        "100202",
+        "200402"
+      ]
+    },
+    {
+      "name": "翡翠",
+      "attribute": "Jade",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "131402"
+      ],
+      "position": "Back",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "千星商会",
+        "群攻",
+        "黑市主理人"
+      ],
+      "trait_ids": [
+        "100602",
+        "200302",
+        "300402"
+      ]
+    },
+    {
+      "name": "雪衣",
+      "attribute": "Xueyi",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "121402"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "仙舟舰队",
+        "击破"
+      ],
+      "trait_ids": [
+        "100102",
+        "200502"
+      ]
+    },
+    {
+      "name": "丹恒·饮月",
+      "attribute": "DanHeng_ImbibitorLunae",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "121302"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "开拓银轨",
+        "云上五骁",
+        "双龙吟"
+      ],
+      "trait_ids": [
+        "100502",
+        "100702",
+        "300102"
+      ]
+    },
+    {
+      "name": "克拉拉",
+      "attribute": "Clara",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "110702"
+      ],
+      "position": "Common",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星间旅人",
+        "反击",
+        "机心巧匠"
+      ],
+      "trait_ids": [
+        "100402",
+        "200802",
+        "300502"
+      ]
+    },
+    {
+      "name": "卡芙卡",
+      "attribute": "Kafka",
+      "cost": 5,
+      "cost_variants": [
+        5
+      ],
+      "role_ids": [
+        "100502"
+      ],
+      "position": "Front",
+      "hidden": false,
+      "purchasable": true,
+      "traits": [
+        "星核猎手",
+        "持续伤害"
+      ],
+      "trait_ids": [
+        "100802",
+        "200202"
+      ]
+    }
+  ],
+  "traits": [
+    {
+      "id": "100102",
+      "name": "仙舟舰队",
+      "type": 0
+    },
+    {
+      "id": "100202",
+      "name": "奇兽花园",
+      "type": 0
+    },
+    {
+      "id": "100302",
+      "name": "幻月游戏",
+      "type": 0
+    },
+    {
+      "id": "100402",
+      "name": "星间旅人",
+      "type": 0
+    },
+    {
+      "id": "100502",
+      "name": "开拓银轨",
+      "type": 0
+    },
+    {
+      "id": "100602",
+      "name": "千星商会",
+      "type": 0
+    },
+    {
+      "id": "100702",
+      "name": "云上五骁",
+      "type": 0
+    },
+    {
+      "id": "100802",
+      "name": "星核猎手",
+      "type": 0
+    },
+    {
+      "id": "100902",
+      "name": "小小巨人",
+      "type": 0
+    },
+    {
+      "id": "101002",
+      "name": "梦境交织",
+      "type": 0
+    },
+    {
+      "id": "101102",
+      "name": "少女乐队",
+      "type": 0
+    },
+    {
+      "id": "101202",
+      "name": "黄金大饭店",
+      "type": 0
+    },
+    {
+      "id": "200102",
+      "name": "追击",
+      "type": 1
+    },
+    {
+      "id": "200202",
+      "name": "持续伤害",
+      "type": 1
+    },
+    {
+      "id": "200302",
+      "name": "群攻",
+      "type": 1
+    },
+    {
+      "id": "200402",
+      "name": "连击",
+      "type": 1
+    },
+    {
+      "id": "200502",
+      "name": "击破",
+      "type": 1
+    },
+    {
+      "id": "200602",
+      "name": "召唤",
+      "type": 1
+    },
+    {
+      "id": "200702",
+      "name": "欢愉",
+      "type": 1
+    },
+    {
+      "id": "200802",
+      "name": "反击",
+      "type": 1
+    },
+    {
+      "id": "200902",
+      "name": "能量",
+      "type": 1
+    },
+    {
+      "id": "201002",
+      "name": "治疗",
+      "type": 1
+    },
+    {
+      "id": "201102",
+      "name": "守护",
+      "type": 1
+    },
+    {
+      "id": "300102",
+      "name": "双龙吟",
+      "type": 2
+    },
+    {
+      "id": "300202",
+      "name": "盗火行者",
+      "type": 2
+    },
+    {
+      "id": "300302",
+      "name": "巡海游侠",
+      "type": 2
+    },
+    {
+      "id": "300402",
+      "name": "黑市主理人",
+      "type": 2
+    },
+    {
+      "id": "300502",
+      "name": "机心巧匠",
+      "type": 2
+    },
+    {
+      "id": "300602",
+      "name": "幻乐之主",
+      "type": 2
+    },
+    {
+      "id": "400102",
+      "name": "连携追击",
+      "type": 3
+    },
+    {
+      "id": "400202",
+      "name": "四维狂潮",
+      "type": 3
+    },
+    {
+      "id": "400302",
+      "name": "星狩誓言",
+      "type": 3
+    },
+    {
+      "id": "400402",
+      "name": "救世主",
+      "type": 3
+    },
+    {
+      "id": "400502",
+      "name": "从师",
+      "type": 3
+    }
+  ]
+}

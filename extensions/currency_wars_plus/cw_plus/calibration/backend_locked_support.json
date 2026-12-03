@@ -5,13 +5,26 @@
     1920,
     1080
   ],
+  "source": "runtime/tasks/currency_wars/diagnostics/session-b04be9ec-b810-4b2b-bc24-4fbaadaa7a4d/run-1791697836248514000/1791697955626463100_preparation_blocked.png",
+  "source_sha256": "f7982ffe59325a7708da1dc95130f59d9355d560fa6fd788e79a63d0ccadb97d",
+  "reviewed_evidence": [
+    "six visibly empty ordinary backend slots",
+    "one additional cat-shaped support card",
+    "shared off-field positioning badge on the support card; this badge also appears on ordinary cards"
+  ],
   "synthetic_training_images": false,
-  "asset_name_compatibility": "旧模板文件名用于兼容；图像表示通用后台站位角标，不能单独认定支援身份。",
+  "asset_name_compatibility": "The legacy lock filename is retained for compatibility. Its pixels depict the shared off-field positioning badge, not a padlock or independent support identity.",
   "templates": [
     {
       "kind": "portrait",
       "path": "backend-locked-support-portrait.png",
       "sha256": "b76edb2bdea6bff9fb7f390f387152f9531a7ceeace70c1e73f67cbbb54b9b2f",
+      "source_box_xyxy": [
+        1338,
+        622,
+        1427,
+        720
+      ],
       "relative_box": [
         -0.024739583333333332,
         -0.04212962962962963,
@@ -24,6 +37,12 @@
       "kind": "positioning_badge",
       "path": "backend-locked-support-lock.png",
       "sha256": "2a90ece1e44d348067b53a09d93d82ea255c26b62d59fe8578440cb6070c34bb",
+      "source_box_xyxy": [
+        1413,
+        610,
+        1429,
+        636
+      ],
       "relative_box": [
         0.014322916666666666,
         -0.05324074074074074,
@@ -42,25 +61,100 @@
       "kind": "portrait",
       "path": "backend-locked-support-robot-portrait.png",
       "sha256": "030dd0bb64e2566eb17ebe79754f45199c8de65f8da7de71665d28ee6f7c1182",
+      "source_box_xyxy": [
+        1338,
+        622,
+        1427,
+        720
+      ],
       "relative_box": [
         -0.024739583333333332,
         -0.04212962962962963,
         0.021614583333333333,
         0.04861111111111111
       ],
-      "max_mae": 0.035
+      "max_mae": 0.035,
+      "source": "runtime/tasks/currency_wars/diagnostics/session-68051306-177d-4c7e-86c7-55f7bf4f93d7/run-1791806984505937700/1791809807210549200_invalid_backend_layout_backend_support_not_authenticated.png",
+      "source_sha256": "12e22cb982f48c37de361cde8c059dd25df987f1291c5c5d48fa0c90b42512ab",
+      "reviewed_evidence": [
+        "additional mechanical support card in the seventh backend slot",
+        "six ordinary backend slots with two occupied and four empty",
+        "shared off-field positioning badge at the same portrait alignment; badge alone is not support identity"
+      ]
     },
     {
       "kind": "portrait",
       "path": "backend-locked-support-visored-robot-portrait.png",
       "sha256": "3e633d34928b1076469f77e4ed038d2aa2d3e905abc1d9febec43e6523f6fcd7",
+      "source_box_xyxy": [
+        1338,
+        622,
+        1427,
+        720
+      ],
       "relative_box": [
         -0.024739583333333332,
         -0.04212962962962963,
         0.021614583333333333,
         0.04861111111111111
       ],
-      "max_mae": 0.035
+      "max_mae": 0.035,
+      "source_sha256": "cea32526d01c6070cabb4da9832b5ec445bcbdedecde79ca084374bd3600410d",
+      "reviewed_evidence": [
+        "第七个后台槽内可见佩戴绿色横向眼罩的机械支援卡，与旧圆眼镜机器人头像不同",
+        "六个普通后台槽均有真实边框，其中四个有角色、两个为空",
+        "支援卡在已校准位置有通用后台站位角标，支援头像与角标共享同一平移；角标不是挂锁且不能单独证明支援",
+        "压缩包停止截图和本地最新布局诊断帧均显示此真实支援头像"
+      ]
+    }
+  ],
+  "paired_variants": [
+    {
+      "source_sha256": "2f736b0efdb0ac97073115211169882e75a29b4d317787da15c131712f76494f",
+      "reviewed_evidence": [
+        "four visibly empty front deployment slots and six visibly empty ordinary backend slots",
+        "rightmost seventh card is a cat NPC with the shared off-field positioning badge",
+        "portrait and badge are a paired appearance; badge alone cannot grant support identity"
+      ],
+      "synthetic_training_images": false,
+      "portrait": {
+        "path": "backend-locked-support-s2-cat-portrait.png",
+        "sha256": "67d6ddf2c31b7ec4db256846f37d1fecd59eac74d1537ee41cf347f6a630b33b",
+        "source_sha256": "2f736b0efdb0ac97073115211169882e75a29b4d317787da15c131712f76494f",
+        "source_box_xyxy": [
+          1338,
+          622,
+          1427,
+          720
+        ],
+        "kind": "portrait",
+        "relative_box": [
+          -0.024739583333333332,
+          -0.04212962962962963,
+          0.021614583333333333,
+          0.04861111111111111
+        ],
+        "max_mae": 0.035
+      },
+      "positioning_badge": {
+        "path": "backend-locked-support-s2-cat-positioning-badge.png",
+        "sha256": "05823b34bd1040ca887cc644964065d27849dd42049b11c029d6602508d1f1d9",
+        "source_sha256": "2f736b0efdb0ac97073115211169882e75a29b4d317787da15c131712f76494f",
+        "source_box_xyxy": [
+          1413,
+          610,
+          1429,
+          636
+        ],
+        "kind": "positioning_badge",
+        "relative_box": [
+          0.014322916666666666,
+          -0.05324074074074074,
+          0.02265625,
+          -0.029166666666666667
+        ],
+        "max_mae": 0.025
+      }
     }
   ]
 }

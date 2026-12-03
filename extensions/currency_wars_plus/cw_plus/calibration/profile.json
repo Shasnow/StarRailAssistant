@@ -90,6 +90,16 @@
           "path": "bench-03-empty.png",
           "label": "empty",
           "sha256": "6cdeffc61d6308cba792ccb78a9cb3e20706f5ac260304726c4d226649e1220a"
+        },
+        {
+          "path": "bench-03-empty-s2-ring-glow-1.png",
+          "label": "empty",
+          "sha256": "a3f2743e67df3badc857c6010cd79dcc16aea526f93ddffb10147a01af162ea4"
+        },
+        {
+          "path": "bench-03-empty-s2-ring-glow-2.png",
+          "label": "empty",
+          "sha256": "d916febd46c5a0907b36ab4e93436be652cac47fb9081313be7015117b028965"
         }
       ],
       "occupied": [
@@ -152,6 +162,16 @@
           "path": "bench-05-empty.png",
           "label": "empty",
           "sha256": "e86505e1a579af966529caac040deff661e11a747b206126eee8a073d885ba4e"
+        },
+        {
+          "path": "bench-05-empty-s2-ring-glow-1.png",
+          "label": "empty",
+          "sha256": "094a51ec65f9210714b1c6327f6af9c70f26bc039548b229296b25633f98c41b"
+        },
+        {
+          "path": "bench-05-empty-s2-ring-glow-2.png",
+          "label": "empty",
+          "sha256": "0514683eeb1bdd8445243e5d178a4fc5df6782cc6c761067bf769ebabceffca7"
         }
       ],
       "occupied": [
@@ -245,6 +265,16 @@
           "path": "bench-08-empty.png",
           "label": "empty",
           "sha256": "34ea92fe53e1faa7df5131e1589fee89d94fb98efc220d9adba51b01735c09c0"
+        },
+        {
+          "path": "bench-08-empty-s2-ring-glow-1.png",
+          "label": "empty",
+          "sha256": "e362345c96e03312895ac4895a59e914e16f8bd2e95740a2376fde83cd1b98ef"
+        },
+        {
+          "path": "bench-08-empty-s2-ring-glow-2.png",
+          "label": "empty",
+          "sha256": "c35679efb7936608eb8dace919992bdfe5a7c764c6fbdc20ba3deac1481450e9"
         }
       ],
       "occupied": [
