@@ -85,10 +85,6 @@ def _merge_ocr_text(fragments: list[tuple[list[tuple[int, int]], str, float]]) -
 
 
 class CurrencyWars(Executable):
-    # FOLD（无）状态下需要连续识别到多少次才认定为真的回到备战界面。
-    # 战斗结束后画面还在过渡时，偶尔只有「收起」图标能被匹配到，单次命中就终止
-    # 会抢跑跳过刚弹出的遭遇节点/补给阶段界面。
-    FOLD_CONFIRM_TIMES = 5
     # 连续多少次未能识别到任何关卡状态（且无特殊事件可处理）后终止关卡切换，
     # 避免停在未知界面时无限点商店空转（每次约 15 秒识别超时）。
     STAGE_DETECT_MAX_RETRIES = 10
@@ -1132,7 +1128,6 @@ class CurrencyWars(Executable):
         img_list = [cfg[0] for cfg in stage_config]
 
         prev_stage_name: StageName | None = None
-        fold_hits = 0  # 连续识别到 FOLD（无）的次数
         no_stage_retries = 0  # 连续未识别到任何关卡的次数
         while True:  # 用无限循环 + 内部break控制退出
             stage_index, _ = self.operator.wait_any_img(img_list, timeout=15, interval=1)
@@ -1157,19 +1152,10 @@ class CurrencyWars(Executable):
             img_path, stage_name, handle_func = stage_config[stage_index]
 
             # FOLD（无）表示已回到备战界面、本轮没有待处理的关卡；
-            # 要求连续命中才认定，避免过渡画面里的「收起」抢跑跳过真正的关卡界面
-            if stage_name == StageName.FOLD:
-                # 特殊事件界面同样带「收起」按钮，且战斗结束后事件界面是延迟弹出的：
-                # 若直接当作 FOLD 终止，会漏掉事件处理完才出现的遭遇节点界面，导致后续流程卡死
-                if self.handle_special_event():
-                    fold_hits = 0
-                    continue
-                fold_hits += 1
-                if fold_hits < self.FOLD_CONFIRM_TIMES:
-                    logger.debug(f"识别到无状态（{fold_hits}/{self.FOLD_CONFIRM_TIMES}），继续等待确认")
-                    continue
-            else:
-                fold_hits = 0
+            # 特殊事件界面同样带「收起」按钮，且战斗结束后事件界面是延迟弹出的：
+            # 若直接当作 FOLD 终止，会漏掉事件处理完才出现的遭遇节点界面，导致后续流程卡死
+            if stage_name == StageName.FOLD and self.handle_special_event():
+                continue
 
             logger.info(f"检测到状态：{stage_name}({img_path})")
 
@@ -1586,6 +1572,14 @@ class CurrencyWars(Executable):
             if coins < 4:
                 logger.info(f"金币不足4（当前{coins}），退出购物循环")
                 break
+
+            # 非超频模式：检查金币是否满足保留要求（预判刷新后结果）
+            if not self.is_overclock:
+                # 最小保留数校验：当前金币 < 最小保留数 → 直接退出
+                if coins < self.min_coins:
+                    logger.info(f"当前金币 {coins} 小于最低保留数量 {self.min_coins}，退出购物循环")
+                    break
+                
             # 等级大于3且小于最低等级：升级
             if 3 < level < self.min_level:
                 logger.info(f"等级{level}大于3且小于最低等级{self.min_level}，执行升级操作")
@@ -1597,13 +1591,6 @@ class CurrencyWars(Executable):
             cs = scan_characters_in_store()
             if cs:
                 purchased = purchase_target_character(cs)
-
-            # 非超频模式：检查金币是否满足保留要求（预判刷新后结果）
-            if not self.is_overclock:
-                # 最小保留数校验：当前金币 < 最小保留数 → 直接退出
-                if coins < self.min_coins:
-                    logger.info(f"当前金币 {coins} 小于最低保留数量 {self.min_coins}，退出购物循环")
-                    break
 
             # 执行刷新（仅当预判后金币足够时才会走到这里）
             self.operator.press_key('d')
