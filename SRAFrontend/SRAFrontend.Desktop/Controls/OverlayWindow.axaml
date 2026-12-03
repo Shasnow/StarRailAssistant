@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -8,14 +8,16 @@
         Width="800" Height="600"
         Background="Transparent"
         WindowDecorations="None"
+        ShowInTaskbar="False"
         ShowActivated="False"
         Topmost="True"
         Focusable="False">
     <Grid>
-        <!-- 示例：红色半透明边框，方便看效果 -->
-        <Border BorderBrush="#88ff0000"
-                BorderThickness="3"
-                CornerRadius="0" />
+        <!-- 默认淡暗红边框；任务运行时切换为彩色旋转灯带（见代码后置文件） -->
+        <Border x:Name="OverlayBorder"
+                BorderBrush="#4DAA0000"
+                BorderThickness="2"
+                CornerRadius="8" />
         <StackPanel>
             <!-- 左上角坐标文字 -->
             <TextBlock x:Name="MousePosTextBlock"
@@ -28,7 +30,7 @@
                     <DropShadowEffect Color="Black" BlurRadius="4" Opacity="1" OffsetX="0" OffsetY="0"/>
                 </TextBlock.Effect>
             </TextBlock>
-            <ScrollViewer>
+            <ScrollViewer x:Name="LogPanel">
                 <TextBlock Name="LogText"
                            Foreground="White"
                            FontSize="12"

@@ -99,12 +99,37 @@
                                                        Maximum="1" />
                                     </Grid>
 
-                                    <Grid ColumnDefinitions="Auto, *, Auto">
-                                        <Label Classes="Icon">&#xE0F8;</Label>
-                                        <Label Grid.Column="1" Content="{x:Static lang:Resources.EnableOverlayText}" />
-                                        <ToggleSwitch Grid.Column="2"
-                                                      IsChecked="{Binding IsOverlayEnabled}"/>
-                                    </Grid>
+                                    <Expander Header="{x:Static lang:Resources.OverlayText}" Margin="0,4,0,0">
+                                        <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="Auto, *, Auto">
+                                                <Label Classes="Icon">&#xE0F8;</Label>
+                                                <Label Grid.Column="1" Content="{x:Static lang:Resources.EnableOverlayText}" />
+                                                <ToggleSwitch Grid.Column="2"
+                                                              IsChecked="{Binding IsOverlayEnabled}"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="Auto, *, Auto"
+                                                  IsEnabled="{Binding IsOverlayEnabled}">
+                                                <Label Classes="Icon">&#xE7C8;</Label>
+                                                <Label Grid.Column="1" Content="{x:Static lang:Resources.OverlayBorderText}" />
+                                                <ToggleSwitch Grid.Column="2"
+                                                              IsChecked="{Binding IsOverlayBorderEnabled}"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="Auto, *, Auto"
+                                                  IsEnabled="{Binding IsOverlayEnabled}">
+                                                <Label Classes="Icon">&#xE7C8;</Label>
+                                                <Label Grid.Column="1" Content="{x:Static lang:Resources.OverlayDebugInfoText}" />
+                                                <ToggleSwitch Grid.Column="2"
+                                                              IsChecked="{Binding IsOverlayDebugInfoEnabled}"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="Auto, *, Auto"
+                                                  IsEnabled="{Binding IsOverlayEnabled}">
+                                                <Label Classes="Icon">&#xE8A5;</Label>
+                                                <Label Grid.Column="1" Content="{x:Static lang:Resources.OverlayLogText}" />
+                                                <ToggleSwitch Grid.Column="2"
+                                                              IsChecked="{Binding IsOverlayLogEnabled}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Expander>
 
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                                         <Label Classes="Icon">&#xE038;</Label>
@@ -1022,13 +1047,6 @@
                                                        Content="{x:Static lang:Resources.SaveOcrImageText}" />
                                                 <ToggleSwitch Grid.Column="2"
                                                               IsChecked="{Binding AdvancedSettings.IsSaveOcrImage}" />
-                                            </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto">
-                                                <Label Classes="Icon">&#xE7C8;</Label>
-                                                <Label Grid.Column="1"
-                                                       Content="{x:Static lang:Resources.OverlayDebugInfoText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding IsOverlayDebugInfoEnabled}" />
                                             </Grid>
                                             <Grid ColumnDefinitions="Auto, *, Auto">
                                                 <Label Classes="Icon">&#xE47E;</Label>

@@ -3503,11 +3503,38 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Show Overlay Border.
+        /// </summary>
+        public static string OverlayBorderText {
+            get {
+                return ResourceManager.GetString("OverlayBorderText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Overlay Show Debug Info.
         /// </summary>
         public static string OverlayDebugInfoText {
             get {
                 return ResourceManager.GetString("OverlayDebugInfoText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show Overlay Logs.
+        /// </summary>
+        public static string OverlayLogText {
+            get {
+                return ResourceManager.GetString("OverlayLogText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Overlay.
+        /// </summary>
+        public static string OverlayText {
+            get {
+                return ResourceManager.GetString("OverlayText", resourceCulture);
             }
         }
         

@@ -529,6 +529,15 @@
   <data name="OverlayDebugInfoText" xml:space="preserve">
     <value>Отладочные данные в оверлее</value>
   </data>
+  <data name="OverlayText" xml:space="preserve">
+    <value>Оверлей</value>
+  </data>
+  <data name="OverlayBorderText" xml:space="preserve">
+    <value>Показывать рамку оверлея</value>
+  </data>
+  <data name="OverlayLogText" xml:space="preserve">
+    <value>Показывать журнал оверлея</value>
+  </data>
   <data name="EnterCdkText" xml:space="preserve">
     <value>Введите CDK</value>
   </data>

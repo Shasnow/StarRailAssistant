@@ -111,8 +111,10 @@ public partial class SettingsPageViewModel : PageViewModel
         DetectGamePath();
         SetGameResolution();
         _registryService.SetAutoBattleSettings(Settings.General.IsGameArgsAutoButtle, true);
+        _overlayService.SetOverlayBorderEnabled(Settings.General.IsOverlayBorderEnabled);
+        _overlayService.SetOverlayDebugInfoEnabled(Settings.General.IsOverlayDebugInfoEnabled);
+        _overlayService.SetOverlayLogEnabled(Settings.General.IsOverlayLogEnabled);
         if (IsOverlayEnabled) _overlayService.ShowOverlay();
-        _overlayService.SetOverlayDebugInfoEnabled(Settings.Advanced.IsDebugOverlayEnabled);
 
         _settingsService.SettingsPropertyChanged += OnSettingsPropertyChanged;
         _cacheService.Cache.PropertyChanged += OnCachePropertyChanged;
@@ -125,6 +127,9 @@ public partial class SettingsPageViewModel : PageViewModel
         commandPaletteService.Register(
             new PaletteCommand("advanced.stopServer", "停止 SRAServer", PaletteCategory.Sra),
             () => backendService.SendInput("serve stop"));
+        commandPaletteService.Register(
+            new PaletteCommand("developer.toggleTaskRunning", "开发人员：反转任务运行状态", PaletteCategory.Developer),
+            () => backendService.IsTaskRunning = !backendService.IsTaskRunning);
     }
 
     public IAvaloniaReadOnlyList<CustomizableKey> CustomizableKeys => _customizableKeys;
@@ -299,13 +304,33 @@ public partial class SettingsPageViewModel : PageViewModel
         }
     }
 
-    public bool IsOverlayDebugInfoEnabled
+    public bool IsOverlayBorderEnabled
     {
-        get => Settings.Advanced.IsDebugOverlayEnabled;
+        get => Settings.General.IsOverlayBorderEnabled;
         set
         {
-            Settings.Advanced.IsDebugOverlayEnabled = value;
+            Settings.General.IsOverlayBorderEnabled = value;
+            _overlayService.SetOverlayBorderEnabled(value);
+        }
+    }
+
+    public bool IsOverlayDebugInfoEnabled
+    {
+        get => Settings.General.IsOverlayDebugInfoEnabled;
+        set
+        {
+            Settings.General.IsOverlayDebugInfoEnabled = value;
             _overlayService.SetOverlayDebugInfoEnabled(value);
+        }
+    }
+
+    public bool IsOverlayLogEnabled
+    {
+        get => Settings.General.IsOverlayLogEnabled;
+        set
+        {
+            Settings.General.IsOverlayLogEnabled = value;
+            _overlayService.SetOverlayLogEnabled(value);
         }
     }
 

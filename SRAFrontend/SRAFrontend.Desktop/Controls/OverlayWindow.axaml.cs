@@ -6,32 +6,100 @@ using System.Text;
 using System.Timers;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
-using SRAFrontend.Localization;
 
 namespace SRAFrontend.Desktop.Controls;
 
 public partial class OverlayWindow : Window
 {
-    private readonly Timer _followTimer = new(500);
+    private readonly DispatcherTimer _borderAnimationTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private readonly SolidColorBrush _idleBorderBrush = new(Color.Parse("#4DAA0000"));
     private readonly ConcurrentQueue<string> _logLines = new();
+    private readonly ConicGradientBrush _runningBorderBrush = CreateRunningBorderBrush();
+    private readonly Timer _followTimer = new(500);
 
     // 日志最大保留行数
     private readonly int _maxLogLines = 30;
+    private bool _isBorderEnabled = true;
+    private bool _isTaskRunning;
     private IntPtr _targetHwnd;
 
     public OverlayWindow()
     {
         InitializeComponent();
         _followTimer.Elapsed += (_, _) => Dispatcher.UIThread.Post(UpdatePosition);
+        _borderAnimationTimer.Tick += (_, _) =>
+        {
+            _runningBorderBrush.Angle = (_runningBorderBrush.Angle + 4) % 360;
+            OverlayBorder.InvalidateVisual();
+        };
+        ApplyBorderState();
     }
 
     public string ProcessName { get; init; } = Process.GetCurrentProcess().ProcessName;
+
+    public bool IsBorderEnabled
+    {
+        get => _isBorderEnabled;
+        set
+        {
+            _isBorderEnabled = value;
+            ApplyBorderState();
+        }
+    }
+
+    /// <summary>任务运行时边框切换为彩色旋转灯带。</summary>
+    public bool IsTaskRunning
+    {
+        get => _isTaskRunning;
+        set
+        {
+            _isTaskRunning = value;
+            ApplyBorderState();
+        }
+    }
 
     public bool IsDebugInfoEnabled
     {
         get => MousePosTextBlock.IsVisible;
         set => MousePosTextBlock.IsVisible = value;
+    }
+
+    public bool IsLogEnabled
+    {
+        get => LogPanel.IsVisible;
+        set => LogPanel.IsVisible = value;
+    }
+
+    private static ConicGradientBrush CreateRunningBorderBrush()
+    {
+        var brush = new ConicGradientBrush();
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#FF3B30"), 0));
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#FFCC00"), 1d / 6));
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#34C759"), 2d / 6));
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#00C7BE"), 3d / 6));
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#007AFF"), 4d / 6));
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#AF52DE"), 5d / 6));
+        brush.GradientStops.Add(new GradientStop(Color.Parse("#FF3B30"), 1));
+        return brush;
+    }
+
+    private void ApplyBorderState()
+    {
+        OverlayBorder.IsVisible = _isBorderEnabled;
+        if (_isBorderEnabled && _isTaskRunning)
+        {
+            OverlayBorder.BorderBrush = _runningBorderBrush;
+            OverlayBorder.BorderThickness = new Thickness(6);
+            if (!_borderAnimationTimer.IsEnabled) _borderAnimationTimer.Start();
+            return;
+        }
+
+        _borderAnimationTimer.Stop();
+        _runningBorderBrush.Angle = 0;
+        OverlayBorder.BorderBrush = _idleBorderBrush;
+        OverlayBorder.BorderThickness = new Thickness(2);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -44,6 +112,7 @@ public partial class OverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _borderAnimationTimer.Stop();
         StopFollow();
     }
 
@@ -120,7 +189,7 @@ public partial class OverlayWindow : Window
 
         MousePosTextBlock.Text = inWindow
             ? $"X:{clientCursor.X,4} Y:{clientCursor.Y,4}\nScale X:{clientCursor.X / (double)w:0.0000} Y:{clientCursor.Y / (double)h:0.0000}"
-            : SRAFrontend.Localization.Resources.MouseOutsideGameWindowHint;
+            : "X:N/A Y:N/A\nScale X:N/A Y:N/A";
     }
 
     public void AppendLog(string message)

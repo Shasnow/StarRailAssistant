@@ -177,7 +177,22 @@ public partial class GeneralSettings : ObservableObject
     [ObservableProperty]
     [property: JsonPropertyName("overlay.enabled")]
     [property: Description("是否启用叠加层")]
-    private bool _isOverlayEnabled;
+    private bool _isOverlayEnabled = true;
+
+    [ObservableProperty]
+    [property: JsonPropertyName("overlay.border")]
+    [property: Description("是否显示叠加层边框")]
+    private bool _isOverlayBorderEnabled = true;
+
+    [ObservableProperty]
+    [property: JsonPropertyName("overlay.debugInfo")]
+    [property: Description("是否在叠加层显示调试信息（鼠标坐标）")]
+    private bool _isOverlayDebugInfoEnabled;
+
+    [ObservableProperty]
+    [property: JsonPropertyName("overlay.log")]
+    [property: Description("是否在叠加层显示控制台日志")]
+    private bool _isOverlayLogEnabled;
 
     [ObservableProperty]
     [property: JsonPropertyName("ocrMatchConfidence")]
@@ -579,11 +594,6 @@ public partial class AdvancedSettings : ObservableObject
     [property: JsonPropertyName("backend.remote.baseUrl")]
     [property: Description("远程后端地址")]
     private string _remoteBaseUrl = "http://localhost:5073";
-
-    [ObservableProperty]
-    [property: JsonPropertyName("developerMode.overlay")]
-    [property: Description("是否在叠加层显示调试信息")]
-    private bool _isDebugOverlayEnabled;
 
     [ObservableProperty]
     [property: JsonPropertyName("developerMode.enabled")]

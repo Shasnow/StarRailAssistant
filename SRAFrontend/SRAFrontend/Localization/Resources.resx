@@ -529,6 +529,15 @@
     <data name="OverlayDebugInfoText" xml:space="preserve">
         <value>Overlay Show Debug Info</value>
     </data>
+    <data name="OverlayText" xml:space="preserve">
+        <value>Overlay</value>
+    </data>
+    <data name="OverlayBorderText" xml:space="preserve">
+        <value>Show Overlay Border</value>
+    </data>
+    <data name="OverlayLogText" xml:space="preserve">
+        <value>Show Overlay Logs</value>
+    </data>
     <data name="EnterCdkText" xml:space="preserve">
         <value>Enter Your CDK</value>
     </data>

@@ -522,6 +522,15 @@
     <data name="OverlayDebugInfoText" xml:space="preserve">
         <value>叠加层显示调试信息</value>
     </data>
+    <data name="OverlayText" xml:space="preserve">
+        <value>叠加层</value>
+    </data>
+    <data name="OverlayBorderText" xml:space="preserve">
+        <value>显示叠加层边框</value>
+    </data>
+    <data name="OverlayLogText" xml:space="preserve">
+        <value>显示叠加层日志</value>
+    </data>
     <data name="EnterCdkText" xml:space="preserve">
         <value>Enter You CDK</value>
     </data>
