@@ -1,0 +1,323 @@
+{
+  "title": "【4.7·S2】6欢愉5幻月游戏·三星银狼LV.999",
+  "description": "幻月游戏、欢愉开局，尽早买到银狼LV.999。按作者正文在七级卡利息追三星，成型后升九人口。本地按30金币配置升级与刷新保留额，需求采购可用保留金。原帖建议先复制改件、再弱化打连胜，三星拿扑满。引擎只支持固定关键词顺序，此处优先扑满、弱化、复制。装备检查与主角优先银狼，其次阿哈。",
+  "season": {
+    "game_version": "4.7",
+    "season_id": "2",
+    "sub_season_id": "1"
+  },
+  "ruleset_id": "currency-wars-4.7-s2-1",
+  "catalog_source": "https://act-api-takumi.miyoushe.com/event/rpgcurrencywar/game/config?game=hkrpg",
+  "catalog_snapshot_sha256": "1632e99b589ce8b7fafe5e71c90633f424ee74a1259a7b8c7000ecc9381448de",
+  "validation_status": "offline_verified_live_pending",
+  "author": "NO37底片",
+  "main_c": "银狼LV.999",
+  "main_c_search_level": 7,
+  "main_c_search_min_coins": 30,
+  "min_coins": 30,
+  "min_level": 7,
+  "mid_level": 9,
+  "on_field": {
+    "银狼LV.999": 3,
+    "星神★阿哈": 1,
+    "花火": 2,
+    "砂金·戏浪": 2,
+    "火花": 2,
+    "绯英": 2
+  },
+  "off_field": {
+    "真珠": 2,
+    "爻光": 2,
+    "火花": 2,
+    "绯英": 2,
+    "千冶·刃": 2
+  },
+  "special_events": {
+    "选择主角": "银狼LV.999 > 星神★阿哈",
+    "头号玩家": "扑满 > 弱化 > 复制 > 炫酷墨镜 病毒防火墙 > LV."
+  },
+  "protagonist_frontline_fallback": true,
+  "formation": {
+    "roles": {
+      "sustain": [
+        {
+          "area": "off_field",
+          "name": "真珠",
+          "min_stars": 1
+        }
+      ],
+      "main_damage": [
+        {
+          "area": "on_field",
+          "name": "银狼LV.999",
+          "min_stars": 1
+        }
+      ]
+    },
+    "role_requirements": {
+      "sustain": {
+        "minimum": 1,
+        "candidates": [
+          "真珠"
+        ],
+        "interim_candidates": [],
+        "on_missing": "warn_continue"
+      },
+      "main_damage": {
+        "minimum": 1,
+        "candidates": [
+          "银狼LV.999"
+        ],
+        "interim_candidates": [],
+        "on_missing": "warn_continue"
+      }
+    },
+    "traits": {
+      "真珠": [
+        "幻月游戏",
+        "千星商会",
+        "守护"
+      ],
+      "火花": [
+        "幻月游戏",
+        "少女乐队",
+        "欢愉"
+      ],
+      "绯英": [
+        "幻月游戏",
+        "能量"
+      ],
+      "花火": [
+        "小小巨人",
+        "梦境交织",
+        "欢愉"
+      ],
+      "银狼LV.999": [
+        "幻月游戏",
+        "星核猎手",
+        "欢愉"
+      ],
+      "爻光": [
+        "千星商会",
+        "欢愉"
+      ],
+      "砂金·戏浪": [
+        "千星商会",
+        "欢愉"
+      ],
+      "星神★阿哈": [
+        "欢愉",
+        "幻乐之主"
+      ],
+      "千冶·刃": [
+        "幻月游戏",
+        "星核猎手",
+        "群攻"
+      ]
+    },
+    "preserve_traits": {},
+    "stages": [
+      {
+        "name": "五人开局·绯英前台",
+        "min_capacity": 0,
+        "on_field": [
+          "火花",
+          "绯英",
+          "花火",
+          "银狼LV.999"
+        ],
+        "off_field": [
+          "真珠"
+        ],
+        "priority": [
+          "银狼LV.999",
+          "真珠",
+          "火花",
+          "绯英",
+          "花火"
+        ]
+      },
+      {
+        "name": "六人口补爻光",
+        "min_capacity": 6,
+        "on_field": [
+          "火花",
+          "绯英",
+          "花火",
+          "银狼LV.999"
+        ],
+        "off_field": [
+          "真珠",
+          "爻光"
+        ],
+        "priority": [
+          "银狼LV.999",
+          "真珠",
+          "火花",
+          "绯英",
+          "花火",
+          "爻光"
+        ]
+      },
+      {
+        "name": "七人口追银狼·阿哈接替绯英前台",
+        "min_capacity": 7,
+        "on_field": [
+          "火花",
+          "花火",
+          "星神★阿哈",
+          "银狼LV.999"
+        ],
+        "off_field": [
+          "真珠",
+          "绯英",
+          "爻光"
+        ],
+        "priority": [
+          "银狼LV.999",
+          "真珠",
+          "火花",
+          "花火",
+          "星神★阿哈",
+          "绯英",
+          "爻光"
+        ],
+        "requires_available": [
+          "星神★阿哈"
+        ]
+      },
+      {
+        "name": "八人口补千冶·刃",
+        "min_capacity": 8,
+        "on_field": [
+          "火花",
+          "花火",
+          "星神★阿哈",
+          "银狼LV.999"
+        ],
+        "off_field": [
+          "真珠",
+          "绯英",
+          "爻光",
+          "千冶·刃"
+        ],
+        "priority": [
+          "银狼LV.999",
+          "真珠",
+          "火花",
+          "花火",
+          "星神★阿哈",
+          "绯英",
+          "爻光",
+          "千冶·刃"
+        ]
+      },
+      {
+        "name": "九人口成型·砂金接替火花前台",
+        "min_capacity": 9,
+        "on_field": [
+          "银狼LV.999",
+          "星神★阿哈",
+          "花火",
+          "砂金·戏浪"
+        ],
+        "off_field": [
+          "真珠",
+          "爻光",
+          "火花",
+          "绯英",
+          "千冶·刃"
+        ],
+        "priority": [
+          "银狼LV.999",
+          "真珠",
+          "星神★阿哈",
+          "花火",
+          "砂金·戏浪",
+          "爻光",
+          "火花",
+          "绯英",
+          "千冶·刃"
+        ],
+        "requires_available": [
+          "砂金·戏浪"
+        ]
+      }
+    ],
+    "upgrade_gate": {
+      "fielded": {
+        "银狼LV.999": 3
+      },
+      "from_level": 7
+    }
+  },
+  "economy": {
+    "enabled": true,
+    "purchase_reserve_gold": 0,
+    "stages": [
+      {
+        "target_level": 7,
+        "reserve_gold": 30,
+        "upgrade_gold": null,
+        "from_battles": 0
+      },
+      {
+        "target_level": 9,
+        "reserve_gold": 30,
+        "upgrade_gold": null,
+        "from_battles": 6
+      }
+    ]
+  },
+  "equipment": {
+    "priority_characters": [
+      "银狼LV.999",
+      "星神★阿哈"
+    ],
+    "others_from_round": "1-1",
+    "interval_battles": 2
+  },
+  "share_code": "##Hjs0ZvZbA58D6kHHzYpzTx0ApVkEDqCfvPOEyYCv6K4=##",
+  "source_url": "https://act.miyoushe.com/sr/event/currency-wars/index.html#/lineup/6ae2e8a44dedc0ec578a8fae",
+  "guide_reference": {
+    "装备": {
+      "银狼LV.999": [
+        "高周波电锯",
+        "火力风暴潮",
+        "未唱名面具"
+      ],
+      "星神★阿哈": [
+        "永动机",
+        "武器大师",
+        "胜利之旗"
+      ]
+    },
+    "主角光环": {
+      "银狼LV.999": [
+        "枯海行者",
+        "乱披风拳法",
+        "疾行派对客"
+      ],
+      "星神★阿哈": [
+        "飞速进场",
+        "如履添翼",
+        "速度专家"
+      ]
+    },
+    "基础装备": [
+      "幸运星",
+      "折叠小刀",
+      "轮滑鞋"
+    ],
+    "投资策略": [
+      "阿哈大悦",
+      "幻月集结",
+      "三三三"
+    ],
+    "投资环境": [
+      "轮岗",
+      "长线利好",
+      "人才下沉"
+    ]
+  }
+}

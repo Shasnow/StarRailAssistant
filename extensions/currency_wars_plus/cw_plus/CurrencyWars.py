@@ -2,12 +2,12 @@ import enum
 import hashlib
 import sys
 from pathlib import Path
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 import json
 import re
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from collections.abc import Callable
 from typing import Any
 
@@ -19,13 +19,20 @@ from SRACore.util.errors import ErrorCode, SRAError, ThreadStoppedError
 from .characters import Character, Characters, Positioning
 from tasks.img import IMG, DUIMG
 from .images import CWIMG
-from .game_input import adapt_game_input
+from .season_pages import SeasonPageMixin, normalized_label
+from .season_common import SEASON_EVENT_NAMES, bind_special_events
+from .protagonist_selection import (
+    DEFAULT_PROTAGONIST_FRONTLINE_FALLBACK, parse_protagonist_priority, guard_protagonist_startup,
+)
+from .ocr_geometry import merge_character_name_rows, detail_name_rows
+from .season_rules import validate_strategy_season, is_final_round, VERIFIED_EXPERIENCE_REQUIREMENTS
 from .unicode_templates import load_template, load_match_template, template_cache_key, locate_first
 from .paths import CALIBRATION_ROOT, RESOURCE_ROOT, default_data_dir, resolve_strategy_path
 from .logic import (
     SlotState, SlotObservation, ShopState, ActionResult, SellResult, ShoppingResult,
-    parse_character_name, scan_store_cards, validate_main_c_config,
-    parse_shop_level, evaluate_purchase, ShopObservation,
+    parse_character_name, permits_store_feature_name, scan_store_cards, scan_store_slot,
+    store_slot_review_bounds, validate_main_c_config,
+    parse_shop_level, ShopObservation,
 )
 
 from .formation import (
@@ -37,7 +44,9 @@ from .formation import (
     _placement_areas,
 )
 from .vision import (
-    CurrencyWarsVision, image_distance, RESULT_HEALTH_ROI, FINAL_HEALTH_ROI,
+    CurrencyWarsVision, has_aha_phantasmoon_marker, image_distance,
+    deployment_timer_slots, protagonist_aura_guide_highlight,
+    RESULT_HEALTH_ROI, FINAL_HEALTH_ROI, FOCUSED_LEVEL_ROI,
     TERMINAL_STATES, TERMINAL_STATE_ORDER,
 )
 from .preparation import (
@@ -45,21 +54,35 @@ from .preparation import (
     observation_identity, validate_preparation_budget, recovery_signature,
 )
 from .layout import (LayoutObservation, validate_backend_layout,
-    backend_rectangle_candidates, revalidate_backend_layout, layout_diagnostics)
+    backend_rectangle_candidates, revalidate_backend_layout, layout_diagnostics,
+    backend_positions_match)
 from .bench_full import FullBenchObservation, observe_full_bench
-from .session import SessionStore
+from .bench_items import BENCH_ITEM_KIND, BENCH_ITEM_EVIDENCE
+from .session import GAME_VERSION, SEASON_ID, SessionStore, _association_issue, pending_garden_confirmation
 from .runtime_rebuild import (RuntimeFlowFailure, capture_runtime_recovery,
                              restore_runtime_recovery)
+from .preparation_recovery import PreparationRecoveryMixin
+from .final_round_shop import FinalRoundShopMixin, FinalShopState, shopping_closed_event
 from .shop_overlay import (
     SHOP_PROBABILITY_TITLE_ROI, detect_shop_probability_overlay, observe_shop_probability_panel,
+    shop_character_detail_present,
 )
 from .equipment_choice import (
     EQUIPMENT_CHOICE_TITLE_ROI, EquipmentChoiceObservation, equipment_choice_geometry,
     detect_equipment_choice, same_equipment_choice,
 )
+from .investment_node import (InvestmentNodeStalled, RECEIPT_PREFIX as INVESTMENT_RECEIPT_PREFIX,
+    active_receipt as active_investment_receipt, checkpoint_receipt as checkpoint_investment_receipt,
+    receipt_summary as investment_receipt_summary, finish_investment_departure, run_investment,
+    startup_preparation_pair as investment_startup_preparation_pair)
+from .encounter_node import observe_pending_encounter, run_encounter
+from .supply_choice import (
+    SupplyUnconfirmed, detect_unknown_supply_choice, same_unknown_supply_choice, supply_geometry_supported,
+    unknown_supply_modal_visible,
+)
 from .economy import (
     parse_economy_config, select_economy_stage, next_economy_action, can_afford_purchase,
-    evaluate_all_in_policy, next_final_round_action,
+    evaluate_all_in_policy, next_final_round_action, plan_experience_presses, confirmed_experience_presses,
 )
 from .policy import (
     parse_preparation_round, parse_experience_progress, parse_experience_cap,
@@ -67,14 +90,35 @@ from .policy import (
 )
 from .equipment_policy import parse_equipment_config, allowed_order
 from .shopping_batch import ShoppingBatch
+from .collection_operations import collection_plan, collection_preparation, priority_role_rank
 from .shop_stall_recovery import (purchase_noop_evidence, prepare_stalled_shop_rebuild,
-    reliable_balance, shop_signature, capture_purchase_noop_state, resolve_page_purchase_noop)
+    reliable_balance, shop_positions, shop_signature, capture_purchase_noop_state, resolve_page_purchase_noop,
+    PurchaseConfirmationRequired, PurchaseRosterConfirmationRequired, purchase_diagnostic,
+    purchase_inventory_signature, purchase_slot_replenished)
+from .post_battle_route import (TERMINAL_TEMPLATES, confirmed_route,
+    page_id as post_battle_page_id, probe as probe_post_battle_route, same_pair, trace_encounter)
 from .reward_fast import (parse_reward_fast_rounds, is_reward_fast_round,
     reward_fast_cached_demand, RewardPurchaseEvidence)
 from .coins import (
     coin_roi_evidence, coin_recovery_roi, select_coin_read, choose_coin_read, validate_coin_change,
     select_action_cost, EXPERIENCE_COST_ROI, REFRESH_COST_ROI, ground_coin_rows,
 )
+from .feature_demo_runtime import FEATURE_PRICE_PROOF, PRICE_PROOF, FeatureDemoRuntime
+from .fullscreen_board import BOARD_AREAS, PORTRAIT_EVIDENCE, BoardScan, enabled as fullscreen_board_enabled
+from .fullscreen_board import (DetailRead, begin_collection_detail, collect_verified_slot_detail,
+                               finish_collection_detail, measure_detail_open, read_collection_panel,
+                               publish_transaction_slot, read_transaction_slots, transaction_enabled)
+from .fullscreen_shop import (SHOP_INPUT_WITHHELD_PREFIX, FullscreenShopOffer, ShopActionCheck, ShopReadMetrics,
+                              character_only_shop,
+                              collect_natural_shop_before_close,
+                              collect_shop_cards, collection_shop_context,
+                              confirm_fullscreen_purchase, confirm_fullscreen_shop_action,
+                              external_shop_vacancy_allowed,
+                              observe_visual_shop_items,
+                              read_fullscreen_shop, read_missing_shop_card_prices,
+                              read_missing_shop_item_prices, reload_external_shop_inventory,
+                              review_character_only_shop, review_external_shop_vacancy,
+                              same_ignored_shop_items, shop_layout_matches)
 
 
 class Difficulty(enum.IntEnum):
@@ -90,12 +134,13 @@ class CurrencyWarsPage(enum.IntEnum):
     PREPARATION = 2
     BOSS_PREVIEW = 3
     RECOVERY = 4
+    INVESTMENT_RECOVERY = 5
+    CHARACTER_DETAIL = 6
     UNKNOWN = -1
 
 
 class StageName(enum.StrEnum):
     """关卡阶段名称枚举"""
-    FORTUNE_TELLER = '命运卜者'
     REPLENISH_STAGE = '补给阶段'
     ENCOUNTER_NODE = '遭遇节点'
     FOLD = '无'
@@ -105,10 +150,47 @@ class StageName(enum.StrEnum):
     MAIN_MENU = '主界面'
 
 
-class CurrencyWars(Executable):
+@dataclass
+class _StageNavigationBudget:
+    """页面识别和动作分派共用同一个固定的连续页面上限。"""
+    deadline: float
+    chain_deadline: float
+    allocated: set[tuple] = field(default_factory=set)
+
+    def grant_once(self, phase, seconds):
+        if phase not in self.allocated:
+            self.allocated.add(phase)
+            self.deadline = min(self.chain_deadline, time.monotonic() + seconds)
+
+
+@dataclass(frozen=True)
+class _ShopCloseReceipt:
+    attempts: int
+    sent_at: float
+
+
+@dataclass(frozen=True)
+class _CrystalBoardHandoff:
+    cycle: int
+    frame: Any
+    confirmed_at: float
+    fold: Box | None = None
+
+
+@dataclass(frozen=True)
+class _ReviewedShopObservation(ShopObservation):
+    context: tuple = ()
+    retried: bool = False
+    external_vacancies: frozenset[int] = frozenset()
+    empty_slots: frozenset[int] = frozenset()
+
+
+class CurrencyWars(FinalRoundShopMixin, PreparationRecoveryMixin, SeasonPageMixin, Executable):
     # 这些限制适用于页面切换，不适用于购物或布阵动作。
-    FLOW_REVISION = "plusv1"
+    FLOW_REVISION = "plusv2.01"
     PAGE_LOCATE_TIMEOUT = 45
+    PAGE_LOCATE_CONFIRM_GRACE = 15
+    WINDOW_READY_TIMEOUT = 30
     ENTRY_TRANSITION_TIMEOUT = 30
     STAGE_TRANSITION_TIMEOUT = 60
     BATTLE_BUTTON_TIMEOUT = 15
@@ -116,11 +198,15 @@ class CurrencyWars(Executable):
     PREPARATION_CONFIRM_SECONDS = 3
     REWARD_TRANSITION_TIMEOUT = 120
     EVENT_TRANSITION_TIMEOUT = 15
+    SEASON_DIALOG_TIMEOUT = 300  # 选项、提交和退场共用，仍受外层导航截止时间限制。
     SHOP_STATE_TIMEOUT = 30
     SHOP_CLOSE_ATTEMPTS = 3
+    CRYSTAL_FOLD_HANDOFF_SECONDS = 12
+    CRYSTAL_PRECLOSE_FRAME_SECONDS = 3
     STAGE_SETTLE_SECONDS = 3
     BATTLE_TIMEOUT = 600
     BATTLE_MAX_WAIT_SECONDS = 3600  # 已确认战斗可延长等待；同一战斗及恢复共享总上限。
+    REWARD_BACKEND_RECHECK_ATTEMPTS = 2  # 同一准备期跨恢复/串行交接共用，不重复全读。
     FLOW_RECOVERY_ATTEMPTS = 2
     FLOW_RECOVERY_STEPS = 12
     FLOW_RECOVERY_SECONDS = 90
@@ -130,23 +216,24 @@ class CurrencyWars(Executable):
     DIFFICULTY_SELECTION_TIMEOUT = 60
     DIFFICULTY_MAX_CLICKS = 40
     STRATEGY_APPLIED_IMAGE = str(RESOURCE_ROOT / "cancel_apply.png")
-    SHOP_REFRESH_COST = 2  # 真实日志中的连续余额 51 → 49 → 47 已确认此费用。
+    SHOP_REFRESH_COST = 2  # 按用户要求恢复 S1 默认预算；可靠实际费用优先。
     FINAL_ROUND_REFRESH_LIMIT = 80  # 包含免费刷新和同回合恢复。
 
-    SHOP_EXPERIENCE_COST = 4  # 这是本玩法单次 F 输入的价格，并非整级升级价格。
+    SHOP_EXPERIENCE_COST = 4  # 按用户要求恢复 S1 默认预算；可靠实际费用优先。
 
-    def __init__(self, operator, runtimes, *, data_dir=None):
-        super().__init__(adapt_game_input(operator))
+    def __init__(self, operator, runtimes, *, data_dir=None, fullscreen=False, diagnostics_enabled=False):
+        super().__init__(operator)
         # 扩展存档和诊断使用独立目录，避免与原版任务互相覆盖。
         self._data_dir = Path(data_dir) if data_dir is not None else default_data_dir()
+        self._fullscreen_transaction_board = fullscreen
+        self._feature_demo = FeatureDemoRuntime.from_environment(
+            self._data_dir, logger.warning, fullscreen=fullscreen, diagnostics_enabled=diagnostics_enabled)
         self.runtimes = runtimes
-        self.special_events: dict[str, tuple[str, Callable[[], bool]]] = {
-            "领航员": ("选择伙伴", self.handle_choose_partner),
-            "盛会之星": ("盛会之星", self.handle_the_planet_of_festivities),
-            "命运圣杯": ("祈愿试炼", self.handle_wish_trial),
-            "头号玩家": ("我来当策划", self.handle_silver_wolf_lv999),
-            "命运卜者": ("命运卜者", self.handle_fortune_teller)
-        }
+        self.special_events: dict[str, tuple[str, Callable[[], bool]]] = bind_special_events(self)
+        self._season_event_receipt = None
+        self._protagonist_modal_templates = (CWIMG.WITHDRAW_AND_SETTLE,
+            CWIMG.EQUIPMENT_TRACKING_TITLE, CWIMG.SELECT_SIMPLE_EQUIPMENT)
+        self._protagonist_confirmation_templates = (IMG.ENSURE, IMG.ENSURE2)
         self.is_continue = False  # 是否是继续挑战
         self.is_game_over = False
         self.difficulty: int = Difficulty.LOWEST
@@ -197,6 +284,8 @@ class CurrencyWars(Executable):
         self.strategy_characters: dict[str, int] = dict()  # 在攻略中的角色及其预期星级
         self.strategy_code = ""  # 当前使用的攻略代码
         self.strategy_special_events: dict[str, str] = dict()  # 攻略中的特殊事件处理
+        self._protagonist_priority: tuple[str, ...] = ()
+        self._protagonist_frontline_fallback = DEFAULT_PROTAGONIST_FRONTLINE_FALLBACK
         self.is_overclock = False  # 超频博弈
         self.is_complex_invest_strategy_selection_enabled = False  # 是否启用复杂投资策略选择逻辑
         self._default_off_field_area = list(self.off_field_area)
@@ -219,9 +308,24 @@ class CurrencyWars(Executable):
         self._equipment_resource_revision = 0
         self._equipment_attempts = {}
         self._equipment_choice_pending = None
+        self._supply_fallback_allowed = False
+        self._supply_unknown_choice = None
+        self._supply_unknown_frame = None
+        self._supply_selected_unknown = None
+        self._supply_unknown_pending = None
+        self._supply_raw_frame = None
+        self._crystal_board_handoff = None
+        self._crystal_preclose_capture = None
         self._last_scan_completed = {}
         self._purchase_pending_names = set()
+        # 此集合只存真实交易收据。同名角色收到新输入时，在点击前撤销旧收据，即使点击失败也一样。
+        self._confirmed_purchase_names = set()
+        self._last_purchase_diagnostics = []
+        self._last_store_frame = None
+        self._purchase_frame_before = None
+        self._runtime_diagnostics = None
         self._placement_pending = False
+        self._startup_strategy_placement_dirty = False
         self.phase_seconds = {}
         self.formation_config = None
         self._effective_targets = None
@@ -235,6 +339,7 @@ class CurrencyWars(Executable):
         self.economy_config = None
         self.opening_policy_config = None
         self.reward_fast_rounds = ()
+        self.manual_pause_config = None
         self._reward_fast_active = False
         self._reward_fast_page_ledger = None
         self._economy_stage_index = None
@@ -257,6 +362,8 @@ class CurrencyWars(Executable):
         self._equipment_batch_attempts = 0
         self._equipment_metrics = dict(skipped=0, due=0, unconfirmed=0)
         self._shopping_active = False
+        self._shopping_review_partial = False
+        self._shop_visibility_revision = 0
         self._preparation_shop_counts = dict(purchases=0, attempts=0, refreshes=0, experiences=0)
         self.shopping_budget = {"actions": 60, "seconds": 90, "purchases": 60,
                                 "refreshes": 60, "experiences": 60}
@@ -267,14 +374,16 @@ class CurrencyWars(Executable):
         self._last_selection_sent = False
         self._selection_event_pending = None
         self._runtime_node_pending = None
+        self._runtime_advance_pending = None
         self._invest_simple_equipment_pending = False
         self._last_shopping_result = None
         self._last_level_read = None
+        self._population_confirmed_level = None
         self._last_coins_read = None
         self._coin_shop_open = None
+        self._shop_close_receipt = None
         self._last_coin_observation = None
         self._coin_action_costs = {}
-        self._experience_before = None
         self._purchase_before_copies = {}
         self.preparation_budget = validate_preparation_budget(None)
         self._snapshot_revision = 0
@@ -289,9 +398,15 @@ class CurrencyWars(Executable):
         self._last_move_result = MoveResult(MoveStatus.REJECTED, "no_move_attempted")
         self._move_failures = {}
         self._fielding_rejections = set()
+        self._timed_deployment_slots = frozenset()
+        self._aura_guide_attempted = False
         self._last_preparation_result = None
         self._preparation_deadline = None
         self._preparation_rewards_collected = False
+        self._preparation_shopping_complete = False
+        self._startup_shopping_complete = False
+        self._startup_battle_shopping = None
+        self._final_shop_state = self._startup_final_shop_state = None
         self._preparation_departure_confirmed = False
         self._formation_deadline = None
         self._preparation_attempts = 0
@@ -301,6 +416,8 @@ class CurrencyWars(Executable):
         # 只接纳真实完整观测；缓存复用和逻辑赋值不能延长有效期。
         self._slot_evidence = {}
         self._backend_layout_observed_at = None
+        self._recovery_backend_reuse = None
+        self._reward_backend_recheck = None
         self._experience_input_revision = 0
         self._bench_observed_at = None
         self._bench_dirty = True
@@ -317,12 +434,15 @@ class CurrencyWars(Executable):
         self._session_context_tracking = False
         self._checkpoint_write_failed = False
         self._preparation_id = None
+        self._startup_collection_preparation = None
+        self._startup_collection_open_revision = None
         self._runtime_flow_failure = None
         self._runtime_retired = False
         self._runtime_rebuild_active = False
         self._runtime_game_index = 0
         self._flow_recovery_attempts = 0
         self._strategy_fingerprint = "default"
+        self._implicit_protagonist_fallback_fingerprint = None
         self._health_roi = None
         self._empty_roster_needs_shop = False
         self._vision = CurrencyWarsVision(
@@ -330,6 +450,85 @@ class CurrencyWars(Executable):
             self._data_dir / "diagnostics", stop_check=self._check_stop)
         self._vision.layout_api = (LayoutObservation, backend_rectangle_candidates,
             layout_diagnostics, revalidate_backend_layout, validate_backend_layout)
+
+    @staticmethod
+    def _parse_manual_pause_config(raw):
+        """该配置为可选 JSON。省略或填 null 时沿用现有流程。"""
+        if raw is None:
+            return None
+        if not isinstance(raw, dict) or not raw.keys() <= {"round", "message", "skip_equipment_after"}:
+            raise ValueError("manual_pause 只支持 round、message 和 skip_equipment_after")
+        label = raw.get("round")
+        if not isinstance(label, str) or re.fullmatch(r"[1-9]-[1-9]", label) is None:
+            raise ValueError("manual_pause.round 必须为 x-y 回合，例如 3-6")
+        message = raw.get("message", "请手动调整后重新启动同一攻略继续。")
+        if (not isinstance(message, str) or not message.strip() or len(message) > 240
+                or any(ord(char) < 32 for char in message)):
+            raise ValueError("manual_pause.message 必须为1至240字的单行提示")
+        skip_equipment = raw.get("skip_equipment_after", False)
+        if type(skip_equipment) is not bool:
+            raise ValueError("manual_pause.skip_equipment_after 必须为布尔值")
+        return tuple(int(part) for part in label.split("-")), message.strip(), skip_equipment
+
+    def _manual_equipment_locked(self):
+        """只有确认过的人工干预才允许关闭自动推荐。"""
+        config = getattr(self, "manual_pause_config", None)
+        if config is None or not config[2]:
+            return False
+        checkpoint = getattr(self._session_store, "checkpoint", None)
+        marker = "manual_pause:" + "-".join(str(v) for v in config[0])
+        return bool(checkpoint is not None and not checkpoint.finalized
+            and checkpoint.strategy_fingerprint == self._strategy_fingerprint
+            and marker in checkpoint.confirmed_events)
+
+    # Yukki/ssyb：同一局同一攻略的人工暂停只确认一次，确认写盘成功后才恢复整备输入。
+    def _pause_for_manual_action(self):
+        """每局已核实对局按攻略在首次整备输入前停一次。确认记录写入本局存档内已有的事件日志，原对局、轮换和存档格式保持原状。
+        回合未知或写盘失败时直接停止，确认无效。
+        """
+        config = getattr(self, "manual_pause_config", None)
+        if config is None:
+            return False  # 旧攻略 JSON 走原路径，此处不做 OCR、不写存档、不发送输入。
+        self._check_stop()
+        boundary, message, _ = config
+        marker = "manual_pause:" + "-".join(str(v) for v in boundary)
+        store = self._session_store
+        checkpoint = getattr(store, "checkpoint", None)
+        if (checkpoint is not None and not checkpoint.finalized
+                and checkpoint.strategy_fingerprint == self._strategy_fingerprint
+                and marker in checkpoint.confirmed_events):
+            return False
+        current = self._read_preparation_round()
+        if current is None:
+            self.is_running = False
+            logger.warning("[手动接管] 当前备战回合未确认，已停止；不会提前记为已接管。请检查现场后重启。")
+            raise ThreadStoppedError("手动接管回合未确认，停止本次运行")
+        if current < boundary:
+            return False
+        if (checkpoint is None or checkpoint.finalized
+                or checkpoint.strategy_fingerprint != self._strategy_fingerprint
+                or self._placement_pending or self._pending_move is not None
+                or self._purchase_pending_names or self._pending_battle_id
+                or (getattr(self, "_reward_fast_page_ledger", None) or {}).get("pending") is not None):
+            self.is_running = False
+            logger.warning("[手动接管] 会话或前一动作尚未确认，已停止；未记为已接管。")
+            raise ThreadStoppedError("手动接管会话或动作未确认，停止本次运行")
+        # _read_preparation_round 用两张不同的当前帧核实回合。确认记录写盘失败就停止。
+        self._check_stop()
+        before_acknowledgement = store.checkpoint
+        saved = self._record_checkpoint(phase="stopped", execution_status="stopped",
+            confirmed_event=marker, pending_actions=[], observed_round=current)
+        self.is_running = False
+        if not saved:
+            # SessionStore 会在内存保留写盘失败的记录。外层停止处理不能补写此前已报告未保存的确认。
+            store.checkpoint = before_acknowledgement
+            logger.error("[手动接管] 保存停止记录失败，已停止；修复存档问题后再重启。")
+            raise ThreadStoppedError("手动接管记录保存失败，停止本次运行")
+        label = "-".join(str(v) for v in current)
+        if current > boundary:
+            logger.warning(f"[手动接管] 已超过配置回合，在当前{label}备战补停。")
+        logger.warning(f"[手动接管] 已在{label}备战停止。{message} 同一局、同一攻略重新启动后跳过此次停止。")
+        raise ThreadStoppedError("已保存手动接管进度，停止本次运行")
 
     def _check_stop(self):
         if getattr(self, "_runtime_retired", False):
@@ -348,40 +547,240 @@ class CurrencyWars(Executable):
             self.phase_seconds[phase] = self.phase_seconds.get(phase, 0.0) + elapsed
             logger.debug(f"[货币战争耗时] {phase}: {elapsed:.2f}s")
 
+    def _resume_rotation_terminal_session(self, fingerprint):
+        rotation = getattr(self, "_strategy_rotation", None)
+        if (rotation is None or not self.is_continue
+                or getattr(self, "_recovery_page", None) != "terminal"
+                or rotation.state['active_run'] is None):
+            return None
+        checkpoint, reason, _ = self._session_store._read()
+        if checkpoint is None:
+            raise ValueError(f"轮换终局记录无法核验：{reason}")
+        if checkpoint.terminal_outcome == "unknown":
+            return None
+        screen = self._stable_terminal_screen(self._vision.read_battle_screen())
+        if screen is None:
+            raise ValueError("轮换终局页面尚未确认，保留原胜负记录并停止恢复")
+        expected = "success" if checkpoint.terminal_outcome == "won" else "failure"
+        if screen.outcome in ("success", "failure") and screen.outcome != expected:
+            raise ValueError("轮换终局胜负与原记录冲突，停止恢复")
+        return self._session_store.resume_terminal(fingerprint,
+            expected_run_id=rotation.state['active_run'], observed_step=screen.state,
+            session_mode="overclock" if self.is_overclock else "standard")
+
+    def _session_fingerprint(self):
+        fingerprint = self._strategy_fingerprint
+        if len(fingerprint) == 64:
+            return fingerprint
+        return hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
+
+    def _resume_garden_preparation(self, fingerprint):
+        store = self._session_store
+        previous, _, _ = store._read()
+        mode = 'overclock' if self.is_overclock else 'standard'
+        if not pending_garden_confirmation(previous, fingerprint, mode):
+            return None
+        deadline = self._page_navigation_limit(self.FLOW_RECOVERY_SECONDS)
+        first_frame = first_board = None
+        for _ in range(2):
+            self._check_page_navigation_deadline(deadline)
+            frame = self._capture_page_frame()
+            if frame is None or frame is first_frame:
+                return None
+            if self._observe_selection_return(frame, full_navigation=True)[0] != 'preparation':
+                return None
+            board = self._card_event_preparation_board(frame)
+            self._check_page_navigation_deadline(deadline)
+            if board is None:
+                return None
+            if first_board is None:
+                first_frame, first_board = frame, board
+                self.operator.sleep(.25)
+        if board != first_board:
+            return None
+        stage, level, _ = board
+        if stage == previous.observed_round:
+            return None  # 正常的同上下文路径已经保留该收据。
+        recovery = store.reconcile_garden_departure(fingerprint, expected=previous, session_mode=mode,
+            observed_round=stage, observed_level=level,
+            check_boundary=lambda: self._check_page_navigation_deadline(deadline))
+        self._preparation_round, self._level_cache = stage, level
+        logger.info(f'[奇兽花园恢复] 两帧确认已返回 {stage[0]}-{stage[1]} Lv.{level} 备战；旧收据归档至 {recovery.detail}')
+        return recovery
+
+    @guard_protagonist_startup
     def _begin_session(self):
         self._session_context_tracking = False
+        self._startup_shopping_complete = False
+        self._startup_battle_shopping = None
+        self._final_shop_state = self._startup_final_shop_state = None
+        self._startup_collection_preparation = None
+        self._startup_collection_open_revision = None
+        self._startup_unopened_tea = None
+        self._startup_tea_panel_expected = None
+        self.__dict__.pop('_protagonist_unowned_startup_preview', None)
+        self.__dict__.pop('_protagonist_startup_expected', None)
         if self._session_store is None:
             self._session_store = SessionStore(self._data_dir / "state" / "current_run.json")
-        fingerprint = self._strategy_fingerprint
-        if len(fingerprint) != 64:
-            fingerprint = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
+        fingerprint = self._session_fingerprint()
+        rotation = getattr(self, "_strategy_rotation", None)
+        if rotation is not None and not self.is_continue:
+            rotation.ensure_new_game_allowed()
+        recovery = self._resume_rotation_terminal_session(fingerprint)
+        if recovery is None and self.is_continue:
+            recovery = self._resume_garden_preparation(fingerprint)
         current_round, level = None, None
-        if self.is_continue:
+        tea_context_deadline = None
+        tea_entry_expected = None
+        protagonist_context = None
+        investment_expected = None
+        investment_board = None
+        session_mode = "overclock" if self.is_overclock else "standard"
+        if self.is_continue and recovery is None:
+            previous = self._session_store._read()[0]
+            if (previous is not None and not previous.finalized
+                    and any(entry.startswith(INVESTMENT_RECEIPT_PREFIX) for entry in previous.pending_actions)):
+                investment_expected = previous
+                self._session_store.checkpoint = None
+                located = getattr(self, "_recovery_page", None)
+                if located == "node":
+                    context = self._startup_event_board_context()
+                    if context is not None:
+                        current_round, level = context["round"], context["level"]
+                elif (located == "preparation" and previous.strategy_fingerprint == fingerprint
+                      and previous.session_mode == session_mode
+                      and (previous.game_version, previous.season_id) == (GAME_VERSION, SEASON_ID)):
+                    investment_board = investment_startup_preparation_pair(self)
+                    if investment_board is not None:
+                        current_round, level = investment_board
+                self._preparation_round, self._level_cache = current_round, level
+        if self.is_continue and recovery is None and investment_expected is None:
+            protagonist_context = self._prepare_pending_protagonist_context(fingerprint)
+            tea_context_deadline = self._prepare_pending_tea_context(fingerprint)
+            tea_entry_expected = self._startup_tea_entry_expected
             # 先读取现场，再恢复历史；这些读数不能写回待核验的旧会话。
             self._preparation_round = None
             self._round_read_attempts = 0
             self._level_cache = None
             context = {}
-            for label, reader in (("round", self._read_preparation_round), ("level", self.get_level)):
-                try:
-                    if label == "level" and (context["round"] is None or not self._set_shop_open(True)):
-                        context[label] = None
-                    else:
-                        # 等级ROI属于展开商店，不能拿收起商店或战斗页的数字核验。
-                        context[label] = reader()
-                except (ThreadStoppedError, InterruptedError):
-                    raise
-                except Exception as error:
-                    self._check_stop()
-                    context[label] = None
-                    logger.warning(f"[续跑恢复] 无法核验{label}：{type(error).__name__}；不沿用旧历史")
+            self._startup_tea_context_probe = tea_context_deadline is not None
+            try:
+                preview = (self._read_startup_tea_preview_context(tea_context_deadline)
+                    if protagonist_context is None and tea_entry_expected is None else None)
+                if (protagonist_context is None and tea_context_deadline is None
+                        and self._startup_tea_panel_expected is None
+                        and preview is None):
+                    protagonist_context = self._prepare_unowned_protagonist_preview_context(fingerprint)
+                    if protagonist_context is None and self._season_event_receipt is None:
+                        old = self._session_store._read()[0]
+                        if old is None or (old.season_event_receipt is None and not old.pending_actions):
+                            self._startup_unopened_tea = self._read_tea_preparation_pair()
+                if protagonist_context is not None:
+                    context = protagonist_context
+                elif tea_entry_expected is not None or self._startup_tea_panel_expected is not None:
+                    context = self._startup_tea_entry_context
+                elif preview is not None:
+                    context = dict(round=preview.observed_round, level=preview.observed_level)
+                elif self._startup_unopened_tea is not None:
+                    _, board = self._startup_unopened_tea
+                    context = dict(round=board[0], level=board[1])
+                elif getattr(self, "_startup_tea_successor_expected", None) is not None:
+                    # 同一对已核实的整备截图同时提供两个上下文字段。
+                    recovery = self._reconcile_pending_tea_successor(
+                        fingerprint, None, None, tea_context_deadline)
+                    context = dict(round=self._preparation_round, level=self._level_cache)
+                else:
+                    event_context = (self._startup_event_board_context()
+                                    if getattr(self, "_recovery_page", None) == "node" else None)
+                    for label, reader in (("round", self._read_preparation_round), ("level", self.get_level)):
+                        try:
+                            self._check_page_navigation_deadline(tea_context_deadline)
+                            if event_context is not None:
+                                context[label] = event_context[label]
+                            elif label == "level" and (context["round"] is None
+                                    or not self._set_shop_open(True, transaction_observation=True)):
+                                # 先等待 begin() 将叠层页面的输入收据绑定到本局，再处理该页面。
+                                context[label] = None
+                            else:
+                                # 等级ROI属于展开商店，不能拿收起商店或战斗页的数字核验。
+                                context[label] = reader()
+                        except (ThreadStoppedError, InterruptedError):
+                            raise
+                        except Exception as error:
+                            self._check_stop()
+                            context[label] = None
+                            logger.warning(f"[续跑恢复] 无法核验{label}：{type(error).__name__}；不沿用旧历史")
+            finally:
+                self._startup_tea_context_probe = False
+            self._check_page_navigation_deadline(tea_context_deadline)
             self._check_stop()
             current_round, level = context["round"], context["level"]
             self._preparation_round, self._level_cache = current_round, level
-        recovery = self._session_store.begin(fingerprint, resume=self.is_continue,
-            verify_context=True, session_mode="overclock" if self.is_overclock else "standard",
-            observed_round=current_round, observed_level=level)
+        if recovery is None:
+            if tea_context_deadline is not None and tea_entry_expected is None:
+                recovery = self._reconcile_pending_tea_successor(
+                    fingerprint, current_round, level, tea_context_deadline)
+        restoring_selection = protagonist_context is not None or self._startup_tea_panel_expected is not None
+        expected_selection = (self._protagonist_startup_expected if protagonist_context is not None
+                              else self._startup_tea_panel_expected)
+        inherited_context = None
+        used_verified_begin = recovery is None
+        if used_verified_begin:
+            if restoring_selection and self._session_store._read()[0] != expected_selection:
+                self._session_store.checkpoint = None
+                raise RuntimeError('选择事件的存档在恢复前已变化')
+            if self.is_continue and self._using_fullscreen_demo():
+                inherited_context = self._verify_inherited_demo_context(current_round, level)
+            if self.is_continue and (current_round is None or self._is_final_round(current_round)):
+                previous = self._session_store._read()[0]
+                if (previous is not None and not previous.finalized
+                        and self._is_final_round(previous.observed_round)
+                        and (current_round is not None or previous.pending_battle_id is None)
+                        and FinalShopState.from_checkpoint(previous) is not None
+                        and (previous.association == "uncertain"
+                             or previous.strategy_fingerprint != fingerprint
+                             or _association_issue(previous, session_mode, current_round, level) is not None)):
+                    self._session_store.checkpoint = None
+                    raise PurchaseConfirmationRequired("终局预算无法关联到原准备期，已保留存档")
+            try:
+                recovery = self._session_store.begin(fingerprint, resume=self.is_continue,
+                    verify_context=True, session_mode=session_mode,
+                    observed_round=current_round, observed_level=level, verified_tea_entry=tea_entry_expected,
+                    expected_investment=investment_expected,
+                    verified_investment_departure=investment_board is not None)
+            except BaseException:
+                if restoring_selection or tea_entry_expected is not None or investment_expected is not None:
+                    self._session_store.checkpoint = None  # 上下文验证失败时，跳过尚未初始化的计数器。
+                raise
+        if investment_expected is not None and not recovery.persisted:
+            self._session_store.checkpoint = None
+            raise InvestmentNodeStalled("投资续跑核对无法保存，已保留存档")
+        if inherited_context is not None and recovery.persisted and recovery.resumed:
+            marker, record = inherited_context
+            temporary = marker.with_suffix(".tmp")
+            temporary.write_text(json.dumps(dict(record, status="verified")) + "\n", encoding="utf-8")
+            temporary.replace(marker)
+        if (tea_context_deadline is not None or restoring_selection) and not recovery.persisted:
+            if restoring_selection or tea_entry_expected is not None:
+                self._session_store.checkpoint = None
+            raise RuntimeError("事件上下文恢复无法持久化，保留收据并停止重入")
         checkpoint = recovery.checkpoint
+        if self.is_continue and recovery.resumed and self._is_final_round(current_round):
+            final_shop_resume = FinalShopState.from_checkpoint(checkpoint)
+            if final_shop_resume is not None and checkpoint.pending_actions:
+                self._session_store.checkpoint = None
+                raise PurchaseConfirmationRequired("终局采购或整备还有待核对收据，保留原操作记录")
+        else:
+            final_shop_resume = None
+        if investment_board is not None:
+            self._runtime_node_pending = self._runtime_node_receipt = None
+            self._invest_simple_equipment_pending = False
+            logger.info(f"[投资策略] 双帧确认已退至 {current_round} Lv.{level} 备战，结束投资专属恢复")
+        if recovery.resumed and (investment := checkpoint_investment_receipt(checkpoint)) is not None:
+            self._runtime_node_pending = CWIMG.SELECT_INVEST_STRATEGY
+            self._runtime_node_receipt = investment
+            self._invest_simple_equipment_pending = investment["investment_reward"] == "simple"
+        self._season_event_receipt = getattr(checkpoint, "season_event_receipt", None)
         self._cycle_number = checkpoint.completed_cycles
         self._confirmed_battle_count = checkpoint.confirmed_battle_count
         self._confirmed_battle_lower_bound = checkpoint.confirmed_battle_lower_bound
@@ -404,13 +803,110 @@ class CurrencyWars(Executable):
         if not recovery.persisted:
             self._checkpoint_write_failed = True
             logger.warning(f"[续跑恢复] 检查点写入失败：{self._session_store.last_error}")
+        rotation = getattr(self, "_strategy_rotation", None)
+        if rotation is not None:
+            if not recovery.persisted:
+                raise RuntimeError("轮换对局存档保存失败，停止开局")
+            rotation.bind(checkpoint)
+        if ((tea_context_deadline is not None or restoring_selection)
+                and self._session_store._read()[0] != checkpoint):
+            self._session_store.checkpoint = None  # 外层发生异常或接到停止时，保留磁盘上已变化的状态。
+            raise RuntimeError("茶歇恢复检查点前存档已变化，保留收据并停止重入")
+        if ((self._startup_unopened_tea is not None or self._startup_tea_panel_expected is not None)
+                and self._tea_successor_initial_strategy_plan()):
+            # 首次观测前加载攻略就已设置此标记，事件棋盘此时没有待结清的布阵输入。
+            self._placement_pending = False
         self._session_context_tracking = True
-        self._record_checkpoint(phase="recovering" if self.is_continue else "preparation")
+        demo = getattr(self, "_feature_demo", None)
+        if demo is not None:
+            demo.emit("game_session", run_id=checkpoint.run_id, continued=self.is_continue)
+            if recovery.persisted and getattr(demo, "collection", None) is not None:
+                demo.track_collection_window(checkpoint.run_id)
+        self._startup_strategy_placement_dirty = False
+        unowned_preview = getattr(self, '_protagonist_unowned_startup_preview', None)
+        record_options = dict(phase="recovering" if self.is_continue else "preparation")
+        if unowned_preview is not None:
+            if (checkpoint.season_event_receipt is not None or checkpoint.pending_actions
+                    or checkpoint.pending_battle_id is not None):
+                self._session_store.checkpoint = None
+                raise RuntimeError('主角阵容查看页会话出现待确认动作，禁止覆盖')
+            # 此收据只描述当前观测到的打开事件，尚未尝试进入、施加效果、拖动或确认。
+            self._season_event_receipt = dict(event='选择主角', step='opened', target='',
+                input_attempted=False, confirmed=False)
+            record_options['pending_actions'] = ['season_event:选择主角:opened']
+        verified_context = (
+            self.is_continue and used_verified_begin and recovery.resumed
+            and recovery.reason in {"resumed", "resumed_same_context", "resumed_investment_preparation"}
+            and checkpoint.association == "resumed"
+            and current_round is not None and level is not None)
+        if (verified_context and checkpoint.phase in {"preparation", "ready", "recovering", "stopped", "battle_entry_pending"}
+                and getattr(self, "_recovery_page", None) in {None, "preparation"}
+                and checkpoint.pending_battle_id is not None and not self._battle_entry_confirmed
+                and checkpoint.season_event_receipt is None and not self._is_final_round(current_round)
+                and self._startup_unopened_tea is None
+                and self._shopping_closed_event(current_round) in checkpoint.confirmed_events
+                and all(action in {"确认出战后实际页面", "出战按钮重试1/2", "出战按钮重试2/2"}
+                        for action in checkpoint.pending_actions)):
+            if not recovery.persisted:
+                self._session_store.checkpoint = None
+                raise PurchaseConfirmationRequired("旧出战续跑检查点保存失败，保留原操作记录")
+            self._record_startup_battle_shopping_checkpoint(**record_options)
+            checkpoint_saved = True
+            self._startup_battle_shopping = self._session_store.checkpoint
+        else:
+            checkpoint_saved = self._record_checkpoint(**record_options)
+        verified_resume_context = (
+            verified_context and recovery.persisted and checkpoint_saved
+            and checkpoint.phase in {"preparation", "ready", "recovering", "stopped"}
+            and checkpoint.pending_battle_id is None)
+        verified_preparation_resume = (
+            verified_resume_context and not checkpoint.pending_actions
+            and checkpoint.season_event_receipt is None and self._startup_unopened_tea is None)
+        if verified_resume_context and self._shopping_closed_event(current_round) in checkpoint.confirmed_events:
+            self._startup_shopping_complete = True
+        self._startup_final_shop_state = final_shop_resume
+        if (verified_preparation_resume and self._preparation_id is None
+                and getattr(demo, "collection", None) is not None):
+            # 核验开局时要求模式和回合一致，等级不得倒退。先保留采集身份，整备预算留给正式游戏循环。
+            self._startup_collection_preparation = (checkpoint.run_id, current_round, str(uuid.uuid4()))
+        if restoring_selection and self._checkpoint_write_failed:
+            self._session_store.checkpoint = None
+            raise RuntimeError('选择事件恢复检查点保存失败，保留收据并停止重入')
+        if restoring_selection and self._session_store._read()[0] != self._session_store.checkpoint:
+            self._session_store.checkpoint = None
+            raise RuntimeError('选择事件恢复保存后存档已变化，保留磁盘记录')
+        self.__dict__.pop('_protagonist_startup_expected', None)
+        self.__dict__.pop('_protagonist_unowned_startup_preview', None)
+        if tea_context_deadline is not None:
+            if self._checkpoint_write_failed:
+                raise RuntimeError("茶歇恢复检查点保存失败，停止重入")
+            if self._season_event_receipt is not None:
+                self._reenter_pending_tea(tea_context_deadline)
+        receipt = checkpoint.season_event_receipt
+        if (verified_resume_context and self._using_fullscreen_demo() and inherited_context is None
+                and protagonist_context is not None and unowned_preview is None
+                and receipt is not None and receipt["event"] == "选择主角"
+                and checkpoint.pending_actions == ("season_event:选择主角:" + receipt["step"],)):
+            # start_game 仍须等待原处理器完成并保存离开页面的证据。
+            return checkpoint.run_id
+        if (verified_preparation_resume and not restoring_selection and unowned_preview is None
+                and tea_context_deadline is None and tea_entry_expected is None):
+            return checkpoint.run_id
 
     def _record_checkpoint(self, **changes):
         if self._session_store is None:
             return True
+        investment = active_investment_receipt(self)
+        if investment is not None:
+            pending = changes.get("pending_actions")
+            if pending is None:
+                pending = getattr(self._session_store.checkpoint, "pending_actions", ())
+            changes["pending_actions"] = [entry for entry in pending
+                if not entry.startswith(INVESTMENT_RECEIPT_PREFIX)] + [investment_receipt_summary(investment)]
         changes.setdefault("completed_cycles", self._cycle_number)
+        changes.setdefault("season_event_receipt", getattr(self, "_season_event_receipt", None))
+        if (final_shop_event := self._final_shop_checkpoint_event()) is not None:
+            changes.setdefault("final_shop_event", final_shop_event)
         if self._session_context_tracking:
             if self._preparation_round is not None:
                 changes.setdefault("observed_round", self._preparation_round)
@@ -420,12 +916,69 @@ class CurrencyWars(Executable):
         if not result:
             self._checkpoint_write_failed = True
             logger.warning(f"[续跑恢复] 无法保存检查点：{self._session_store.last_error}")
+        demo = getattr(self, "_feature_demo", None)
+        if getattr(demo, "collection", None) is not None and (result or changes.get("phase") == "stopped"):
+            demo.track_collection_window(demo.collection_run(self), finished=changes.get("phase") == "stopped")
         return result
+
+    def _record_startup_battle_shopping_checkpoint(self, **changes):
+        store = self._session_store
+        previous = store.checkpoint
+        if store._read()[0] != previous:
+            store.checkpoint = None
+            raise PurchaseConfirmationRequired("旧出战续跑核对前存档已变化，保留磁盘记录")
+        self._check_stop()
+        saved = self._record_checkpoint(require_current=True, **changes)
+        if store._read()[0] != (store.checkpoint if saved else previous):
+            store.checkpoint = None
+            raise PurchaseConfirmationRequired("旧出战续跑保存期间存档已变化，保留磁盘记录")
+        if not saved:
+            store.checkpoint = previous
+            raise PurchaseConfirmationRequired("旧出战续跑检查点保存失败，保留原操作记录")
+
+    def _restore_shopping_after_startup_battle(self):
+        resumed = getattr(self, "_startup_battle_shopping", None)
+        if resumed is None:
+            return None
+        store = self._session_store
+        checkpoint = store.checkpoint
+        round_label = resumed.observed_round
+        if (resumed.pending_battle_id is not None
+                or checkpoint is None or checkpoint.run_id != resumed.run_id
+                or checkpoint.completed_cycles != resumed.completed_cycles
+                or self._cycle_number != resumed.completed_cycles or checkpoint.observed_round != round_label
+                or checkpoint.pending_battle_id is not None or checkpoint.pending_actions
+                or checkpoint.season_event_receipt is not None or self._pending_battle_id is not None
+                or self._season_event_receipt is not None or self._pending_move is not None
+                or self._preparation_departure_confirmed
+                or self._purchase_pending_names or active_investment_receipt(self) is not None
+                or self._shopping_closed_event(round_label) not in checkpoint.confirmed_events):
+            store.checkpoint = None
+            raise PurchaseConfirmationRequired("旧出战后的会话或待确认动作已变化，保留磁盘记录")
+        # 整备花费前，从当前棋盘重新读回合。
+        self._preparation_round = self._preparation_round_context = None
+        self._round_read_attempts = 0
+        tracking = self._session_context_tracking
+        self._session_context_tracking = False
+        try:
+            observed_round = self._read_preparation_round()
+        finally:
+            self._session_context_tracking = tracking
+            if store._read()[0] != checkpoint:
+                store.checkpoint = None
+        if store.checkpoint is None:
+            raise PurchaseConfirmationRequired("旧出战后的备战核对期间存档已变化，保留磁盘记录")
+        if observed_round is None:
+            raise PurchaseConfirmationRequired("无法核对旧出战后的备战回合，已保留本轮购物结束记录")
+        self._record_startup_battle_shopping_checkpoint(phase="preparation", observed_round=observed_round)
+        self._startup_battle_shopping = None
+        if observed_round == round_label:
+            logger.info(f"[续跑恢复] 已确认原备战回合={round_label}，沿用已结束的本轮购物")
+        return observed_round == round_label
 
     def _clear_transaction_evidence(self):
         """新局或新准备阶段开始时，统一清理上一阶段的消费观测。"""
         self._coin_action_costs.clear()
-        self._experience_before = None
         self._purchase_before_copies.clear()
         self._last_coins_read = None
         self._last_coin_observation = None
@@ -437,14 +990,31 @@ class CurrencyWars(Executable):
         ledger = getattr(self, "_reward_fast_page_ledger", None) or {}
         if ledger.get("pending") is not None:
             raise RuntimeError("奖励交易未确认，不能重置准备期或购买额度")
+        resumed_shopping_complete = self._restore_shopping_after_startup_battle()
         now = time.monotonic()
-        # 此标识只在真正创建新准备期时变化。
-        # 计时补偿、页面恢复和引擎交接均保留同一标识。
-        self._preparation_id = str(uuid.uuid4())
+        # 只有真正进入新的整备期才更换此标识。时限补偿、页面恢复和任务交接沿用原标识。
+        startup_id = None
+        if self._startup_collection_preparation is not None:
+            demo = self._feature_demo
+            startup_id = collection_shop_context(self, demo)[2]
+            self._startup_collection_preparation = None
+        self._preparation_id = startup_id or str(uuid.uuid4())
+        self._expired_preparation_recheck = None
+        reuse = self._recovery_backend_reuse
+        if reuse is not None and reuse.get("awaiting_preparation"):
+            reuse["preparation_id"] = self._preparation_id
+            reuse["awaiting_preparation"] = False
+        else:
+            self._recovery_backend_reuse = None
+        self._reward_backend_recheck = None
         self._preparation_deadline = now + self.preparation_budget["total_seconds"]
         self._reward_fast_active = False
         self._reward_fast_page_ledger = None
         self._preparation_rewards_collected = False
+        self._preparation_shopping_complete = (self._startup_shopping_complete if resumed_shopping_complete is None
+                                              else resumed_shopping_complete)
+        self._startup_shopping_complete = False
+        self._shopping_closed_during_unknown_overflow = False
         self._preparation_departure_confirmed = False
         self._formation_deadline = None
         self._preparation_attempts = self._preparation_recoveries = 0
@@ -457,13 +1027,16 @@ class CurrencyWars(Executable):
         self._preparation_moves = 0
         self._last_preparation_result = None
         self._fielding_rejections.clear()
+        self._timed_deployment_slots = frozenset()
+        self._aura_guide_attempted = False
         self._preparation_assessment_cache = None
         self._equipment_batch_attempts = 0
         self._economy_recovery_attempts = 0
         self._economy_evidence_recheck_attempted = False
         self._economy_level_rechecked = False
-        self._preparation_round = None
-        self._round_read_attempts = 0
+        if resumed_shopping_complete is None:
+            self._preparation_round = self._preparation_round_context = None
+            self._round_read_attempts = 0
         self._all_in_decision = None
         self._all_in_budget = None
         self._preparation_shop_counts = dict(purchases=0, attempts=0, refreshes=0, experiences=0)
@@ -473,13 +1046,18 @@ class CurrencyWars(Executable):
         self._final_purchase_names = set()
         self._final_finish_context = None
         self._final_finish_active = False
+        self._final_shop_state = None
+        if self._startup_final_shop_state is not None:
+            self._restore_final_shop_preparation(self._startup_final_shop_state)
+            self._startup_final_shop_state = None
         self._deferred_purchase_cycle = None
         self._population_read_key = None
         self._sale_population_retry_used = False
         self._population_auto_retries = 0
         self._population_next_retry_at = 0.0
         self._clear_transaction_evidence()
-        self._record_checkpoint(phase="preparation", pending_actions=[] if self._pending_move is None else None)
+        if resumed_shopping_complete is None:
+            self._record_checkpoint(phase="preparation", pending_actions=[] if self._pending_move is None else None)
 
     def _effective_formation(self):
         # 同时冻结可变角色属性；部分观测替换
@@ -551,6 +1129,84 @@ class CurrencyWars(Executable):
         known = sum(o.state == SlotState.KNOWN and observation_identity(o) is not None for o in field)
         return not (self._population_current == self.max_team_size == known)
 
+    def _reconcile_pending_move_evidence(self):
+        """仅归并拖拽后真实读取的端点；不读屏、不扫描、不发送输入。"""
+        pending = self._pending_move
+        if pending is None:
+            return not self._placement_pending
+        if pending.get("event_confirmation_pending"):
+            return False
+        if pending["layout"] != self._layout_revision:
+            return self._reconcile_rebuilt_move_evidence(pending)
+        touches_backend = "off_field" in (pending["source"][0], pending["target"][0])
+        if touches_backend and not self._backend_identity_ready():
+            return False
+        now = time.monotonic()
+        ends = []
+        for endpoint, position in zip((pending["source"], pending["target"]), pending["positions"]):
+            area, index = endpoint
+            if (not 0 <= index < len(self._observations[area])
+                    or index >= len(getattr(self, area + "_area"))
+                    or getattr(self, area + "_area")[index] != position
+                    or endpoint in self._dirty_slots
+                    or (area == "off_field" and index not in self._backend_ordinary_slots)):
+                return False
+            observation = self._observations[area][index]
+            receipt = pending.get("endpoint_evidence", {}).get(endpoint)
+            if (receipt is None or receipt[0] is not observation
+                    or receipt[2:] != (self._layout_revision, position)
+                    or not pending["evidence_after"] <= receipt[1] <= now
+                    or now - receipt[1] >= self.preparation_budget["field_refresh_seconds"]
+                    or observation_identity(observation) is None):
+                return False
+            ends.append(observation)
+        return self._finish_pending_move(pending, ends)
+
+    def _reconcile_rebuilt_move_evidence(self, pending):
+        """布局变化后按整行实读的现状收尾，旧后台索引已失效。"""
+        after = pending.get("evidence_after")
+        layout_at = self._backend_layout_observed_at
+        now = time.monotonic()
+        if (after is None or layout_at is None or not after <= layout_at <= now
+                or not self._backend_identity_ready() or not self.off_field_area):
+            return False
+        endpoints = (pending["source"], pending["target"])
+        positions = pending.get("positions", ())
+        if len(positions) != 2 or not any(area == "off_field" for area, _ in endpoints):
+            return False
+        rebuild = {"off_field"}
+        slots = set()
+        for (area, index), at_drag in zip(endpoints, positions):
+            if area == "in_hand":
+                rebuild.add(area)
+            elif area == "on_field":
+                if (not 0 <= index < len(self.on_field_area) or index >= len(self._observations[area])
+                        or self.on_field_area[index] != at_drag):
+                    return False
+                slots.add((area, index))
+        for area in rebuild:
+            count = len(getattr(self, area + "_area"))
+            if not count or len(self._observations[area]) != count:
+                return False
+            slots.update((area, index) for index in range(count))
+        for area, index in slots:
+            if self._slot_needs_scan(area, index, now):
+                return False
+            observed_at = self._slot_evidence[(area, index)][1]
+            if not after <= observed_at <= now:
+                return False
+        return self._finish_rebuilt_move()
+
+    def _finish_rebuilt_move(self):
+        if not self._record_checkpoint(phase="preparation", pending_actions=[]):
+            return False
+        self._pending_move = None
+        self._placement_pending = False
+        self._reconcile_placed()
+        self._confirm_main_c_fielded()
+        self._reconcile_purchase_pending()
+        return True
+
     def _resolve_pending_move(self):
         pending = self._pending_move
         if pending is None:
@@ -558,6 +1214,8 @@ class CurrencyWars(Executable):
                 self._invalidate_roster_evidence("move_intent_missing")
                 self.refresh_character(equip=False)
             return not self._placement_pending
+        if pending.get("event_confirmation_pending"):
+            return False
         touches_backend = "off_field" in (pending["source"][0], pending["target"][0])
         if touches_backend and not self._layout_valid:
             # 布局恢复认证坐标前，绝不检查旧后台移动端点。
@@ -565,6 +1223,8 @@ class CurrencyWars(Executable):
             self._placement_pending = True
             return False
         if pending["layout"] != self._layout_revision and touches_backend:
+            if self._reconcile_rebuilt_move_evidence(pending):
+                return True
             # 旧后台索引已不再对应拖拽目标。
             # 重建该行及另一受影响区域，
             # 保留可靠且无关的前台观测。
@@ -585,28 +1245,98 @@ class CurrencyWars(Executable):
                     for area in affected for o in self._observations[area]):
                 self._placement_pending = True
                 return False
-            self._pending_move = None
-            self._placement_pending = False
-            self._reconcile_placed()
-            self._confirm_main_c_fielded()
-            self._reconcile_purchase_pending()
-            self._record_checkpoint(phase="preparation", pending_actions=[])
+            return self._finish_rebuilt_move()
+        if self._pending_move_still_ambiguous(pending):
+            return False
+        if any(index >= len(self._observations[area]) for area, index in (pending["source"], pending["target"])):
+            return False
+        ends = self._read_pending_move_endpoints(pending)
+        if self._finish_pending_move(pending, ends):
             return True
-        verify_same_name_stars = (observation_identity(pending["source_before"]) ==
-            observation_identity(pending["target_before"]) and
-            pending["source_before"].stars != pending["target_before"].stars)
-        ends = []
-        for (area, index), (other_area, _) in (
-                (pending["source"], pending["target"]), (pending["target"], pending["source"])):
-            if index >= len(self._observations[area]):
-                return False
-            observation = self._observe_slot(area, index,
-                count_stars=verify_same_name_stars or area != "in_hand" or other_area != "in_hand",
-                use_backup_ocr=area == "off_field")
-            self._set_observation(area, observation)
-            ends.append(observation)
-        result = classify_move(pending["source_before"], pending["target_before"], *ends)
-        result = self._confirm_fielding_rejection(pending, result)
+        review_context = self._ambiguous_move_review_context(pending)
+        if review_context is not None:
+            pending["ambiguous_source_review"] = review_context
+        return False
+
+    def _read_pending_move_endpoints(self, pending, *, target_first=False, first_capture=None):
+        source, target = pending["source"], pending["target"]
+        source_before, target_before = pending["source_before"], pending["target_before"]
+        same_name = observation_identity(source_before) == observation_identity(target_before)
+        count_stars = (same_name and source_before.stars != target_before.stars
+                       or source[0] != "in_hand" or target[0] != "in_hand")
+        endpoints = (target, source) if target_first else (source, target)
+        started = time.monotonic()
+        after_input = pending.get("evidence_after")
+        use_board = transaction_enabled(self)
+        fast = {}
+
+        def context():
+            return (self._preparation_id, self._layout_revision, self._layout_valid,
+                    self._shop_visibility_revision, getattr(self, "_reward_transaction_epoch", 0),
+                    self._coin_shop_open, tuple(tuple(getattr(self, area + "_area")[index:index + 1])
+                                                for area, index in endpoints))
+
+        board_context = None
+        if (use_board and after_input is not None and pending.get("drag_succeeded") is True
+                and not pending.get("fielding_rejected") and not pending.get("event_handled")
+                and pending.get("preparation_id") == self._preparation_id
+                and pending["layout"] == self._layout_revision
+                and len(pending["positions"]) == 2
+                and all(getattr(self, area + "_area")[index] == position
+                        for (area, index), position in zip((source, target), pending["positions"]))):
+            board_context = context()
+            allowed_pending = ("_pending_move", "_placement_pending")
+            if (self._coin_shop_open is False and getattr(self, "_shopping_formation_closed_revision", None)
+                    == self._shop_visibility_revision):
+                # 终局升级路径已为布阵关店。移动识别仍须独立确认两张可操作的棋盘截图。
+                allowed_pending += ("_shopping_active",)
+            fast = read_transaction_slots(self, "move", endpoints,
+                allowed_pending=allowed_pending, evidence_after=after_input,
+                first_capture=first_capture, prior_slots={source: source_before, target: target_before},
+                structural_slots={source} if target_before.state == SlotState.EMPTY else set())
+
+        fallback_started = time.monotonic()
+        readings = {}
+        for area, index in endpoints:
+            if (area, index) not in fast:
+                observed = self._observe_slot(area, index, count_stars=count_stars,
+                                                use_backup_ocr=area == "off_field")
+                self._set_observation(area, observed)
+                readings[area, index] = observed
+        if fast and (pending is not self._pending_move or board_context != context()):
+            # 原识别器可能发现布局变化。此时丢弃已失效的两张快速读取截图，避免混用两套布局。
+            for area, index in fast:
+                readings[area, index] = SlotObservation(index, SlotState.UNKNOWN,
+                                                        evidence="move_context_changed")
+                pending["endpoint_evidence"].pop((area, index), None)
+                self._dirty_slots.add((area, index))
+            fast.clear()
+        for (area, index), observed in fast.items():
+            readings[area, index] = publish_transaction_slot(self, area, observed)
+        if self._using_fullscreen_demo():
+            finished = time.monotonic()
+            demo = self._feature_demo
+            demo.emit("fullscreen_move_confirmation", context=demo.comparison_context(self),
+                run_id=demo.collection_run(self), attempt="immediate" if target_first else "pending",
+                enabled=use_board, applied=list(fast), fallback=[end for end in endpoints if end not in fast],
+                board_ms=round((fallback_started - started) * 1000, 2),
+                fallback_ms=round((finished - fallback_started) * 1000, 2),
+                elapsed_ms=round((finished - started) * 1000, 2))
+        return readings[source], readings[target]
+
+    def _classify_pending_move(self, pending, source_after, target_after):
+        # 部署成功后，消耗品可能占据腾出的备战席槽位。
+        bench_deployment = (pending.get("drag_succeeded") is True and not pending.get("fielding_rejected")
+                            and pending["layout"] == self._layout_revision
+                            and pending["source"][0] == "in_hand"
+                            and pending["target"][0] in ("on_field", "off_field"))
+        result = classify_move(pending["source_before"], pending["target_before"],
+                               source_after, target_after, bench_deployment=bench_deployment)
+        return self._confirm_fielding_rejection(pending, result)
+
+    def _finish_pending_move(self, pending, ends):
+        """确认双端点并完成布阵记账。"""
+        result = self._classify_pending_move(pending, *ends)
         self._last_move_result = replace(result, source=pending["source"], target=pending["target"])
         if result.status == MoveStatus.INDETERMINATE:
             return False
@@ -630,7 +1360,10 @@ class CurrencyWars(Executable):
         self._reconcile_placed()
         self._confirm_main_c_fielded()
         self._reconcile_purchase_pending()
-        self._record_checkpoint(phase="preparation", pending_actions=[])
+        if (self._record_checkpoint(phase="preparation", pending_actions=[])
+                and result.status == MoveStatus.CONFIRMED_CHANGED):
+            self._collect_verified_inventory_details(
+                (*pending["target"], ends[1]), (*pending["source"], ends[0]))
         return True
 
     def _move_key(self, source_area, source_index, target_area, target_index):
@@ -691,7 +1424,23 @@ class CurrencyWars(Executable):
             if self._fielding_rejection_matches(key):
                 result.update((source_area, source_index, target_area, target_index)
                               for target_index in range(len(self._observations[target_area])))
+        result.update(("in_hand", index, area, target_index)
+                      for index in self._timed_deployment_slots
+                      for area in ("on_field", "off_field")
+                      for target_index in range(len(self._observations[area])))
         return result
+
+    def _read_timed_deployment_slots(self):
+        positions = {index: self.in_hand_area[index]
+                     for index, obs in enumerate(self._observations["in_hand"])
+                     if obs.state == SlotState.KNOWN}
+        slots = deployment_timer_slots(self._capture_page_frame(), positions) if positions else frozenset()
+        if slots != self._timed_deployment_slots:
+            self._timed_deployment_slots = slots
+            self._preparation_assessment_cache = None
+            if slots:
+                logger.info(f"[上阵锁定] 备战席暂不可上阵：{sorted(slots)}")
+        return slots
 
     def _unknown_field_gaps(self):
         return tuple(f"field_unknown:{area}[{i}]:{o.evidence}"
@@ -725,13 +1474,12 @@ class CurrencyWars(Executable):
         if reason in {"purchase_recheck_unknown", "purchase_transaction_unconfirmed"}:
             ledger = getattr(self, "_reward_fast_page_ledger", None) or {}
             if ledger.get("pending") is not None:
-                # 此收据独立保留仅一次的库存补证额度，普通准备阶段
-                # 恢复不能清除该额度记录，也不能重复读取补证。
+                # 该收据独占一次库存补读机会，通用整备恢复不得清除收据或重复读取。
                 return
             names = set(self._purchase_pending_names)
             if names:
                 active = self._shopping_active
-                self._shopping_active = True  # 收据恢复期间不执行补给或事件输入。
+                self._shopping_active = True  # 补核收据期间禁止触发补给或事件输入。
                 try:
                     self._recheck_purchased_characters(names)
                 finally:
@@ -749,7 +1497,7 @@ class CurrencyWars(Executable):
             # 后台补读不代表前台和备战席的缺口已经完成。
             # 继续使用原截止时间，不能为这次恢复重开整备额度。
         if reason == "pending_move_unresolved":
-            # 下一轮在 _resolve_pending_move 中验证移动端点或变化后的布局。
+            # 现有端点凭据交给归并；仍缺失时才在期限内补读。
             # 此处全量扫描会重复该恢复。
             return
         if reason in {"no_confirmed_frontline", "population_capacity_conflict",
@@ -777,9 +1525,8 @@ class CurrencyWars(Executable):
             self.get_in_hand_area(True)
         self._complete_incremental_field_observation()
 
-    # ssyb：普通出战和超时收尾共用同一组未确认输入门槛。
     def _preparation_hard_blocker(self, *, reward_fast=False, skip_reward=False):
-        """预算耗尽前后及采用就绪缓存前，统一检查同一组待确认事实。"""
+        """预算检查前后及复用就绪缓存前，均使用同一套事实核实规则。"""
         ledger = getattr(self, "_reward_fast_page_ledger", None) or {}
         if ledger.get("pending") is not None:
             return "purchase_transaction_unconfirmed"
@@ -788,10 +1535,11 @@ class CurrencyWars(Executable):
         if self._form_change_pending:
             return "form_change_not_confirmed"
         if (self._runtime_node_pending or self._selection_event_pending is not None
-                or self._equipment_choice_pending is not None):
+                or self._equipment_choice_pending is not None
+                or getattr(self, "_supply_unknown_pending", None) is not None):
             return "page_action_not_confirmed"
         if skip_reward:
-            # 跳过奖励不发起真实战斗，不需要可出战阵容；待确认输入仍须先结清。
+            # 跳过按钮不发起真实战斗，不需要可出战阵容；待确认输入仍须先结清。
             return None
         if not self._layout_valid:
             return "backend_layout_not_confirmed"
@@ -869,7 +1617,8 @@ class CurrencyWars(Executable):
                            if o.state == SlotState.KNOWN and observation_identity(o) is not None}
                 expected = set(getattr(stage, area)) - present
                 misplaced = [o.character.name for other in ("on_field", "off_field", "in_hand")
-                             if other != area for o in self._observations[other]
+                             if other != area for index, o in enumerate(self._observations[other])
+                             if other != "in_hand" or index not in self._timed_deployment_slots
                              if observation_identity(o) is not None and o.state == SlotState.KNOWN
                              and o.character.name in expected]
                 if misplaced:
@@ -881,8 +1630,9 @@ class CurrencyWars(Executable):
         if self._population_current is not None and self._population_current < self.max_team_size:
             gaps.append(f"population:{self._population_current}/{self.max_team_size}")
         held_missing = any(o.state == SlotState.KNOWN and observation_identity(o) is not None
-                           and not o.character.is_locked and not o.character.is_npc
-                           and o.character.name in missing for o in self._observations["in_hand"])
+                           and not o.character.is_locked and not o.character.is_npc and not getattr(o.character, "is_hidden", False)
+                           and o.character.name in missing and index not in self._timed_deployment_slots
+                           for index, o in enumerate(self._observations["in_hand"]))
         if field_gaps and held_missing and known_count < self.max_team_size:
             return PreparationResult(Readiness.BLOCKED, "deployment_target_unknown",
                                      gaps=tuple(gaps) + field_gaps)
@@ -897,10 +1647,7 @@ class CurrencyWars(Executable):
 
     @contextmanager
     def _pause_formation_for_auxiliary(self):
-        """普通布阵计时排除出售和事件耗时，总计时仍包含这些耗时。
-
-        购物已自行补偿耗时，嵌套辅助调用不得重复补偿同一时间段。
-        单次收尾继续使用真实经过时间。
+        """出售和事件耗时从常规布阵计时中扣除，但计入总时限。购物已单独补偿，嵌套调用不得重复补偿。一次性收尾按实际经过时间计。
         """
         outer = not getattr(self, "_formation_auxiliary_active", False)
         started = time.monotonic()
@@ -962,7 +1709,9 @@ class CurrencyWars(Executable):
                 or self._purchase_finish_exhausted())
 
     def _assess_existing_roster(self):
-        """优化结束后，仅依据真实的出战安全证据决定是否进入战斗。"""
+        """运营优化结束后，是否允许出战取决于实际的出战安全证据。"""
+        # 补读可能恰好跨过期限；先消费已取得的证据，不重启 OCR/布局扫描。
+        self._reconcile_pending_move_evidence()
         gaps = self._unknown_field_gaps()
         dirty = any(area in ("on_field", "off_field") for area, _ in self._dirty_slots)
         desired = self._evaluate_preparation()
@@ -1016,9 +1765,18 @@ class CurrencyWars(Executable):
                 if self._bench_dirty:
                     self.get_in_hand_area(True)
                 self._refresh_dirty_field()
+                previous_capacity = self.max_team_size
                 self.update_max_team_size()
+                if self.max_team_size != previous_capacity:
+                    # 容量变化可能增减后台槽位；先认证当前布局，再允许规划拖拽。
+                    previous_layout = self._layout_revision
+                    self.refresh_backend_character(equip=False)
+                    if self._layout_valid and self._layout_revision != previous_layout:
+                        self.update_max_team_size()
                 # 拖拽会使人口缓存失效，须在此前检查冲突。
                 if not self._population_conflict():
+                    # 首次主 C 可能要等本次备战席扫描完成后才能确认。
+                    self._try_purchase_finish()
                     self.place_character()
                     if self._population_current is None and time.monotonic() < self._formation_deadline:
                         self.update_max_team_size()
@@ -1046,6 +1804,11 @@ class CurrencyWars(Executable):
         if self._preparation_budget_spent():
             self._preparation_optimization_finished = True
             result = self._assess_existing_roster()
+            rechecked = (self._recover_expired_preparation()
+                if self._preparation_deadline is not None
+                and time.monotonic() >= self._preparation_deadline else None)
+            if rechecked is not None:
+                result = rechecked
         self._last_preparation_result = replace(result, moves=self._preparation_moves,
             attempts=self._preparation_attempts, recoveries=self._preparation_recoveries)
         logger.info(f"[整备检查] {self._last_preparation_result} "
@@ -1125,6 +1888,31 @@ class CurrencyWars(Executable):
                 and not self._session_store.checkpoint.finalized):
             self._record_checkpoint(phase="stopped", execution_status=status)
 
+    def _record_started_resume(self, run_id):
+        """恢复的游戏循环即将进入时，再更新执行状态。"""
+        store = self._session_store
+        checkpoint = store.checkpoint if store is not None else None
+        if (not self.is_running or self._startup_failed or self.is_game_over
+                or self._checkpoint_write_failed or checkpoint is None
+                or checkpoint.run_id != run_id or checkpoint.finalized or checkpoint.terminal_outcome != "unknown"
+                or checkpoint.phase not in {"recovering", "preparation", "ready"}
+                or checkpoint.execution_status not in {"stopped", "error"}
+                or checkpoint.pending_actions or checkpoint.pending_battle_id is not None
+                or checkpoint.season_event_receipt is not None or self._season_event_receipt is not None
+                or self._pending_move is not None or self._pending_battle_id is not None
+                or active_investment_receipt(self) is not None):
+            return
+        self._check_stop()
+        if store._read()[0] != checkpoint:
+            store.checkpoint = None
+            raise RuntimeError("续跑启动完成前存档已变化，保留磁盘记录")
+        self._check_stop()
+        if not self._record_checkpoint(execution_status="running", require_current=True):
+            if store._read()[0] != checkpoint:
+                store.checkpoint = None
+                raise RuntimeError("续跑状态保存期间存档已变化，保留磁盘记录")
+            store.checkpoint = checkpoint  # 避免后续写盘把未提交的状态发布出去。
+
     def _stable_terminal_screen(self, first):
         if first.state not in TERMINAL_STATES:
             return None
@@ -1142,14 +1930,18 @@ class CurrencyWars(Executable):
         self._confirm_completed_battle("stable_terminal:" + screen.state)
         changes = dict(phase="terminal_navigation", execution_status="running",
                        terminal_navigation_step=screen.state,
+                       terminal_evidence=screen.evidence,
+                       confirmed_event="terminal_page:" + screen.state,
                        pending_actions=["确认终局页面操作与返回主菜单"])
+        if not self._record_checkpoint(**changes):
+            raise RuntimeError("已认证终局页面的证据保存失败，保留页面，不推进结算")
         if screen.state == "final_summary" and screen.outcome in ("success", "failure"):
-            changes.update(terminal_outcome="won" if screen.outcome == "success" else "lost",
-                           last_battle_outcome=screen.outcome,
-                           terminal_evidence=screen.evidence,
-                           confirmed_event="terminal:" + screen.outcome)
+            if not self._record_checkpoint(
+                    terminal_outcome="won" if screen.outcome == "success" else "lost",
+                    last_battle_outcome=screen.outcome,
+                    confirmed_event="terminal:" + screen.outcome):
+                raise RuntimeError("终局胜负证据保存失败，保留页面，不推进结算")
             self._last_battle_outcome = screen.outcome
-        self._record_checkpoint(**changes)
 
     def _lookup_known_character(self, name):
         char = Characters.get_character(name)
@@ -1176,6 +1968,20 @@ class CurrencyWars(Executable):
     def _record_slot_evidence(self, area_type, observation, *, observed_at=None):
         """登记一次真实读取，绝不以缓存对象、人口或逻辑空场刷新时效。"""
         key = (area_type, observation.slot_index)
+        pending = self._pending_move
+        if pending is not None and key in (pending["source"], pending["target"]):
+            receipts = pending.setdefault("endpoint_evidence", {})
+            receipts.pop(key, None)
+            # 移动身份确认与完整星级扫描不同；同名交换仍由 classify_move 核对星级。
+            if (pending.get("evidence_after") is not None
+                    and observation_identity(observation) is not None
+                    and observation.evidence in {"name_match", "empty_detector", "two_empty_frames",
+                                                 "backend_ordinary_panel_review", "backend_empty_review",
+                                                 PORTRAIT_EVIDENCE, BENCH_ITEM_EVIDENCE}):
+                read_at = time.monotonic() if observed_at is None else observed_at
+                if read_at >= pending["evidence_after"]:
+                    receipts[key] = (observation, read_at, self._layout_revision,
+                                     getattr(self, area_type + "_area")[observation.slot_index])
         self._slot_evidence.pop(key, None)
         if not self._complete_slot_observation(observation):
             return
@@ -1183,7 +1989,7 @@ class CurrencyWars(Executable):
             observed_at = self._backend_layout_observed_at
         elif observation.evidence in {"name_match", "empty_detector", "two_empty_frames",
                                       "two_locked_frames", "backend_ordinary_panel_review",
-                                      "backend_empty_review"}:
+                                      "backend_empty_review", PORTRAIT_EVIDENCE, BENCH_ITEM_EVIDENCE}:
             observed_at = time.monotonic() if observed_at is None else observed_at
         else:
             return
@@ -1193,15 +1999,6 @@ class CurrencyWars(Executable):
     def _slot_needs_scan(self, area, index, now=None):
         observation = self._observations[area][index]
         key = (area, index)
-        # 逻辑空场基线没有逐槽OCR时间；只有未受动作或未知事件影响的槽仍可使用。
-        if (area != "in_hand" and observation.state == SlotState.EMPTY
-                and observation.evidence in {"new_game_empty", "zero_population"}
-                and key not in self._dirty_slots
-                and (area != "off_field" or self._layout_valid
-                     and index in self._backend_ordinary_slots
-                     and index not in self._backend_unknown_slots
-                     and index not in self._backend_support_slots)):
-            return False
         receipt = self._slot_evidence.get(key)
         return (key in self._dirty_slots or not self._complete_slot_observation(observation)
                 or receipt is None or receipt[0] is not observation
@@ -1245,21 +2042,22 @@ class CurrencyWars(Executable):
             for index, observation in enumerate(slots):
                 if self._slot_needs_scan(area, index, now):
                     return False
-                receipt = self._slot_evidence.get((area, index))
-                if receipt is None:
-                    # 通过上方检查的逻辑空场不是一次截图，不为它伪造时间。
-                    continue
+                receipt = self._slot_evidence[(area, index)]
                 if receipt[1] > now:
                     return False
                 observed_times.append(receipt[1])
         if not observed_times:
             return False
-        # 保留最早的真实观测时间，不延长证据有效期。
+        # 保留最早的实际观测时间，无需为旧证据续期。
         self._field_observed_at = min(observed_times)
         logger.debug("[分区识别收尾] 前后台真实观测已齐全，恢复全场标记，不追加扫描")
         return True
 
     def _set_observation(self, area_type, observation):
+        if (observation.state == SlotState.ITEM
+                and (area_type != "in_hand" or observation_identity(observation) is None)):
+            observation = SlotObservation(observation.slot_index, SlotState.UNKNOWN,
+                evidence="invalid_item_evidence", revision=observation.revision)
         reviewed = (getattr(self, "_backend_identity_review_receipts", {}).get(observation.slot_index)
                     if area_type == "off_field" else None)
         if (area_type == "off_field" and observation.slot_index in self._backend_unknown_slots):
@@ -1311,7 +2109,7 @@ class CurrencyWars(Executable):
         characters = getattr(self, area_type + "_character")
         if observation.state == SlotState.KNOWN:
             characters[observation.slot_index] = observation.character
-        elif observation.state in (SlotState.EMPTY, SlotState.LOCKED):
+        elif observation.state in (SlotState.EMPTY, SlotState.LOCKED, SlotState.ITEM):
             characters[observation.slot_index] = None
         # UNKNOWN 保留历史值，但任何动作都不能使用该值。
         if area_type != "in_hand" and observation.state == SlotState.KNOWN:
@@ -1373,52 +2171,229 @@ class CurrencyWars(Executable):
 
     def _main_c_in_hand(self):
         return bool(self.main_c and not self.main_c_first_fielded_confirmed and any(
-            observation_identity(obs) == ("known", self.main_c)
-            for obs in self._observations["in_hand"]))
+            observation_identity(obs) == ("known", self.main_c) and index not in self._timed_deployment_slots
+            for index, obs in enumerate(self._observations["in_hand"])))
 
-    def _buy_experience(self, level, *, final_push=False, final_round=False,
-                        confirmed_progress=None):
-        if type(level) is not int:
-            return False
+    def _buy_experience_batch(self, level, coins, *, target_level, reserve, limit,
+                              final_push=False, final_round=False, confirmed_progress=None,
+                              expected_price=None, upgrade_confirmed=False):
+        requested_target = target_level
+        if type(level) is not int or self._coin_shop_open is not True:
+            return level, coins, 0, "shop_not_open_after_recheck"
         if not final_round:
-            if (self.economy_config is not None
-                    and level >= self.economy_config.stages[-1].target_level):
-                return False
-            if not final_push and not self._can_upgrade(level):
-                return False
+            if self.economy_config is not None:
+                target_level = min(target_level, self.economy_config.stages[-1].target_level)
+            if not final_push:
+                if not upgrade_confirmed and not self._can_upgrade(level):
+                    return level, coins, 0, "experience_upgrade_gate"
+                if self.main_c and not self.main_c_first_fielded_confirmed:
+                    target_level = min(target_level, self.main_c_search_level)
+                gate = self.formation_config.upgrade_gate if self.formation_config else None
+                if gate is not None and level < gate.from_level:
+                    target_level = min(target_level, gate.from_level)
+        if not reliable_balance(self._last_coin_observation, coins):
+            return level, coins, 0, "unknown_coins"
+        if final_round and not self._confirmed_open_store_frame(self._capture_page_frame()):
+            return level, coins, 0, "shop_not_open_after_recheck"
+        price = self._read_action_cost("experience")
+        if type(price) is not int or price < 0:
+            return level, coins, 0, "unknown_action_cost"
+        if expected_price is not None and price != expected_price:
+            return level, coins, 0, "final_round_cost_changed"
+        if price > 0 and coins - price < reserve:
+            return level, coins, 0, "xp_reserve_floor"
         reusable = (confirmed_progress is not None and final_round
                     and confirmed_progress[0] == self._experience_context_key(level))
         progress = (confirmed_progress[1] if reusable
-                    else self._experience_progress_before_input(level))
-        self._experience_before = (level, progress)
-        self._experience_cost_before = self._read_action_cost("experience")
+                    else self._experience_progress_at_level(level))
+        # 实测正常费用可用于连续操作。免费、折扣或仅使用默认费用时，只授权下一次按键，随后重新读价。
+        stable_price = (price == self.SHOP_EXPERIENCE_COST
+                        and self._coin_action_costs.get("experience") == price)
+        planned = plan_experience_presses(level=level, progress=progress, target_level=target_level,
+            coins=coins, reserve=reserve, price=price, stable_price=stable_price, limit=limit)
+        if not planned:
+            if limit <= 0:
+                blocked = "action_limit"
+            elif level >= target_level:
+                blocked = "target_reached"
+            elif progress is None:
+                blocked = "experience_unconfirmed"
+            elif progress == (0, 0):
+                blocked = "level_capped"
+            elif VERIFIED_EXPERIENCE_REQUIREMENTS.get(level, progress[1]) != progress[1]:
+                blocked = "experience_requirement_conflict"
+            else:
+                blocked = "experience_plan_invalid"
+            affordable = max(0, coins - reserve) // price if price else 1
+            logger.info(f"[经验连按] 未输入 F，原因={blocked} L={level} xp={progress} "
+                        f"target={target_level} requested_target={requested_target} gold={coins} "
+                        f"reserve={reserve} price={price} stable_price={stable_price} limit={limit} "
+                        f"affordable={affordable} presses=0 "
+                        f"level_ocr={getattr(getattr(self, '_last_level_read', None), 'raw_text', '')!r}")
+            return level, coins, 0, "experience_budget" if limit <= 0 else "experience_no_progress"
+        logger.info(f"[经验连按] L={level} xp={progress} target={target_level} gold={coins} "
+                    f"reserve={reserve} price={price} presses={planned}")
+        self._send_experience_presses(planned)
+        receipt = self._confirm_experience_batch(level, progress, coins, price, planned)
+        if receipt is None:
+            return level, coins, planned, "experience_no_progress"
+        after_level, after_progress, after_coins, accepted = receipt
+        if accepted == planned:
+            return after_level, after_coins, accepted, ""
+        missing = planned - accepted
+        if (not self._confirmed_open_store_frame(self._capture_page_frame())
+                or self._read_action_cost("experience") != price
+                or self._coin_action_costs.get("experience") != price):
+            return after_level, after_coins, accepted, "experience_no_progress"
+        logger.info(f"[经验连按] 已确认 {accepted}/{planned} 次，补按 {missing} 次，"
+                    f"等级={after_level} 经验={after_progress} 金币={after_coins}")
+        self._send_experience_presses(missing)
+        receipt = self._confirm_experience_batch(after_level, after_progress, after_coins, price, missing)
+        if receipt is None:
+            return after_level, after_coins, planned, "experience_no_progress"
+        after_level, _, after_coins, retried = receipt
+        return after_level, after_coins, accepted + retried, "" if retried == missing else "experience_no_progress"
+
+    def _send_experience_presses(self, presses):
         self._check_stop()
+        if (getattr(self, "_reward_fast_page_ledger", None) or {}).get("pending") is not None:
+            self._mark_reward_transaction_context_change("later_spending:experience")
         self._experience_input_revision += 1
-        if not self.operator.press_key("f"):
-            return False
+        self._shop_visibility_revision += 1
         self._coin_action_costs.clear()
-        self.operator.sleep(0.5)
         self._population_read_key = None
         self._invalidate_level()
-        return True
+        # 返回 False 时可能已发送部分输入，或松键结果未知。决定是否继续前仍由调用方核对收据。
+        try:
+            self.operator.press_key("f", presses=presses, interval=0.5)
+        except (ThreadStoppedError, InterruptedError):
+            raise
+        except Exception as error:
+            self._check_stop()
+            logger.warning(f"[经验连按] 输入状态不确定：{type(error).__name__}，先核对结果")
+        self.operator.sleep(0.5)
 
-    def _observe_slot(self, area_type, index, count_stars=False, use_backup_ocr=False):
+    def _refresh_shop(self, *, expected_cost=None):
+        """按一次 D 前重新核对实测费用，必要时采用恢复后的 S1 预算规则。"""
+        self._refresh_cost_before = self._read_action_cost("refresh")
+        actual = self._refresh_cost_before
+        if type(actual) is not int or actual < 0:
+            logger.warning("[刷新输入] 无有效费用预算，保留金币，不发送 D")
+            return False
+        if expected_cost is not None and actual != expected_cost:
+            logger.warning(f"[刷新输入] 费用由 {expected_cost} 变为 {actual}，重新决策前不发送 D")
+            return False
+        self._check_stop()
+        self._coin_action_costs.clear()
+        self._shop_visibility_revision += 1
+        return bool(self.operator.press_key("d"))
+
+    def _observe_slot(self, area_type, index, count_stars=False, use_backup_ocr=False, *, record_evidence=True):
         observed_at = time.monotonic()
-        observation = self._observe_slot_impl(area_type, index, count_stars, use_backup_ocr)
-        self._record_slot_evidence(area_type, observation, observed_at=observed_at)
+        demo = getattr(self, "_feature_demo", None)
+        captured = {} if demo is not None and demo.active_zone is not None else None
+        collection_capture = {} if getattr(demo, "collection", None) is not None else None
+        options = {"demo_capture": captured} if captured is not None else {}
+        if collection_capture is not None:
+            options["collection_capture"] = collection_capture
+        if not record_evidence:
+            options["record_evidence"] = False
+        detail = DetailRead(area_type, index) if self._using_fullscreen_demo() else None
+        previous = getattr(self, "_fullscreen_slot_detail", None)
+        if detail is not None:
+            self._fullscreen_slot_detail = detail
+        observation = None
+        try:
+            observation = self._observe_slot_impl(area_type, index, count_stars, use_backup_ocr, **options)
+            if (count_stars and observation.state == SlotState.KNOWN
+                    and observation.character.name == Characters.Aeon_Aha.name
+                    and observation.stars is None):
+                # 面板关闭后读取同一个槽位，避免详情遮挡右侧备战席。
+                position = getattr(self, area_type + "_area")[index]
+                if has_aha_phantasmoon_marker(self._capture_page_frame(), position):
+                    # 升格前的阿哈以幻月之力显示成长，阵容仍按一张基础牌计。
+                    observation = replace(observation, stars=1)
+                    logger.info(f"[角色星级] {area_type}[{index}] 星神★阿哈通过幻月之力标记确认基础星级=1")
+        finally:
+            if detail is not None:
+                self._fullscreen_slot_detail = previous
+                detail.finish(self, observation, scope="slot_identity")
+        if record_evidence:
+            self._record_slot_evidence(area_type, observation, observed_at=observed_at)
+            if area_type == 'on_field' and getattr(self, '_protagonist_identity_scan_context', None) is not None:
+                self._record_protagonist_identity(observation, observed_at=observed_at)
+        if captured:
+            demo.compare_detail(self, zone=area_type, index=index, observation=observation, **captured)
+        if (collection_capture and collection_capture.get("closed") and collection_capture.get("panel")
+                and observation.state == SlotState.KNOWN):
+            self._observe_collection_evidence(finish_collection_detail, self, demo,
+                collection_capture["capture"], area_type, index, observation, collection_capture["panel"])
         return observation
 
-    def _observe_slot_impl(self, area_type, index, count_stars=False, use_backup_ocr=False):
+    def _observe_collection_evidence(self, operation, *args, **options):
+        try:
+            return operation(*args, **options)
+        except (ThreadStoppedError, InterruptedError):
+            raise
+        except Exception as error:
+            self._check_stop()
+            self._feature_demo.emit("collection_error", stage=operation.__name__, reason=type(error).__name__)
+            return None
+
+    def _collect_verified_inventory_details(self, *slots):
+        demo = getattr(self, "_feature_demo", None)
+        plan = getattr(demo, "collection", None)
+        if plan is None:
+            return
+        priorities = plan.policy.get("priority_roles", ())
+        if priorities and len(slots) > 1:
+            def detail_priority(slot):
+                area, _, observation = slot
+                name = getattr(observation.character, "name", None)
+                rank = priority_role_rank(plan.policy, name)
+                if rank < len(priorities) and area in (self._observe_collection_evidence(plan.remaining, name) or ()):
+                    return rank
+                return len(priorities)
+
+            slots = sorted(slots, key=detail_priority)
+        for area, index, observation in slots:
+            self._observe_collection_evidence(collect_verified_slot_detail, self, demo, area, index, observation)
+
+    def _open_character_detail(self, area):
+        scan = getattr(self, "_fullscreen_board_fallback", None)
+        if scan is not None:
+            scan.detail_attempts += 1
+        if self._using_fullscreen_demo():
+            self._fullscreen_detail_pending = True
+        opened = measure_detail_open(self, area, "character_detail", super()._open_character_detail, area)
+        if scan is not None and opened:
+            scan.detail_fallback += 1
+        return opened
+
+    def _close_character_detail(self):
+        closed = super()._close_character_detail()
+        if closed and self._using_fullscreen_demo():
+            self._fullscreen_detail_pending = False
+        return closed
+
+    def _observe_slot_impl(self, area_type, index, count_stars=False, use_backup_ocr=False, *,
+                           demo_capture=None, collection_capture=None, record_evidence=True):
         self._check_stop()
         if area_type == "off_field" and not self._layout_valid:
-            return SlotObservation(index, SlotState.UNKNOWN, evidence="layout_changed")
+            return SlotObservation(index, SlotState.UNKNOWN, evidence="layout_unconfirmed")
         if area_type == "off_field" and index in self._backend_unknown_slots:
-            return self._observe_backend_identity(index)
+            options = {"collection_capture": collection_capture} if collection_capture is not None else {}
+            return self._observe_backend_identity(index, **options)
         if (area_type == "off_field" and index not in self._backend_support_slots
                 and index not in self._backend_ordinary_slots):
             return SlotObservation(index, SlotState.UNKNOWN, evidence="backend_slot_not_authenticated")
         area = getattr(self, area_type + "_area")[index]
         previous = self._observations[area_type][index]
+        if area_type == "in_hand" and previous.state == SlotState.ITEM:
+            # 道具没有角色面板；直接重验当前双帧，禁止点击它来读取角色名字。
+            item = self._read_bench_item_observations({index: area}, record_evidence=record_evidence).get(index)
+            if item is not None:
+                return item
         self._observation_revision += 1
         support = getattr(self, "_backend_support_slots", {}).get(index) if area_type == "off_field" else None
         if support is not None:
@@ -1427,16 +2402,25 @@ class CurrencyWars(Executable):
             return SlotObservation(index, SlotState.KNOWN, support, True,
                 "two_frame_locked_support", self._observation_revision, None)
         # 始终关闭旧面板，包括身份未知或无需装备的情况。
-        self.operator.click_point(0.5, 0.5, trace=False)
+        closed = self._close_character_detail()
+        if demo_capture is not None and closed is not False:
+            demo_capture.update(self._feature_demo.begin_detail(self, area_type, index))
+        if collection_capture is not None and closed:
+            collection_capture["capture"] = self._observe_collection_evidence(begin_collection_detail,
+                self, self._feature_demo, area_type, index)
         try:
-            if not self.operator.click_point(*area, after_sleep=0.2, trace=False):
+            if not self._open_character_detail(area):
                 return SlotObservation(index, SlotState.UNKNOWN, evidence="click_failed",
                                        revision=self._observation_revision)
-            results = self._vision.operator_ocr(from_x=0.775, from_y=0.175, to_x=0.880, to_y=0.2315)
-            char = parse_character_name(results, self._lookup_known_character)
+            results = self._vision.operator_ocr(from_x=0.775, from_y=0.185, to_x=0.880, to_y=0.258)
+            char = parse_character_name(detail_name_rows(results), self._lookup_known_character)
+            if (char is None and area_type == 'on_field'
+                    and getattr(self, '_protagonist_identity_scan_context', None) is not None):
+                from .protagonist_detail import retry_protagonist_detail
+                char = retry_protagonist_detail(self, area_type, index, results)
             if char is None and use_backup_ocr:
                 backup = self._vision.operator_ocr(from_x=0.775, from_y=0.445, to_x=0.880, to_y=0.486)
-                char = parse_character_name(backup, self._lookup_known_character)
+                char = parse_character_name(merge_character_name_rows(backup), self._lookup_known_character)
             if char is not None:
                 stars = None
                 if count_stars and not char.is_npc:
@@ -1448,13 +2432,26 @@ class CurrencyWars(Executable):
                             valid.append(box)
                     if 1 <= len(valid) <= 3:
                         stars = len(valid)
+                if collection_capture and collection_capture.get("capture") is not None:
+                    collection_capture["panel"] = self._observe_collection_evidence(read_collection_panel,
+                        self, self._feature_demo, collection_capture["capture"], area_type, index, char, stars)
                 return SlotObservation(index, SlotState.KNOWN, char, True, "name_match",
                                        self._observation_revision, stars)
+            if area_type == "in_hand":
+                item = self._read_bench_item_observations({index: area}, record_evidence=record_evidence).get(index)
+                if item is not None:
+                    return item
             # 检测器必须提供明确的空位证据；仅 OCR 缺失不能证明空位。
             detector = getattr(self.operator, "currency_wars_slot_is_empty", None)
             empty = detector(area_type, index) if callable(detector) else None
             if empty is None:
                 empty = self._vision.slot_is_empty(area_type, index, area)
+            if area_type == "off_field" and empty is None:
+                layout_reason = getattr(self._vision, "last_slot_reason", "")
+                if layout_reason in {"dynamic_layout_unreadable", "dynamic_layout_changed"}:
+                    self._defer_backend_layout(layout_reason)
+                    return SlotObservation(index, SlotState.UNKNOWN, evidence=layout_reason,
+                                           revision=self._observation_revision)
             if empty is True:
                 return SlotObservation(index, SlotState.EMPTY, occupied=False,
                                        evidence="empty_detector", revision=self._observation_revision)
@@ -1462,21 +2459,22 @@ class CurrencyWars(Executable):
             # 续局也可通过实时 0/N 读数建立同样的基线。
             # 文本冲突会使该基线也失效。
             if (area_type != "in_hand" and previous.state == SlotState.EMPTY
-                    and (area_type, index) not in self._dirty_slots
                     and empty is not False
                     and previous.evidence in ("new_game_empty", "zero_population")
                     and not any(str(item[1]).strip() and not str(item[1]).strip().isdecimal()
                                 for item in results or ())):
                 return SlotObservation(index, SlotState.EMPTY, occupied=False,
                                        evidence=previous.evidence, revision=self._observation_revision)
-            self._vision.capture_sample("unknown_slot_" + area_type,
-                                        {"area": area_type, "index": index})
             reason = ("occupied_name_unknown" if empty is False else
                       getattr(self._vision, "last_slot_reason", "") or "unrecognized_name")
+            self._vision.capture_sample("unknown_slot_" + area_type,
+                {"area": area_type, "index": index, "evidence": reason, "position": list(area)})
             return SlotObservation(index, SlotState.UNKNOWN, evidence=reason,
                                    revision=self._observation_revision)
         finally:
-            self.operator.click_point(0.5, 0.5, trace=False)
+            closed = self._close_character_detail()
+            if collection_capture is not None:
+                collection_capture["closed"] = closed
 
     def _invalidate_backend_identity_dependents(self, index):
         """单槽身份改变仅撤销其证据及依赖计划；不改其他槽对象或真实读取时间。"""
@@ -1522,6 +2520,9 @@ class CurrencyWars(Executable):
                 and (layout.ordinary_count_confirmed or layout.reason == "backend_identity_partial"))
 
     def _reject_backend_identity_review(self, layout, positions):
+        if not layout.valid:
+            self._defer_backend_layout("backend_identity_review_layout_unconfirmed")
+            return
         geometry_same = (layout.valid and layout.geometry_valid
             and len(layout.positions) == len(positions)
             and all(abs(a - b) <= .002 for old, new in zip(positions, layout.positions)
@@ -1542,18 +2543,16 @@ class CurrencyWars(Executable):
             self._set_observation("off_field", SlotObservation(index, SlotState.UNKNOWN,
                 evidence="backend_support_identity_conflict"))
 
-    def _read_backend_review_panel(self, frame):
+    def _read_backend_review_panel(self, frame, *, position=None):
         """姓名、星级和页面必须来自同一新鲜帧，不使用过去的角色面板。"""
         import pyscreeze
         if frame is None or self._observe_page_frame(frame, full_navigation=False) != ("preparation", None):
             return None
         width, height = frame.size
-        crop = frame.crop((round(.775 * width), round(.175 * height),
-                           round(.880 * width), round(.2315 * height)))
-        # 复核与普通姓名使用同一配置，且不低于0.7；仍要求姓名、星级、两帧与前后布局一致。
-        confidence = max(0.7, getattr(self.operator, "ocr_confidence", 0.7))
-        rows = self._vision._engine_ocr(crop.convert("L"), minimum_confidence=confidence)
-        char = parse_character_name(rows, self._lookup_known_character)
+        crop = frame.crop((round(.775 * width), round(.185 * height),
+                           round(.880 * width), round(.258 * height)))
+        rows = self._vision._engine_ocr(crop.convert("L"), minimum_confidence=0.9)
+        char = parse_character_name(detail_name_rows(rows), self._lookup_known_character)
         if char is None or char.is_npc or char.is_locked:
             return None
         pixels = frame.crop((round(.83 * width), round(.15 * height),
@@ -1569,9 +2568,14 @@ class CurrencyWars(Executable):
                     matches.append(box)
         except pyscreeze.ImageNotFoundException:
             pass
-        return (char, len(matches)) if 1 <= len(matches) <= 3 else None
+        if 1 <= len(matches) <= 3:
+            return char, len(matches)
+        if (char.name == Characters.Aeon_Aha.name and position is not None
+                and has_aha_phantasmoon_marker(frame, position)):
+            return char, 1
+        return None
 
-    def _observe_backend_identity(self, index):
+    def _observe_backend_identity(self, index, *, collection_capture=None):
         """疑点槽只允许一次面板打开、两帧身份读取；复核期间仍禁止拖拽和出售。"""
         unknown = SlotObservation(index, SlotState.UNKNOWN, evidence="backend_identity_unknown")
         if not self._layout_valid or index in self._backend_support_slots:
@@ -1600,27 +2604,48 @@ class CurrencyWars(Executable):
                 empty_frames.append(frame)
             empty = self._vision._slot_is_empty("off_field", index, positions[index],
                 frame_source=lambda number: empty_frames[number], identity_review=True)
+            if empty is None and self._vision.last_slot_reason in {
+                    "dynamic_layout_unreadable", "dynamic_layout_changed"}:
+                self._defer_backend_layout(self._vision.last_slot_reason)
+                return unknown
             if empty is True:
                 self._observation_revision += 1
                 observed = SlotObservation(index, SlotState.EMPTY, occupied=False,
                     evidence="backend_empty_review", revision=self._observation_revision)
             else:
-                if not self.operator.click_point(*positions[index], after_sleep=.2, trace=False):
+                scan = getattr(self, "_fullscreen_board_fallback", None)
+                if scan is not None:
+                    scan.detail_attempts += 1
+                if collection_capture is not None:
+                    collection_capture["capture"] = self._observe_collection_evidence(begin_collection_detail,
+                        self, self._feature_demo, "off_field", index, local_pair=tuple(empty_frames))
+                if not measure_detail_open(self, positions[index], "backend_identity", self.operator.click_point,
+                                           *positions[index], after_sleep=.2, trace=False):
                     return unknown
-                first = self._read_backend_review_panel(self._capture_page_frame())
+                first_panel = self._capture_page_frame()
+                first = self._read_backend_review_panel(first_panel, position=positions[index])
                 self.operator.sleep(.15)
                 self._check_stop()
-                second = self._read_backend_review_panel(self._capture_page_frame())
+                second_panel = self._capture_page_frame()
+                second = self._read_backend_review_panel(second_panel, position=positions[index])
+                if scan is not None and (first is not None or second is not None):
+                    scan.detail_fallback += 1
                 if (first is None or second is None
                         or first[0].name != second[0].name or first[1] != second[1]):
                     return unknown
                 self._observation_revision += 1
                 observed = SlotObservation(index, SlotState.KNOWN, second[0], True,
                     "backend_ordinary_panel_review", self._observation_revision, second[1])
+                if collection_capture and collection_capture.get("capture") is not None:
+                    collection_capture["panel"] = self._observe_collection_evidence(read_collection_panel,
+                        self, self._feature_demo, collection_capture["capture"], "off_field", index,
+                        second[0], second[1], panels=((first_panel, first), (second_panel, second)))
         finally:
             # 读取期间页面可能已离开；仅当前准备页仍可授权关面板坐标。
             if self._observe_page_frame(self._capture_page_frame(), full_navigation=False) == ("preparation", None):
-                self.operator.click_point(.5, .5, trace=False)
+                closed = self.operator.click_point(.5, .5, trace=False)
+                if collection_capture is not None:
+                    collection_capture["closed"] = closed
             else:
                 self._layout_valid = self._backend_identity_confirmed = False
         if (not self._set_shop_open(False) or revision != self._layout_revision
@@ -1635,21 +2660,152 @@ class CurrencyWars(Executable):
         self._backend_identity_review_receipts[index] = (observed, revision, context)
         return observed
 
-    def _scan_store(self):
+    def _partial_store_context(self):
+        window = self.operator.window_context
+        return (window.width, window.height, tuple(self.store_area), self._layout_revision,
+                self._shop_visibility_revision, getattr(self, "_reward_transaction_epoch", 0))
+
+    def _confirmed_open_store_frame(self, frame):
+        phase, fold = self._observe_page_frame(frame, full_navigation=False)
+        self._check_stop()
+        if phase == "preparation" and fold is not None:
+            return True
+        self._shop_visibility_revision += 1
+        return False
+
+    def _review_partial_store(self, offer, frame, crop, results, context, *, metrics=None, strict=False,
+                              foreground_confirmed=False):
+        """补读同一张已认证商店帧上的未知槽，保留其余槽原有证据。"""
+        if (not foreground_confirmed and not self._confirmed_open_store_frame(frame)
+                or context != self._partial_store_context()):
+            return ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed")
+        unresolved = set(offer.unresolved_slots)
+        cards = list(offer.cards)
+        demo = getattr(self, "_feature_demo", None)
+        strict = strict or (demo is not None and demo.verified)
+        origin = round(.19 * frame.width)
+        slot_bounds = {}
+        for slot, left, right in store_slot_review_bounds(results, self.store_area, frame.width, unresolved):
+            self._check_stop()
+            slot_bounds[slot] = (left - origin, right - origin)
+            try:
+                roi = crop.crop((left - origin, 0, right - origin, crop.height))
+                rows = (metrics.read(self._vision._engine_ocr, roi) if metrics is not None
+                        else self._vision._engine_ocr(roi))
+                card = scan_store_slot(rows, self._lookup_known_character,
+                    self.store_area, frame.width, slot, left, right, roi.height)
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                logger.debug(f"[商店识别] 槽位={slot} 局部补读未完成：{type(error).__name__}")
+                continue
+            if card is not None and (not strict or permits_store_feature_name(results,
+                    self._lookup_known_character, card.character.name, *slot_bounds[slot], crop.height, cropped=False)):
+                cards.append(card)
+                unresolved.remove(slot)
+        if unresolved:
+            # 有些长名只在整行视野内读全。整行彩色若漏掉任何原占用槽，
+            # 或已有名称、价格冲突，不能把该页当作已补全。
+            try:
+                rows = (metrics.read(self._vision._engine_ocr, crop, whole_row=True) if metrics is not None
+                        else self._vision._engine_ocr(crop))
+                color_offer = scan_store_cards(rows,
+                    self._lookup_known_character, self.store_area, frame.width)
+                color_cards = {card.slot_index: card for card in color_offer.cards}
+                if (color_offer.state == ShopState.READY and not color_offer.unresolved_slots
+                        and unresolved <= color_cards.keys()
+                        and not any(item.slot_index in color_cards for item in offer.items)
+                        and (not strict or all(slot in slot_bounds and permits_store_feature_name(results,
+                            self._lookup_known_character, color_cards[slot].character.name,
+                            *slot_bounds[slot], crop.height, cropped=False) for slot in unresolved))
+                        and all(card.slot_index in color_cards
+                            and card.character.name == color_cards[card.slot_index].character.name
+                            and (card.price is None or color_cards[card.slot_index].price in (None, card.price))
+                            for card in cards)):
+                    for card in cards:
+                        if card.price is not None or color_cards[card.slot_index].price is None:
+                            color_cards[card.slot_index] = card
+                    cards = list(color_cards.values())
+                    unresolved.clear()
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                logger.debug(f"[商店识别] 彩色补读未完成：{type(error).__name__}")
+        self._check_stop()
+        if context != self._partial_store_context():
+            return ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed")
+        logger.debug(f"[商店识别] 局部补读槽位={offer.unresolved_slots} 仍未知={sorted(unresolved)}")
+        return replace(offer, cards=tuple(sorted(cards, key=lambda card: card.slot_index)),
+            reason=offer.reason if unresolved else "", unresolved_slots=tuple(sorted(unresolved)))
+
+    def _scan_store(self, *, expected_slots=(), receipt_frames=None, planning=False, collection_retry=False,
+                    planning_previous=None):
         self._check_stop()
         # 同一页未变化的文字像素可复用 OCR；每次仍取新截图确认实际牌面。
+        context = self._partial_store_context() if self._shopping_review_partial else None
+        demo = getattr(self, "_feature_demo", None)
+        fullscreen = demo is not None and demo.mode == "fullscreen"
+        metrics = ShopReadMetrics() if fullscreen else None
+        review_items = (fullscreen and (planning or self._shopping_active) and receipt_frames is None
+                        and not collection_retry and character_only_shop(self, demo))
+        try_features = fullscreen and planning and not expected_slots and receipt_frames is None
+        fast_context = self._partial_store_context() if try_features else None
+        collect = (fullscreen and (collection_retry or planning and not expected_slots)
+                   and receipt_frames is None and getattr(demo, "collection", None) is not None)
+        if collect:
+            capture_context = collection_shop_context(self, demo)
+            if not collection_retry or demo.collection_shop_page != capture_context:
+                demo.collection_shop_new_names = frozenset()
+            demo.collection_shop_page = capture_context
         frame = self._capture_page_frame()
+        foreground_confirmed = False
+        if demo is not None:
+            withheld = demo.foreground(self, frame, shop=True)
+            if withheld:
+                demo.emit("skip", zone="shop", reason=withheld, context=demo.comparison_context(self))
+                if metrics is not None:
+                    metrics.reason = withheld
+                    metrics.report(demo, self, "fullscreen_shop_scan", outcome="blocked", planning=planning)
+                if frame is not None or demo.verified or fullscreen:
+                    self._shop_visibility_revision += 1
+                    return ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed")
+            else:
+                foreground_confirmed = True
+        isolate_slots = (demo is not None and (demo.verified or fullscreen and planning or review_items)
+                         and context is not None and receipt_frames is None)
+        started = time.monotonic()
         results = None
+        self._last_store_frame = frame if self._vision.diagnostics_enabled else None
         width = self.operator.window_context.width
         same_frame = (frame is not None and callable(getattr(frame, "crop", None))
                       and callable(getattr(self.operator, "ocr_engine", None)))
+        if try_features and same_frame:
+            try:
+                fast_offer = read_fullscreen_shop(self, demo, frame, fast_context, metrics)
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                metrics.reason = type(error).__name__
+            else:
+                if fast_offer is not None:
+                    if collect:
+                        names = self._observe_collection_evidence(collect_shop_cards, self, demo, fast_offer,
+                            frame, capture_context, metrics, empty=fast_offer.empty_slots)
+                        demo.collection_shop_new_names = names or frozenset()
+                    metrics.report(demo, self, "fullscreen_shop_scan", outcome="feature_complete", planning=True)
+                    return fast_offer
         if same_frame:
             try:
                 width, height = frame.size
                 crop = frame.crop((round(0.19 * width), round(0.26 * height),
                                    round(0.88 * width), round(0.31 * height))).convert("RGB")
-                results = self._vision._engine_ocr(crop.convert("L"))
-            except ThreadStoppedError:
+                image = crop.convert("L")
+                results = (metrics.read(self._vision._engine_ocr, image, whole_row=True) if metrics is not None
+                           else self._vision._engine_ocr(image))
+            except (ThreadStoppedError, InterruptedError):
                 raise
             except Exception as error:
                 self._check_stop()
@@ -1657,61 +2813,239 @@ class CurrencyWars(Executable):
                 logger.debug(f"[商店识别] 同帧读取未完成：{type(error).__name__}；转现场OCR")
         if not same_frame:
             width = self.operator.window_context.width
+            if metrics is not None:
+                metrics.whole_row_ocr_reads += 1
             results = self.operator.ocr(from_x=0.19, from_y=0.26, to_x=0.88, to_y=0.31)
-        offer = scan_store_cards(results, self._lookup_known_character, self.store_area,
-                                 width)
-        if same_frame and (offer.state == ShopState.UNKNOWN or offer.reason.startswith("partial")):
+        parsing = {"isolate_slots": True} if isolate_slots and same_frame else {}
+        item_context = (self._partial_store_context()
+                        if fullscreen and same_frame and shop_layout_matches(self.store_area) else None)
+        item_options = {"reviewed_items": True} if item_context is not None else {}
+        offer = scan_store_cards(results, self._lookup_known_character, self.store_area, width,
+                                 **parsing, **item_options)
+        raw_offer = offer
+        # 在扫描报告中保留原同帧解析器未识别的槽位。
+        ocr_gaps = set(offer.unresolved_slots) if fullscreen and same_frame else set()
+        if item_context is not None and offer.item_price_candidates:
+            offer = read_missing_shop_item_prices(self, offer, frame, item_context, metrics)
+        missing_previous_card = planning_previous is not None and (
+            {card.slot_index for card in planning_previous.cards} - {card.slot_index for card in offer.cards})
+        if review_items and foreground_confirmed and item_context is not None and not missing_previous_card:
+            try:
+                mixed = review_character_only_shop(self, demo, offer, results, frame, item_context, metrics)
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                metrics.reason = type(error).__name__
+                mixed = None
+            if mixed is not None:
+                metrics.report(demo, self, "fullscreen_shop_scan", outcome="item_category_complete", planning=planning,
+                               ignored_item_slots=sorted(mixed.ignored_item_slots), item_two_frames=True,
+                               original_unresolved_slots=sorted(ocr_gaps), unresolved_slots=[],
+                               items={item.slot_index: {"name": item.name, "price": item.price} for item in mixed.items})
+                return mixed
+        if item_context is not None and planning:
+            offer = read_missing_shop_card_prices(self, offer, results, frame, item_context, metrics)
+        item_slots = {item.slot_index for item in offer.items}
+        if context is not None and expected_slots and offer.state == ShopState.READY:
+            # 新帧单独解析。即使 OCR 漏字，上一帧的占用点也须重新取得本帧证据。
+            unresolved = (set(expected_slots) | set(offer.unresolved_slots)) - item_slots - {
+                card.slot_index for card in offer.cards}
+            if unresolved:
+                offer = replace(offer, reason="partial_unrecognized_cards",
+                                unresolved_slots=tuple(sorted(unresolved)))
+        reviewed_partial = context is not None and bool(offer.unresolved_slots)
+        if reviewed_partial:
+            options = {"metrics": metrics, "strict": isolate_slots,
+                       "foreground_confirmed": foreground_confirmed} if metrics is not None else {}
+            offer = (self._review_partial_store(offer, frame, crop, results, context, **options) if same_frame
+                     else ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed"))
+        elif (same_frame and not item_slots
+              and (offer.state == ShopState.UNKNOWN or offer.reason.startswith("partial"))):
             # 只有名称/槽位识别不完整才使用同帧彩色后备；价格未知直接交给采购。
             try:
-                color_offer = scan_store_cards(self._vision._engine_ocr(crop),
-                    self._lookup_known_character, self.store_area, width)
+                rows = (metrics.read(self._vision._engine_ocr, crop, whole_row=True) if metrics is not None
+                        else self._vision._engine_ocr(crop))
+                color_offer = scan_store_cards(rows,
+                    self._lookup_known_character, self.store_area, width, **parsing)
                 original_names = {card.slot_index: card.character.name for card in offer.cards}
                 color_names = {card.slot_index: card.character.name for card in color_offer.cards}
                 if (color_offer.state == ShopState.READY and not color_offer.reason.startswith("partial")
                         and all(color_names.get(slot) == name for slot, name in original_names.items())):
                     offer = color_offer
                     logger.debug("[商店识别] 同帧彩色后备补全名称与槽位")
-            except ThreadStoppedError:
+            except (ThreadStoppedError, InterruptedError):
                 raise
             except Exception as error:
                 self._check_stop()
                 logger.debug(f"[商店识别] 彩色后备未完成：{type(error).__name__}")
-        if offer.state == ShopState.UNKNOWN:
+        if (context is not None and expected_slots and offer.state in (ShopState.READY, ShopState.UNKNOWN)
+                and not reviewed_partial):
+            if not same_frame or not (foreground_confirmed or self._confirmed_open_store_frame(frame)):
+                offer = ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed")
+            elif offer.state == ShopState.UNKNOWN:
+                offer = ShopObservation(ShopState.UNKNOWN, reason="partial_store")
+            elif not set(expected_slots) <= {card.slot_index for card in offer.cards} | item_slots:
+                # 整行灰度全漏时，彩色结果仍必须独立看见上一帧的占用点。
+                missing = set(expected_slots) - {card.slot_index for card in offer.cards} - item_slots
+                offer = replace(offer, reason="partial_unrecognized_cards", unresolved_slots=tuple(sorted(missing)))
+        if (offer.state == ShopState.UNKNOWN and not item_slots
+                and offer.reason not in ("store_page_not_confirmed", "partial_store")):
             empty_slots = self._vision.slot_is_empty_batch("store", self.store_area)
             if (len(empty_slots) == len(self.store_area)
                     and all(value is True for value in empty_slots.values())):
                 offer = ShopObservation(ShopState.EMPTY, reason="verified_empty_slots")
             else:
                 self._vision.capture_sample("unknown_store", {"reason": offer.reason})
+        ocr_elapsed = time.monotonic() - started
+        empty = set()
+        external_vacancies = frozenset()
+        if (missing_previous_card and planning and receipt_frames is None and same_frame
+                and foreground_confirmed and item_context is not None):
+            try:
+                empty.update(review_external_shop_vacancy(self, demo, planning_previous, raw_offer,
+                    offer, frame, item_context, metrics))
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                metrics.reason = type(error).__name__
+            if empty:
+                external_vacancies = frozenset(card.slot_index for card in planning_previous.cards
+                                                if card.slot_index in empty)
+                if offer.state == ShopState.UNKNOWN:
+                    offer = ShopObservation(ShopState.EMPTY, reason="verified_empty_slots")
+                else:
+                    unresolved = tuple(index for index in offer.unresolved_slots if index not in external_vacancies)
+                    offer = replace(offer, unresolved_slots=unresolved, reason=offer.reason if unresolved else "")
+        if (isolate_slots or item_slots) and offer.state == ShopState.READY:
+            scan_context = item_context if item_slots else context
+            if not same_frame or scan_context != self._partial_store_context():
+                return ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed")
+            missing = set(range(len(self.store_area))) - {card.slot_index for card in offer.cards} - item_slots
+            holes = missing - set(offer.unresolved_slots) - empty
+            if holes and not external_vacancies:
+                empty.update(demo.empty_store_slots(self, frame, holes, scan_context))
+            unpriced = {card.slot_index for card in offer.cards if card.price is None}
+            unresolved = tuple(sorted((missing - empty) | unpriced))
+            if unresolved:
+                offer = replace(offer, reason="partial_unrecognized_cards", unresolved_slots=unresolved)
+                reviewed_partial = True
+        if demo is not None and not fullscreen and same_frame and offer.state != ShopState.FULL:
+            prediction = demo.compare_shop(self, frame, offer, ocr_elapsed, empty)
+            recoverable_unknown = offer.state == ShopState.UNKNOWN and offer.reason in (
+                "no_known_store_cards", "no_ocr_text", "prices_or_symbols_only", "partial_store")
+            if isolate_slots and context == self._partial_store_context() and (
+                    offer.state == ShopState.READY and offer.unresolved_slots or recoverable_unknown):
+                unknown = (set(offer.unresolved_slots) if offer.state == ShopState.READY
+                           else set(range(len(self.store_area))))
+                missing = unknown - {card.slot_index for card in offer.cards}
+                candidates = demo.shop_recovery_candidates(self, frame, prediction, results, missing)
+                if candidates:
+                    cards = tuple(sorted((*offer.cards, *candidates), key=lambda card: card.slot_index))
+                    # 特征辅助识别的槽位仍待认证。只有在受保护的点击前重新逐槽读到两次，才允许使用。
+                    offer = ShopObservation(ShopState.READY, cards, "partial_unrecognized_cards",
+                                            tuple(sorted(unknown)))
+                    reviewed_partial = True
+        if planning and item_context is not None and foreground_confirmed:
+            observed_items = observe_visual_shop_items(self, offer, results, frame, item_context, metrics)
+            if observed_items:
+                # 新读到的道具只可记录。现有攻略尚未授权使用，保留部分页面的输入限制。
+                offer = replace(offer, items=tuple(sorted((*offer.items, *observed_items),
+                                                        key=lambda item: item.slot_index)))
         for card in offer.cards:
-            if card.price is None:
+            if card.price is None or card.price_evidence == FEATURE_PRICE_PROOF:
                 continue
             name = card.character.name
             previous = self._observed_prices.get(name)
             if name == Characters.SilverWolfLV999.name and previous is not None and previous != card.price:
                 self._invalidate_character_evidence(name, f"observed_price:{previous}->{card.price}")
             self._observed_prices[name] = card.price
+        if collect and same_frame:
+            names = self._observe_collection_evidence(collect_shop_cards, self, demo, offer, frame,
+                capture_context, metrics, whole_rows=results, empty=empty)
+            demo.collection_shop_new_names |= names or frozenset()
         self._reconcile_form_change_pending()
+        if receipt_frames is not None and same_frame:
+            receipt_frames.append(frame)
+        if metrics is not None:
+            metrics.reason = metrics.reason or offer.reason or "ordinary_store_read"
+            metrics.report(demo, self, "fullscreen_shop_scan",
+                           outcome="ocr_fallback" if try_features else "original_ocr", planning=planning,
+                           original_unresolved_slots=sorted(ocr_gaps),
+                           unresolved_slots=list(offer.unresolved_slots), ignored_item_slots=[],
+                           external_vacancies=sorted(external_vacancies),
+                           item_slot_candidates=sorted(metrics.item_slot_candidates),
+                           item_two_frames=metrics.item_frames_confirmed,
+                           items={item.slot_index: {"name": item.name, "price": item.price} for item in offer.items})
+            if offer.state != ShopState.EMPTY:
+                for index, slot in metrics.identity_misses.items():
+                    if index not in empty and index not in item_slots:
+                        demo.capture_identity_miss(self, frame, "shop", self.store_area, slot,
+                                                   stage="shop_planning")
+            if (ocr_gaps and offer.state == ShopState.READY and shop_layout_matches(self.store_area)
+                    and (context is None or context == self._partial_store_context())):
+                resolved = {card.slot_index for card in offer.cards} | empty | item_slots
+                for index in sorted((ocr_gaps & set(offer.unresolved_slots)) - resolved):
+                    demo.capture_shop_ocr_gap(self, frame, self.store_area, index, planning=planning)
+        if context is not None and (external_vacancies or (
+                (reviewed_partial or expected_slots) and offer.state == ShopState.READY)):
+            if context != self._partial_store_context():
+                return ShopObservation(ShopState.UNKNOWN, reason="store_page_not_confirmed")
+            return _ReviewedShopObservation(offer.state, offer.cards, offer.reason,
+                offer.unresolved_slots, context, bool(expected_slots), external_vacancies,
+                frozenset(empty) if external_vacancies else frozenset(), items=offer.items)
         return offer
 
     def _confirm_purchase(self, card, before_coins):
         self._confirmed_purchase_snapshot = None
+        self._confirmed_purchase_shop_closed = False
+        self._confirmed_purchase_form_inventory = None
+        before_offer = getattr(self, "_purchase_offer_before", None)
+        mixed_before = bool(getattr(before_offer, "ignored_item_slots", ()))
+        if card.character.name == Characters.SilverWolfLV999.name:
+            slot_evidence = getattr(self, "_purchase_event_slot_before", None) if mixed_before else None
+            receipt = self._silver_purchase_event_receipt(card, before_offer,
+                self._purchase_before_copies.get(card.character.name), retain_inventory=True,
+                **({"partial_evidence": slot_evidence} if slot_evidence is not None else {}))
+            if receipt is not None:
+                self._confirmed_purchase_snapshot = receipt
+                return ActionResult.CONFIRMED
+        if mixed_before or card.character.name != Characters.SilverWolfLV999.name:
+            receipt = confirm_fullscreen_purchase(self, getattr(self, "_feature_demo", None), before_offer,
+                card, before_coins, getattr(self, "_purchase_coin_read_before", None))
+            if receipt is not None:
+                self._confirmed_purchase_snapshot = receipt
+                return ActionResult.CONFIRMED
         after = self._scan_store()
+        if after.reason == "store_page_not_confirmed":
+            return ActionResult.INDETERMINATE
         if after.state == ShopState.FULL:
             return ActionResult.FAILED
         remaining = next((c for c in after.cards if c.slot_index == card.slot_index), None)
+        after_items = getattr(after, "items", ())
+        same_items = (same_ignored_shop_items(before_offer, after) if mixed_before
+                      else after_items == getattr(before_offer, "items", ()))
+        item_at_target = any(item.slot_index == card.slot_index for item in after_items)
         coins = self._read_coins_after_action(before_coins, card.price, "purchase")
+        if self._vision.diagnostics_enabled:
+            details = purchase_diagnostic(card, before_offer,
+                after, before_coins, coins, getattr(self, '_purchase_coin_read_before', None),
+                self._last_coin_observation)
+            self._last_purchase_diagnostics = (self._last_purchase_diagnostics + [details])[-2:]
         spent = before_coins - coins if before_coins is not None and coins is not None else None
         observations = getattr(self, "_purchase_confirmation_observations", None)
         if observations is not None:
             observations.append(purchase_noop_evidence(card,
-                getattr(self, "_purchase_offer_before", None), after, before_coins, coins,
+                before_offer, after, before_coins, coins,
                 getattr(self, "_purchase_coin_read_before", None), self._last_coin_observation))
-        changed = (after.state == ShopState.EMPTY or
-                   (after.state == ShopState.READY and remaining is None
+        changed = same_items and (after.state == ShopState.EMPTY or
+                   (after.state == ShopState.READY and remaining is None and not item_at_target
                     and not after.reason.startswith("partial")))
-        if not changed and remaining is None:
-            changed = self._vision.slot_is_empty("store", card.slot_index, card.target) is True
+        if mixed_before:
+            changed = changed and card.slot_index in getattr(after, "empty_slots", ())
+        if not changed and same_items and remaining is None and not item_at_target:
+            changed = not mixed_before and self._vision.slot_is_empty("store", card.slot_index, card.target) is True
         price_match = validate_coin_change(before_coins, coins,
             expected_spend=card.price, allow_zero=True)
         if card.price is None:
@@ -1723,7 +3057,7 @@ class CurrencyWars(Executable):
                             f"实际金币={before_coins}->{coins}，支出={spent}")
                 self._confirmed_purchase_snapshot = (after, coins)
                 return ActionResult.CONFIRMED
-            if (after.state == ShopState.READY and not after.reason.startswith("partial")
+            if (same_items and after.state == ShopState.READY and not after.reason.startswith("partial")
                     and remaining is not None and remaining.character.name == card.character.name
                     and reliable_balance and coins == before_coins):
                 # 外层会再确认一次；只跳过本页这个未成交槽位，不重复点击。
@@ -1741,17 +3075,80 @@ class CurrencyWars(Executable):
             if self._recheck_purchased_characters({card.character.name}):
                 actual = self._held_purchase_copies(card.character.name)
                 if before is not None and actual is not None and actual >= before + 1:
-                    if not self._set_shop_open(True):
-                        return ActionResult.INDETERMINATE
+                    self._confirmed_purchase_shop_closed = True
                     coins = self.get_coins()
                     logger.info(f"[金币校验] action=purchase name={card.character.name} "
                         f"before={before_coins} after={coins} reason=inventory_confirmed "
                         f"charge={price_match.reason}；按现场金额继续")
                     self._confirmed_purchase_snapshot = (None, coins)
                     return ActionResult.CONFIRMED
+        if (not changed and observations is not None and len(observations) == 2
+                and self._confirm_replenished_purchase(card, self._purchase_offer_before, after,
+                    self._purchase_before_copies.get(card.character.name), before_coins,
+                    self._purchase_coin_read_before, coins, self._purchase_epoch)):
+            self._confirmed_purchase_shop_closed = True
+            return ActionResult.CONFIRMED
         return ActionResult.INDETERMINATE
 
-    def _confirm_sale(self, index, character, before_coins):
+    def _demo_purchase_foreground_clear(self, card):
+        demo = getattr(self, "_feature_demo", None)
+        if demo is None:
+            return True
+        reason = demo.foreground(self, self._capture_page_frame(), shop=True)
+        if not reason:
+            return True
+        demo.purchase_log(self, "withheld", reason, card)
+        return False
+
+    def _shop_purchase_input_clear(self, offer, card, coins):
+        if isinstance(offer, FullscreenShopOffer) or getattr(offer, "external_vacancies", ()):
+            return self._fullscreen_shop_input_clear(offer, coins, "purchase", card=card)
+        accepted = self._demo_purchase_foreground_clear(card)
+        return ShopActionCheck(accepted, "" if accepted else "shop_not_open_after_recheck")
+
+    def _mixed_silver_event_slot(self, offer, card, before_copies):
+        """无法读出道具身份时，用已有的形态事件侧槽证据判断。"""
+        if (not isinstance(offer, FullscreenShopOffer) or not offer.ignored_item_slots
+                or type(before_copies) is not int or before_copies < 0):
+            return None
+        return self._feature_demo.recheck_card(self, offer, card)
+
+    def _fullscreen_shop_input_clear(self, offer, coins, action, *, card=None):
+        if getattr(offer, "external_vacancies", ()):
+            return ShopActionCheck(False, SHOP_INPUT_WITHHELD_PREFIX + "external_shop_change")
+        if not isinstance(offer, FullscreenShopOffer):
+            return ShopActionCheck(True)
+        return confirm_fullscreen_shop_action(self, self._feature_demo, offer, coins, action, card=card)
+
+    def _paid_slot_replenished(self, card, offer, after, before_coins, before_reading, coins):
+        return (type(card.price) is int and card.price > 0
+                and reliable_balance(before_reading, before_coins)
+                and reliable_balance(self._last_coin_observation, coins)
+                and before_coins - coins == card.price
+                and purchase_slot_replenished(shop_signature(offer), shop_signature(after),
+                                              card.slot_index, card.character.name))
+
+    # Yukki/ssyb：原商店槽位自动补牌后，仍须核对原商品的扣款和库存增量。
+    def _confirm_replenished_purchase(self, card, offer, after, before_copies,
+                                     before_coins, before_reading, coins, epoch):
+        """在同一奖励轮次确认自动补牌前的商品确已成交。"""
+        name = card.character.name
+        if (type(before_copies) is not int or before_copies < 0
+                or getattr(self, "_reward_transaction_epoch", 0) != epoch
+                or not self._paid_slot_replenished(card, offer, after, before_coins, before_reading, coins)):
+            return False
+        pending = self._purchase_pending_names | {name}
+        try:
+            confirmed = (self._recheck_purchased_characters({name})
+                and getattr(self, "_reward_transaction_epoch", 0) == epoch
+                and self._held_purchase_copies(name) == before_copies + 1)
+        finally:
+            self._purchase_pending_names.update(pending)
+        if confirmed:
+            logger.info(f"[商店恢复] {name} 已扣 {card.price} 金币、原槽补牌且库存新增一份")
+        return confirmed
+
+    def _confirm_sale(self, index, character, before_coins, *, before_reading=None):
         after = self._observe_slot("in_hand", index, count_stars=True)
         self._set_observation("in_hand", after)
         if after.state == SlotState.EMPTY:
@@ -1762,6 +3159,13 @@ class CurrencyWars(Executable):
             if after.state == SlotState.KNOWN and after.character.name != character.name:
                 return ActionResult.CONFIRMED
             receipt = getattr(self, "_bench_full_sale_receipt", None)
+            if (after.state == SlotState.ITEM and after.evidence == BENCH_ITEM_EVIDENCE
+                    and receipt is None and not self._bench_full and not self._bench_full_failure_pending
+                    and reliable_balance(before_reading, before_coins)
+                    and reliable_balance(self._last_coin_observation, coins)):
+                logger.info(f"[出售复核] 槽位={index} {character.name} 原位被双帧确认道具补入，"
+                            f"金币={before_coins}->{coins}")
+                return ActionResult.CONFIRMED
             if (receipt is not None and receipt["index"] == index and receipt["queued"] > 0
                     and after.state == SlotState.KNOWN):
                 pressure = self._read_full_bench_recovery()
@@ -1780,9 +3184,8 @@ class CurrencyWars(Executable):
         self._runtime_flow_failure = None
         return self._run_remaining_games(0)
 
-    # Yukki：串行交接延续当前局，不能重置原定运行次数。
     def _run_remaining_games(self, start_index, *, resume_current=False):
-        """替换当前任务对象时，保留原局序号及剩余运行局数。"""
+        """更换当前任务对象时沿用原定运行局数。"""
         if self.runtimes == 0:
             return True
         for i in range(start_index, self.runtimes):
@@ -1793,8 +3196,7 @@ class CurrencyWars(Executable):
             try:
                 self._check_stop()
                 if resume_current and i == start_index:
-                    # 此路径不调用重新开局或创建会话的方法，避免
-                    # 丢弃旧收据，或从头重跑配置的局数。
+                    # 此路径绕过 start_game 和 _begin_session，因为两者会丢弃旧收据或重新启用配置中的局数。
                     battle_before = self._last_completed_battle_id
                     started = self._recover_runtime_flow(
                         "existing recovery exhausted; serial engine handoff",
@@ -1820,6 +3222,12 @@ class CurrencyWars(Executable):
                             self._record_execution_stop("error")
                             return False
                 else:
+                    rotation = getattr(self, "_strategy_rotation", None)
+                    if rotation is not None:
+                        if not rotation.prepare(self):
+                            logger.info("[攻略轮换] 已完成列表，停止开新局")
+                            break
+                        logger.info(f"[攻略轮换] 本局攻略={rotation.current_path.stem}")
                     started = self.start_game()
                 if self._startup_failed:
                     return False
@@ -1851,7 +3259,12 @@ class CurrencyWars(Executable):
             return False
 
     def _mark_runtime_rebuild_failure(self, error):
-        """只有原运行导航恢复额度耗尽的故障，才可申请外层交接。"""
+        """只有运行期导航故障耗尽内层恢复额度后，才可请求外层任务交接。"""
+        if self._has_pending_protagonist_event() or self._expired_preparation_terminal():
+            return False
+        if (isinstance(error, (PurchaseConfirmationRequired, InvestmentNodeStalled, SupplyUnconfirmed))
+                or active_investment_receipt(self) is not None):
+            return False
         if (isinstance(error, RuntimeError) and self.is_running and not self.is_game_over
                 and not self._startup_failed
                 and getattr(self, "_flow_recovery_attempts", 0) >= self.FLOW_RECOVERY_ATTEMPTS
@@ -1870,7 +3283,7 @@ class CurrencyWars(Executable):
         return capture_runtime_recovery(self)
 
     def resume_runtime_rebuild(self, context):
-        """携带原收据及已消耗额度，继续同一局游戏。"""
+        """继续原对局并保留其收据和已消耗的额度。"""
         self._check_stop()
         try:
             restore_runtime_recovery(self, context)
@@ -1890,11 +3303,16 @@ class CurrencyWars(Executable):
 
     def reset_character(self):
         """仅重置游戏状态，保留攻略优先级及角色定义。"""
+        self._clear_protagonist_flow()
         self._session_context_tracking = False
         self._preparation_id = None
+        self._startup_collection_preparation = None
+        self._startup_collection_open_revision = None
         self._runtime_rebuild_active = False
         self._reward_fast_active = False
         self._reward_fast_page_ledger = None
+        self._reward_backend_recheck = None
+        self._recovery_backend_reuse = None
         for char in {id(c): c for c in Characters.characters.values()}.values():
             char.is_placed = False
             char.stars = 0
@@ -1914,6 +3332,7 @@ class CurrencyWars(Executable):
         self.max_team_size = 3
         self.is_continue = False
         self._runtime_node_pending = None
+        self._runtime_advance_pending = None
         self._invest_simple_equipment_pending = False
         self._last_selection_sent = False
         self._selection_event_pending = None
@@ -1925,6 +3344,7 @@ class CurrencyWars(Executable):
         self._all_in_decision = None
         self._equipment_others_checked = False
         self._coin_shop_open = None
+        self._shop_close_receipt = None
         self._clear_transaction_evidence()
         self._all_in_budget = None
         self._confirmed_battle_count = 0
@@ -1960,6 +3380,7 @@ class CurrencyWars(Executable):
         self._formation_plan_incomplete = False
         self._formation_successor_prefix_pending = False
         self._purchase_pending_names.clear()
+        self._confirmed_purchase_names.clear()
         self._placement_pending = False
         self._observed_prices.clear()
         self._form_change_pending.clear()
@@ -1967,6 +3388,7 @@ class CurrencyWars(Executable):
         self.phase_seconds.clear()
         self._last_shopping_result = None
         self._last_level_read = None
+        self._population_confirmed_level = None
 
         self._pending_move = None
         self._move_failures.clear()
@@ -2003,27 +3425,119 @@ class CurrencyWars(Executable):
         if depth > 5:
             raise RuntimeError("页面定位递归过深，可能存在无限循环")
         deadline = time.monotonic() + self.PAGE_LOCATE_TIMEOUT
-        entry_attempts, previous = depth, None
-        while time.monotonic() < deadline:
+        self._recovery_page = None
+        self._startup_located_tea_entry = None
+        entry_attempts, previous, previous_frame = depth, None, None
+        entered_from_world = False
+        reward_previous, reward_frame = None, None
+        confirmation_deadline = None
+        detail_close_sent = False
+        detail_pending = False
+        while time.monotonic() < (confirmation_deadline or deadline):
             self._check_stop()
             frame = self._capture_page_frame()
-            observed = self._observe_page_frame(frame)
-            if time.monotonic() >= deadline:
-                break
+            # 会话建立时独立复核收据和两张新截图，再允许输入。已核实的奖励页直接分派，沿用下方待处理茶歇入口的方式。
+            if self._startup_submitted_tea_reward(frame) is not None:
+                self._check_stop()
+                self._recovery_page = "node"
+                logger.info("[页面定位] 已核对茶歇提交收据与领奖页面，进入续跑")
+                return CurrencyWarsPage.RECOVERY
+            board = self._tea_entry_board(frame, folded_only=True)
+            if board is not None:
+                if self._locate_pending_tea_entry(frame, ("preparation", None)):
+                    # 此处仅分派页面。会话建立时验证存档和两张新截图。
+                    self._check_stop()
+                    if time.monotonic() >= deadline:
+                        break
+                    stage, level, _ = board
+                    logger.info(f"[页面定位] 识别到 {stage[0]}-{stage[1]} Lv.{level} 幕后茶歇的折叠选项，进入事件恢复")
+                    self._recovery_page = "node"
+                    return CurrencyWarsPage.RECOVERY
+                observed = self._observe_selection_return(frame, full_navigation=False)
+            else:
+                # 匹配到首页按钮后，仍核对前景控件。此分支无需在全屏搜索通用过渡文字。
+                menu_candidate = frame is not None and self._locate_page_template(
+                    CWIMG.START_CURRENCY_WARS, frame) is not None
+                observed = (self._observe_page_frame(frame, full_navigation=False)
+                            if menu_candidate else self._observe_page_frame(frame))
+            if (observed[0] == "unknown" and frame is not None
+                    and self._locate_page_template(CWIMG.INVEST_ENVIRONMENT, frame) is not None):
+                from .entry_recovery import _read_page
+                if _read_page(self, frame)[0] == "investment":
+                    observed = ("investment", None)
             phase, _ = observed
+            if phase == "preparation" and shop_character_detail_present(frame):
+                detail_pending = True
+                if not detail_close_sent:
+                    if self._using_fullscreen_demo() and self._fullscreen_resume_checkpoint() is None:
+                        return CurrencyWarsPage.CHARACTER_DETAIL
+                    if not self._dismiss_shop_character_detail(frame, deadline):
+                        return CurrencyWarsPage.CHARACTER_DETAIL
+                    detail_close_sent = True
+                    previous = previous_frame = None
+                    confirmation_deadline = None
+                    deadline = time.monotonic() + self.PAGE_LOCATE_TIMEOUT
+                self.operator.sleep(.3)
+                continue
+            stable = (frame is not None and frame is not previous_frame
+                      and previous is not None and self._same_runtime_page(previous, observed))
+            self._check_stop()
+            finished = time.monotonic()
+            read_only_page = frame is not None and phase in {"preparation", "main_menu", "boss_preview", "investment"}
+            # 扫描候选的 OCR 即使刚超过发现预算，也可再独立确认一次。只有匹配的第二帧可使用该额度，页面变化不延长发现时间。
+            observation_deadline = (confirmation_deadline if stable and read_only_page
+                                    and confirmation_deadline is not None else deadline)
+            if (read_only_page and not stable and frame is not previous_frame
+                    and (finished < deadline or confirmation_deadline is None)
+                    and finished < deadline + self.PAGE_LOCATE_CONFIRM_GRACE):
+                confirmation_deadline = max(deadline + self.PAGE_LOCATE_CONFIRM_GRACE,
+                                            finished + self.PAGE_LOCATE_TIMEOUT)
+            else:
+                confirmation_deadline = None
+            if finished >= observation_deadline:
+                if confirmation_deadline is not None:
+                    previous, previous_frame = observed, frame
+                    continue
+                break
+            if self._locate_pending_tea_entry(frame, observed):
+                self._check_stop()
+                if time.monotonic() >= observation_deadline:
+                    break
+                self._recovery_page = "node"
+                return CurrencyWarsPage.RECOVERY
+            # 茶歇奖励提交后的启动确认有独立边界。保留全局分类器规则，等级缺失继续视为未知。
+            reward = self._startup_submitted_tea_reward(frame,observed) if phase == 'unknown' else None
+            if time.monotonic() >= observation_deadline:
+                break
+            signature = ((reward[0], tuple((normalized_label(b.source), b.left,b.top,b.width,b.height)
+                         for b in reward[2])) if reward is not None else None)
+            if (frame is not reward_frame and signature is not None and reward_previous is not None
+                    and signature[0] == reward_previous[0]
+                    and len(signature[1]) == len(reward_previous[1])
+                    and all(a[0]==b[0] and max(abs(x-y) for x,y in zip(a[1:],b[1:]))<=12
+                            for a,b in zip(signature[1],reward_previous[1]))):
+                self._recovery_page='node'
+                return CurrencyWarsPage.RECOVERY
+            reward_previous,reward_frame=signature,frame
             # 启动定位也使用上层弹窗优先级，不接受露出的准备按钮。
             if phase in {"terminal", "combat", "settlement", "node", "advance",
-                         "equipment_choice", "selection_event", "shop_probability"}:
+                         "equipment_choice", "selection_event", "shop_probability", "protagonist_preview",
+                         "protagonist_replacement"}:
                 self._recovery_page = phase if phase in {"terminal", "combat", "settlement"} else "node"
                 return CurrencyWarsPage.RECOVERY
-            stable = previous is not None and self._same_runtime_page(previous, observed)
-            previous = observed
+            previous, previous_frame = observed, frame
             if stable and phase == "main_menu":
+                self._startup_page_frame = frame
                 logger.info("[页面定位] 已定位到货币战争开始页面")
                 return CurrencyWarsPage.START
             if stable and phase == "preparation":
-                logger.info("[页面定位] 已定位到货币战争准备阶段")
+                suffix = "（第二帧在确认宽限内完成）" if time.monotonic() >= deadline else ""
+                self._recovery_page = "preparation"
+                logger.info("[页面定位] 已定位到货币战争准备阶段" + suffix)
                 return CurrencyWarsPage.PREPARATION
+            if stable and phase == "investment":
+                logger.info("[页面定位] 已定位到投资环境选择页面")
+                return CurrencyWarsPage.INVESTMENT_RECOVERY
             if stable and phase == "boss_preview":
                 logger.info("[页面定位] 已定位到对局首领展示页面")
                 return CurrencyWarsPage.BOSS_PREVIEW
@@ -2053,10 +3567,72 @@ class CurrencyWars(Executable):
                     self.operator.click_box(box, after_sleep=1)
                     self.operator.click_point(0.242, 0.30, after_sleep=0.8)
                     self.operator.click_point(0.7786, 0.8194, after_sleep=1)
-                previous = None
+                if not entered_from_world:
+                    # 两张世界界面截图可能用尽发现预算，导航完成后仅开启一次目标页面的观测窗口。
+                    entered_from_world = True
+                    deadline = time.monotonic() + self.PAGE_LOCATE_TIMEOUT
+                    logger.info("[页面定位] 已操作大世界入口，开始独立确认活动页面")
+                previous, previous_frame = None, None
+                confirmation_deadline = None
             self.operator.sleep(min(0.5, max(0, deadline - time.monotonic())))
         logger.error("[页面定位] 检测超时，未识别到任何目标页面")
-        return CurrencyWarsPage.UNKNOWN
+        return CurrencyWarsPage.CHARACTER_DETAIL if detail_pending else CurrencyWarsPage.UNKNOWN
+
+    def _wait_startup_window(self):
+        """先等待本地客户区可用，再开始消耗页面识别预算。"""
+        probe = getattr(self.operator, 'get_win_region', None)
+        if not callable(probe):
+            return True  # 浏览器操作器自行管理窗口生命周期。
+        deadline = time.monotonic() + self.WINDOW_READY_TIMEOUT
+        last_error = 'window_unavailable'
+        while time.monotonic() < deadline:
+            self._check_stop()
+            try:
+                region = probe(active_window=False)
+                if region is not None and region.width > 0 and region.height > 0:
+                    return True
+                last_error = 'empty_client_area'
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                last_error = type(error).__name__ + ': ' + str(error)[:160]
+            self.operator.sleep(min(1, max(0, deadline - time.monotonic())))
+        logger.error('[启动窗口] 游戏窗口尚未就绪或已最小化：' + last_error)
+        return False
+
+    def _using_fullscreen_demo(self):
+        return getattr(getattr(self, "_feature_demo", None), "mode", None) == "fullscreen"
+
+    def _fullscreen_resume_checkpoint(self):
+        store = self._session_store or SessionStore(self._data_dir / "state/current_run.json")
+        checkpoint, _, _ = store._read()
+        if (checkpoint is not None and not checkpoint.finalized
+                and (checkpoint.game_version, checkpoint.season_id) == (GAME_VERSION, SEASON_ID)
+                and checkpoint.strategy_fingerprint == self._session_fingerprint()
+                and checkpoint.session_mode == ("overclock" if self.is_overclock else "standard")):
+            return checkpoint
+        return None
+
+    def _fullscreen_shadow_import(self, checkpoint):
+        marker = self._data_dir / "state/fullscreen_shadow_import.json"
+        if checkpoint is None or not marker.is_file():
+            return
+        record = json.loads(marker.read_text(encoding="utf-8"))
+        if record.get("status") == "imported" and record.get("run_id") == checkpoint.run_id:
+            return marker, record
+
+    def _verify_inherited_demo_context(self, observed_round, level):
+        checkpoint = self._fullscreen_resume_checkpoint()
+        if checkpoint is None:
+            raise RuntimeError("全屏体验版无法核验续跑记录，请返回货币战争主菜单。")
+        inherited = self._fullscreen_shadow_import(checkpoint)
+        if inherited is None:
+            return
+        issue = _association_issue(checkpoint, checkpoint.session_mode, observed_round, level)
+        if issue is not None:
+            raise RuntimeError(f"影子存档与全屏试玩的现场无法核对（{issue}），已保留存档。"
+                               "可用 Start-Feature-Demo.cmd --mode shadow 恢复原对局。")
+        return inherited
 
     def start_game(self):
         """开始一局货币战争。
@@ -2065,15 +3641,73 @@ class CurrencyWars(Executable):
             False 表示流程中断或失败。
         """
         self._startup_failed = False
+        self._startup_page_frame = None
         self._vision.begin_sample_scope("startup", str(time.time_ns()))
+        if not self._wait_startup_window():
+            return self._fail_startup('startup_window_not_ready',
+                '游戏窗口尚未就绪或已最小化；请进入游戏并恢复窗口后再运行')
+        fullscreen = self._using_fullscreen_demo()
+        checkpoint = self._fullscreen_resume_checkpoint() if fullscreen else None
+        can_continue = not fullscreen or checkpoint is not None
+        first_inherited_resume = fullscreen and self._fullscreen_shadow_import(checkpoint) is not None
+        if self.strategy_code and can_continue and not first_inherited_resume:
+            frame = self._capture_page_frame()
+            if self._strategy_code_dialog(frame):
+                if not self.handle_game_entered(recover_dialog=True):
+                    return False
+            else:
+                entry = self._strategy_code_list_entry(frame)
+                if entry is not None:
+                    self.operator.sleep(.3)
+                    second = self._capture_page_frame()
+                    current = self._strategy_code_list_entry(second)
+                    if (second is not frame and current is not None
+                            and max(abs(a - b) for a, b in zip(entry.center, current.center)) <= 12):
+                        logger.info("[攻略码恢复] 启动时仍在攻略列表，继续打开输入弹窗")
+                        if not self.handle_game_entered(recover_entry=current):
+                            return False
         page = self.page_locate()
+        supply = None
+        demo = getattr(self, "_feature_demo", None)
+        if page == CurrencyWarsPage.UNKNOWN and demo is not None and demo.mode in {"shadow", "fullscreen"}:
+            # 已确认的账号补给弹窗独立于对局归属，关闭后的页面仍须通过下方原有的入口检查。
+            from .entry_recovery import recover_train_supply
+            supply = recover_train_supply(self)
+            if supply is True:
+                page = self.page_locate()
+        if page == CurrencyWarsPage.UNKNOWN and supply is None and can_continue and not first_inherited_resume:
+            from .entry_recovery import recover_invest_environment
+            if recover_invest_environment(self, trigger='startup_page_not_found') is not None:
+                page = CurrencyWarsPage.INVESTMENT_RECOVERY
+        if page == CurrencyWarsPage.CHARACTER_DETAIL:
+            return self._fail_startup("startup_character_detail_foreground",
+                "角色详情仍遮挡准备界面，确认关闭后即可继续")
         if page == CurrencyWarsPage.UNKNOWN:
             return self._fail_startup("startup_page_not_found", "页面定位失败，无法开始游戏")
+        if not can_continue and page != CurrencyWarsPage.START:
+            return self._fail_startup("fullscreen_unowned_run",
+                "全屏体验版无法确认这个对局归属。请回到货币战争主菜单开新局，或用影子模式继续原对局。")
+        if first_inherited_resume and page not in {CurrencyWarsPage.START, CurrencyWarsPage.PREPARATION}:
+            return self._fail_startup("fullscreen_inherited_context_unverified",
+                "首次继承时需要核对原局准备页的回合和等级。请回到准备页，或用影子模式继续原对局。")
         self.is_running = True  # 标记任务运行中
         if not self._handle_page_enter(page):
             return self._fail_startup("startup_entry_failed", "进入对局流程失败")
 
-        self._begin_session()
+        resumed_run_id = self._begin_session()
+        if self._season_event_receipt is not None:
+            pending_handler = self.special_events.get(self._season_event_receipt["event"])
+            if pending_handler is None or not pending_handler[1]():
+                return self._fail_startup("startup_season_event_unconfirmed",
+                    "新版事件输入仍待确认；保留收据，不重放选择或移动")
+            if resumed_run_id is not None:
+                checkpoint = self._session_store.checkpoint
+                if (self._season_event_receipt is not None or checkpoint is None
+                        or checkpoint.run_id != resumed_run_id or checkpoint.pending_actions
+                        or checkpoint.pending_battle_id is not None or checkpoint.season_event_receipt is not None):
+                    resumed_run_id = None
+            if self._startup_tea_panel_expected is not None:
+                self._startup_unopened_tea = self._read_tea_preparation_pair()
         if page == CurrencyWarsPage.RECOVERY:
             if not self._recover_live_page():
                 return self._fail_startup("startup_recovery_failed", "无法确认恢复后的准备界面")
@@ -2152,6 +3786,8 @@ class CurrencyWars(Executable):
                         f"现场页面恢复尚未完成：{type(error).__name__} {error}")
             if not self.handle_game_initialized():
                 return False
+            if resumed_run_id is not None:
+                self._record_started_resume(resumed_run_id)
             logger.info("[启动流程] 对局启动成功")
             self.is_game_over = False
             return True
@@ -2174,7 +3810,9 @@ class CurrencyWars(Executable):
         logger.error(f"[启动流程] 原因={reason}；{message}；恢复={details}")
         self._check_stop()
         try:
-            sample = self._vision.capture_sample(reason, details, critical=True)
+            sample = self._vision.capture_sample(reason, details, critical=True,
+                related_images=(('classified_start_page', getattr(self, '_startup_page_frame', None)),)
+                    if reason == 'startup_entry_failed' else ())
             logger.info(f"[启动诊断] 保存原因={self._vision.last_sample_reason}")
             if sample is not None:
                 logger.warning(f"[启动诊断] 已保存失败时游戏画面：{sample}")
@@ -2207,6 +3845,20 @@ class CurrencyWars(Executable):
             logger.warning(f"[识别留证] 原因={reason} 采样未完成：{type(error).__name__} {error}；"
                            "错误仍保留在独立运行日志，继续自动复核")
 
+    def _reset_entry_characters(self):
+        self.reset_character()
+        rotation = getattr(self, "_strategy_rotation", None)
+        if rotation is None or rotation.state["active_run"] is None:
+            return
+        store = self._session_store or SessionStore(self._data_dir / "state" / "current_run.json")
+        checkpoint = store._read()[0]
+        if (checkpoint is None or checkpoint.finalized
+                or checkpoint.run_id != rotation.state["active_run"]
+                or checkpoint.strategy_fingerprint != self._session_fingerprint()):
+            raise ValueError("开局页面与轮换续跑记录无法核对，保留记录并停止")
+        self.is_continue = True
+        logger.info("[开局续跑] 已核对未结算的轮换记录，继续当前对局")
+
     def _handle_page_enter(self, page: CurrencyWarsPage) -> bool:
         """
         根据页面类型处理进入逻辑
@@ -2220,9 +3872,13 @@ class CurrencyWars(Executable):
             # 启动停止时可能已进入新局；继续执行现有首领或环境钩子，
             # 不再重复点击进入。
             logger.info("[进入流程] 已在对局首领展示页，继续下一步")
-            self.reset_character()
+            self._reset_entry_characters()
             if not self._handle_boss_info_flow():
                 return False
+            return self._handle_invest_environment_flow()
+        elif page == CurrencyWarsPage.INVESTMENT_RECOVERY:
+            # 仅在页面定位失败且已正向确认恢复到投资页时进入此分支，避免重放入口或强敌导航。
+            self._reset_entry_characters()
             return self._handle_invest_environment_flow()
         elif page == CurrencyWarsPage.PREPARATION:
             # 准备阶段 → 跳过进入流程
@@ -2319,7 +3975,7 @@ class CurrencyWars(Executable):
         # 若等待它消失，会在页面已经变化后再次点击，
         # 这是 2026-10-08 启动回归问题。
         if not self.operator.do_while(
-            lambda: self.operator.click_box(box),  # NOQA  # pyright: ignore[reportArgumentType]  # 保留操作器兼容调用的静态检查指令。
+            lambda: self.operator.click_box(box),  # NOQA  # pyright: ignore[reportArgumentType]
             lambda: self.operator.locate(CWIMG.LOGO) is None,
             interval=2,
             max_iterations=10
@@ -2355,6 +4011,9 @@ class CurrencyWars(Executable):
         :param enter_button_box: 进入按钮坐标框
         :return: True-成功，False-失败
         """
+        rotation = getattr(self, "_strategy_rotation", None)
+        if rotation is not None:
+            rotation.ensure_new_game_allowed()
         self.reset_character()
         # 1. 点击进入按钮
         if not self.operator.click_box(enter_button_box, after_sleep=1.5):
@@ -2439,16 +4098,19 @@ class CurrencyWars(Executable):
         if not self.operator.click_box(next_step_box, after_sleep=2):
             logger.error("[Boss信息] 点击下一步按钮失败")
             return False
-        # 点击空白处
-        self.operator.click_point(0.5, 0.5, after_sleep=0.5, tag="点击空白处")
+        blank = self.operator.locate(CWIMG.CLICK_BLANK, trace=False)
+        if blank is not None:
+            self.operator.click_box(blank, after_sleep=0.5)
         return True
 
     def _handle_invest_environment_flow(self) -> bool:
         # 检查投资环境界面
         if not self.operator.wait_img(CWIMG.INVEST_ENVIRONMENT,
                                       timeout=self.ENTRY_TRANSITION_TIMEOUT):
-            logger.error("[投资环境] 未识别到投资环境界面")
-            return False
+            from .entry_recovery import recover_invest_environment
+            if recover_invest_environment(self) is None:
+                logger.error("[投资环境] 未识别到投资环境界面")
+                return False
         self.operator.sleep(1)  # 等待界面稳定
         self.handle_invest_environment()
         # 有些情况下点击投资环境界面后会再次弹出投资环境界面，需要再次处理
@@ -2464,6 +4126,9 @@ class CurrencyWars(Executable):
         :param continue_button_box: 继续按钮坐标框
         :return: True-成功，False-失败
         """
+        if self._using_fullscreen_demo() and self._fullscreen_resume_checkpoint() is None:
+            return self._fail_startup("fullscreen_unowned_run",
+                "全屏体验版没有与当前攻略匹配的续跑记录，请用影子模式继续原对局，或在主菜单开新局。")
         self.is_continue = True
         # 点击继续按钮
         if not self.operator.click_box(continue_button_box, after_sleep=1):
@@ -2504,19 +4169,51 @@ class CurrencyWars(Executable):
         if self.is_continue:
             # 继续进度：获取前台角色信息
             logger.info("[初始化] 继续进度")
-            if not self._set_shop_open(False):
+            tea = getattr(self, "_startup_unopened_tea", None)
+            resumed_shopping = getattr(self, "_startup_battle_shopping", None)
+            if (resumed_shopping is not None and (tea is not None
+                    or resumed_shopping != self._session_store.checkpoint
+                    or self._session_store._read()[0] != resumed_shopping
+                    or resumed_shopping.pending_battle_id != self._pending_battle_id
+                    or self._battle_entry_confirmed)):
+                self._session_store.checkpoint = None
+                raise PurchaseConfirmationRequired("旧出战待核期间会话已变化，保留磁盘记录")
+            if tea is not None:
+                # 事件棋盘没有普通商店和阵容设置。begin 后再次读取事件页，再将初始化交给游戏循环。
+                earlier_frame, earlier_board = tea
+                frame = self._capture_page_frame()
+                page = self._observe_selection_return(frame, full_navigation=False)
+                board = self._tea_entry_board(frame) if page[0] == "preparation" else None
+                if frame is earlier_frame or not self._same_tea_entry_board(earlier_board, board):
+                    action = self._season_preparation_action(frame) if page[0] == "preparation" else None
+                    if action is not None and normalized_label(action.source) != "幕后茶歇":
+                        self._startup_unopened_tea = None
+                    self._startup_observation_retryable = True
+                    return False
+                self._check_page_navigation_deadline(deadline)
+                self._startup_unopened_tea = None
+            elif not self._set_shop_open(False):
                 self._startup_observation_retryable = True
                 logger.warning("[初始化] 继续进度的准备界面尚未确认，继续自动复核")
                 return False
+            if (resumed_shopping is not None and (resumed_shopping != self._session_store.checkpoint
+                    or resumed_shopping.pending_battle_id != self._pending_battle_id
+                    or self._battle_entry_confirmed)):
+                self._session_store.checkpoint = None
+                raise PurchaseConfirmationRequired("旧出战待核期间会话已变化，保留磁盘记录")
             if self._pending_battle_id is not None:
                 if self._battle_entry_confirmed:
                     self._confirm_completed_battle("resumed_confirmed_preparation")
                 else:
-                    if not self._record_checkpoint(pending_battle_id=None):
+                    if resumed_shopping is not None:
+                        self._record_startup_battle_shopping_checkpoint(pending_battle_id=None, pending_actions=[])
+                        self._startup_battle_shopping = self._session_store.checkpoint
+                    elif not self._record_checkpoint(pending_battle_id=None):
                         self._fail_battle("battle_checkpoint_not_saved")
                     self._pending_battle_id = None
                     logger.warning("[真实战斗] 准备页已确认；清除缺入战证据的旧点击意图，不计战斗")
-            self.refresh_character(equip=False)
+            if tea is None:
+                self.refresh_character(equip=False)
         else:
             for area in ('on_field', 'off_field'):
                 self._observations[area] = [SlotObservation(i, SlotState.EMPTY, occupied=False,
@@ -2542,94 +4239,144 @@ class CurrencyWars(Executable):
             self.operator.click_point(0.5, 0.5, after_sleep=1)
             self.operator.click_img(IMG.ENSURE2, after_sleep=1)
 
-    def _strategy_code_controls(self, frame):
-        """同帧认证1080p攻略码弹窗，不能在其他页面盲点剪贴板坐标。"""
+    def _open_strategy_menu(self):
+        """只重试准备页上的攻略入口，返回实际出现的下一级控件。"""
+        deadline = time.monotonic() + self.ENTRY_TRANSITION_TIMEOUT
+        button = self.operator.wait_img(CWIMG.STRATEGY, timeout=self.ENTRY_TRANSITION_TIMEOUT)
         self._check_stop()
-        if frame is None or tuple(frame.size) != (1920, 1080) or tuple(frame.size) != (
-                self.operator.window_context.width, self.operator.window_context.height):
-            return None
-        title = self._locate_page_template(CWIMG.STRATEGY_CODE_TITLE, frame)
-        paste = self._locate_page_template(CWIMG.STRATEGY_CODE_PASTE, frame)
-        if title is None or paste is None:
-            return None
-        tx, ty = title.center
-        px, py = paste.center
-        if not (870 <= tx <= 1050 and 320 <= ty <= 365 and 1410 <= px <= 1480 and 500 <= py <= 570):
-            return None
-        return paste
+        if button is None or time.monotonic() >= deadline:
+            return -1, None
+        self.operator.click_box(button, after_sleep=1)
+        retries = 0
+        previous_frame = previous_center = None
+        while time.monotonic() < deadline:
+            self._check_stop()
+            frame = self._capture_page_frame()
+            page = self._startup_return_phase(frame)
+            self._check_stop()
+            if time.monotonic() >= deadline:
+                break
+            if page == "strategy":
+                for index, template in enumerate((CWIMG.ENTER_STRATEGY_CODE, CWIMG.HOT_STRATEGIES)):
+                    control = self._locate_page_template(template, frame)
+                    if control is not None and time.monotonic() < deadline:
+                        return index, control
+            button = (self._locate_page_template(CWIMG.STRATEGY, frame)
+                      if page == "preparation" and retries < 3 else None)
+            center = button.center if button is not None else None
+            if (center is not None and previous_center is not None and frame is not previous_frame
+                    and max(abs(a-b) for a, b in zip(center, previous_center)) <= 12):
+                self._check_stop()
+                if time.monotonic() >= deadline:
+                    break
+                retries += 1
+                logger.info(f"[攻略入口] 准备页仍显示攻略按钮，重试 {retries}/3")
+                self.operator.click_box(button, after_sleep=1)
+                center = None
+            previous_frame, previous_center = frame, center
+            self.operator.sleep(min(.25, max(0, deadline - time.monotonic())))
+        self._check_stop()
+        return -1, None
 
-    def _strategy_code_text_state(self, frame):
-        """占位文字消失不等于成功，须在输入区域读到配置码的连续片段。"""
-        if self._strategy_code_controls(frame) is None:
-            return "unknown"
-        field = frame.crop((445, 430, 1395, 635))
-        if self._locate_page_template(CWIMG.STRATEGY_CODE_PLACEHOLDER, field) is not None:
-            return "empty"
-        rows = self._vision._engine_ocr(field, minimum_confidence=0.7)
-        for row in rows or ():
-            if not isinstance(row, (list, tuple)) or len(row) != 3:
-                continue
-            if (not isinstance(row[1], str) or not isinstance(row[2], (int, float))
-                    or isinstance(row[2], bool) or not 0.7 <= row[2] <= 1):
-                continue
-            text = re.sub(r"\s", "", row[1])
-            # 只证明配置码已经可见；游戏是否接受仍由后续应用结果认证。
-            if any(text[i:i + 12] in self.strategy_code for i in range(len(text) - 11)):
-                return "visible"
-        return "unknown"
+    def _strategy_code_dialog(self, frame):
+        return self._strategy_code_confirm_box(frame) is not None
 
-    def handle_game_entered(self) -> bool:  # NOQA  # 保留原有静态检查指令。
+    def _strategy_code_confirm_box(self, frame):
+        if frame is None:
+            return None
+        confirm = self._locate_page_template(IMG.ENSURE2, frame)
+        if confirm is None:
+            return None
+        x, y = confirm.center
+        if not (.54 * frame.width < x < .70 * frame.width
+                and .62 * frame.height < y < .76 * frame.height):
+            return None
+        if any(normalized_label(box.source) == '输入攻略码'
+               for box in self._season_boxes(frame, (.40, .27, .60, .35))):
+            return confirm
+        return None
+
+    def _strategy_code_list_entry(self, frame):
+        if frame is None:
+            return None
+        entry = self._locate_page_template(CWIMG.ENTER_STRATEGY_CODE, frame)
+        if entry is None:
+            return None
+        x, y = entry.center
+        if (.68 * frame.width < x < .88 * frame.width
+                and .85 * frame.height < y < .98 * frame.height
+                and self._startup_return_phase(frame) == "strategy"):
+            return entry
+        return None
+
+    def _open_strategy_code_dialog(self, entry):
+        deadline = self._page_navigation_limit(self.ENTRY_TRANSITION_TIMEOUT)
+        if entry is None or time.monotonic() >= deadline:
+            return False
+        self.operator.click_box(entry, after_sleep=1)
+        previous_frame = previous_center = None
+        retries = 0
+        while time.monotonic() < deadline:
+            self._check_stop()
+            frame = self._capture_page_frame()
+            if self._strategy_code_dialog(frame):
+                return True
+            entry = self._strategy_code_list_entry(frame)
+            center = entry.center if entry is not None else None
+            if (retries < 2 and center is not None and previous_center is not None
+                    and frame is not previous_frame and time.monotonic() < deadline
+                    and max(abs(a - b) for a, b in zip(center, previous_center)) <= 12):
+                retries += 1
+                logger.info(f"[攻略码恢复] 仍在攻略列表，重新点击输入按钮 {retries}/2")
+                self.operator.click_box(entry, after_sleep=1)
+                center = None
+            previous_frame, previous_center = frame, center
+            self.operator.sleep(min(.3, max(0, deadline - time.monotonic())))
+        return False
+
+    def handle_game_entered(self, *, recover_dialog=False, recover_entry=None) -> bool:
         """初始化前应用新局攻略；开局重刷钩子保持独立。"""
-        if not self.strategy_code or self.is_continue:
+        if not self.strategy_code or (self.is_continue and not recover_dialog and recover_entry is None):
             return True
         step = "open_strategy"
         try:
             self._check_stop()
-            box = self.operator.wait_img(CWIMG.STRATEGY, timeout=self.ENTRY_TRANSITION_TIMEOUT)
-            self._check_stop()
-            if box is None or not self.operator.click_box(box, after_sleep=1):
-                return self._fail_startup("strategy_open_failed", "未能打开攻略页面")
-
-            step = "open_code_entry"
-            # 实际成功流程在 HOT_STRATEGIES 未出现时已显示口令输入按钮。
-            # 仅在需要时才导航。
-            entry = self.operator.locate(CWIMG.ENTER_STRATEGY_CODE, trace=False)
-            if entry is None:
-                hot = self.operator.locate(CWIMG.HOT_STRATEGIES, trace=False)
+            if recover_dialog:
+                if not self._strategy_code_dialog(self._capture_page_frame()):
+                    return self._fail_startup('strategy_code_dialog_changed', '恢复时攻略码弹窗已变化')
+                logger.info('[攻略码恢复] 已确认输入攻略码弹窗，替换旧码并提交一次')
+            elif recover_entry is not None:
+                step = "open_code_entry"
+                if not self._open_strategy_code_dialog(recover_entry):
+                    return self._fail_startup("strategy_code_dialog_missing", "攻略码输入页面未确认")
+            else:
+                index, entry = self._open_strategy_menu()
+                if entry is None:
+                    return self._fail_startup("strategy_open_failed", "未能确认攻略页面已打开")
+                step = "open_code_entry"
+                if index == 1:
+                    self._check_stop()
+                    if not self.operator.click_box(entry, after_sleep=1):
+                        return self._fail_startup("strategy_navigation_failed", "切换攻略页面失败")
+                    entry = self.operator.wait_img(CWIMG.ENTER_STRATEGY_CODE,
+                                                   timeout=self.ENTRY_TRANSITION_TIMEOUT)
                 self._check_stop()
-                if hot is not None and not self.operator.click_box(hot, after_sleep=1):
-                    return self._fail_startup("strategy_navigation_failed", "切换攻略页面失败")
-                entry = self.operator.wait_img(CWIMG.ENTER_STRATEGY_CODE,
-                                               timeout=self.ENTRY_TRANSITION_TIMEOUT)
+                if not self._open_strategy_code_dialog(entry):
+                    return self._fail_startup("strategy_code_dialog_missing", "攻略码输入页面未确认")
             self._check_stop()
-            if entry is None or not self.operator.click_box(entry, after_sleep=1):
-                return self._fail_startup("strategy_code_entry_failed", "未能打开攻略码输入框")
-            if self.operator.wait_img(IMG.ENSURE2, timeout=self.ENTRY_TRANSITION_TIMEOUT) is None:
-                return self._fail_startup("strategy_code_dialog_missing", "攻略码输入页面未确认")
-            frame = self._capture_page_frame()
-            paste = self._strategy_code_controls(frame)
-            if paste is None:
-                return self._fail_startup("strategy_code_dialog_unconfirmed", "攻略码标题与游戏粘贴按钮未确认")
+            if not self.operator.click_point(0.5, 0.5, after_sleep=1, tag="攻略码输入框"):
+                return self._fail_startup("strategy_code_focus_failed", "攻略码输入框点击失败")
             step = "paste_code"
             self._check_stop()
+            if recover_dialog and not self.operator.press_key('ctrl+a'):
+                return self._fail_startup('strategy_code_select_failed', '无法选中原攻略码')
             self.operator.copy(self.strategy_code)
             self._check_stop()
-            if not self.operator.click_box(paste, after_sleep=0.5):
-                return self._fail_startup("strategy_code_paste_failed", "游戏粘贴按钮点击失败")
-            # 只粘贴一次，有限读取新的字段截图；未知或空白不能授权提交。
-            for _ in range(3):
-                frame = self._capture_page_frame()
-                state = self._strategy_code_text_state(frame)
-                self._check_stop()
-                if state == "visible":
-                    break
-                self.operator.sleep(0.3)
-            else:
-                return self._fail_startup("strategy_code_empty" if state == "empty" else
-                    "strategy_code_text_unconfirmed", "攻略码字段文字未确认，禁止提交")
+            self.operator.paste()
+            self.operator.sleep(1)
 
             step = "confirm_code"
-            confirm = self._locate_page_template(IMG.ENSURE2, frame)
+            confirm = self._strategy_code_confirm_box(self._capture_page_frame())
             self._check_stop()
             if confirm is None or not self.operator.click_box(confirm, after_sleep=1):
                 return self._fail_startup("strategy_code_confirm_failed", "攻略码提交失败")
@@ -2656,7 +4403,7 @@ class CurrencyWars(Executable):
                                       f"攻略导入异常，步骤={step}：{error}")
 
     def _startup_equipment_tracking_close(self, frame):
-        """只返回同一帧中与此弹窗标题配对的关闭控件。"""
+        """仅在同一帧中配对当前弹窗的标题与关闭控件，并返回该控件。"""
         self._check_stop()
         if frame is None or tuple(frame.size) != (
                 self.operator.window_context.width, self.operator.window_context.height):
@@ -2670,8 +4417,7 @@ class CurrencyWars(Executable):
         width, height = frame.size
         tx, ty = title.center
         cx, cy = close.center
-        # 关闭按钮必须属于同一标题栏，且位于标题右侧。
-        # 屏幕其他位置的普通叉号不能作为点击依据。
+        # 关闭按钮须位于同一标题栏且明显在标题右侧，屏幕其他位置的叉号不能作为点击依据。
         if not (0.25 * width <= tx <= 0.42 * width
                 and 0.15 * height <= ty <= 0.38 * height
                 and 0.30 * width <= cx - tx <= 0.48 * width
@@ -2681,29 +4427,26 @@ class CurrencyWars(Executable):
         return close
 
     def _startup_return_phase(self, frame):
-        """在当前同一帧中核实两个准备页控件，并明确排除遮挡弹窗。
-
-        此处不进行文字识别、额外截图、模板操作器等待或界面输入。
-        左上退出图标也会出现在准备页，因此不能单独用作排除条件。
+        """用当前帧的两个整备控件及明确的弹窗排除条件判断页面。此处只检查现有像素，不触发 OCR、额外截图、模板等待或输入。
+        整备页也显示左上角退出图标，单独看到它无法排除弹窗。
         """
         self._check_stop()
         if frame is None or tuple(frame.size) != (
                 self.operator.window_context.width, self.operator.window_context.height):
             return "unknown"
+        if shop_character_detail_present(frame):
+            return "blocked"
         locate = lambda template: self._locate_page_template(template, frame)
-        # 这些标签属于确认或退出弹窗；即使后方仍显示准备页控件，
-        # 也不能据此启动流程或再次按下退出键。
-        for template in (IMG.ENSURE, IMG.ENSURE2, CWIMG.CONFIRM_SELECTION,
+        # 这些文字属于确认或放弃弹窗。透过弹窗看到整备控件时，既不能认作启动成功，也不能再按 Esc。
+        for template in (IMG.ENSURE, IMG.ENSURE2,
                          CWIMG.WITHDRAW_AND_SETTLE):
             if locate(template) is not None:
                 return "blocked"
-        # 应用攻略后，离开攻略页面时可能弹出装备追踪窗口。
-        # 弹窗后方可见的准备页控件不能证明已返回准备页。
+        # 应用攻略并离开页面后可能出现装备追踪。装备追踪弹窗后的整备控件不能作为启动证据。
         if locate(CWIMG.EQUIPMENT_TRACKING_TITLE) is not None:
             return ("equipment_tracking"
                     if self._startup_equipment_tracking_close(frame) is not None else "blocked")
-        # 攻略导航的每一层都必须有明确的页面身份。
-        # 未知页面和退出菜单不接收试探性的退出按键。
+        # 攻略导航各层都要求正向识别页面，未知页和退出菜单不尝试按 Esc。
         for template in (self.STRATEGY_APPLIED_IMAGE, CWIMG.ENTER_STRATEGY_CODE,
                          CWIMG.HOT_STRATEGIES, CWIMG.BACK_PREPARE_PAGE,
                          CWIMG.APPLY_STRATEGY):
@@ -2711,15 +4454,13 @@ class CurrencyWars(Executable):
                 return "strategy"
         if locate(CWIMG.PREPARATION_STAGE) is None:
             return "unknown"
-        if locate(CWIMG.BATTLE) is not None or locate(CWIMG.FOLD) is not None:
+        if self._season_preparation_action(frame) is not None or locate(CWIMG.FOLD) is not None:
             return "preparation"
         return "unknown"
 
     def _return_to_startup_preparation(self):
-        """以两张新鲜帧确认准备页，避免使用固定三秒的轮询分段。
-
-        总预算限制后续观测与导航；预算内开始的第二次有效读取，
-        可以完成准备页确认。超过截止时间后不能授权输入或第三次截图。
+        """直接核实两张新截图，省去原本以三秒为一段的轮询。总预算限制后续观测和导航。
+        只允许在到期前已启动的第二次有效读取完成整备确认，超时后不授权输入或第三次截图。
         """
         started = time.monotonic()
         deadline = started + self.ENTRY_TRANSITION_TIMEOUT
@@ -2760,7 +4501,7 @@ class CurrencyWars(Executable):
                         previous, stable = None, 0
                         self.operator.sleep(min(0.5, max(0, deadline - time.monotonic())))
                         continue
-                # 同一弹窗持续存在或再次出现时，不重复发送关闭输入。
+                # 弹窗持续存在或重复出现时，最多执行一次关闭动作。
                 misses += 1
                 self.operator.sleep(min(0.2, max(0, deadline - time.monotonic())))
                 continue
@@ -2779,8 +4520,7 @@ class CurrencyWars(Executable):
                 self.operator.sleep(min(0.5, max(0, deadline - time.monotonic())))
             elif phase not in ("preparation", "strategy"):
                 misses += 1
-                # 仅在观测失败或受阻时退避；成功的双帧确认路径
-                # 不额外等待，也不依赖后续输入才被接受。
+                # 只有观测失败或受到阻塞时才退避。两帧确认成功时，直接接受当前结果，无需额外等待或未来输入。
                 self.operator.sleep(min(0.2, max(0, deadline - now)))
         self._check_stop()
         logger.warning(f"[启动返回确认] 结果=unconfirmed 阶段={previous} 帧数={frames} "
@@ -2804,7 +4544,7 @@ class CurrencyWars(Executable):
             self.operator.sleep(0.3)
         return False
 
-    def handle_game_initialized(self) -> bool:  # NOQA  # 保留原有静态检查指令。
+    def handle_game_initialized(self) -> bool:  # NOQA
         """对局初始化完成后的处理逻辑，默认不操作；子类可重写以添加逻辑。
         在角色放置和备战席识别完成后、正式进入游戏循环前调用。
         返回值：True 表示继续游戏循环，False 表示中止进入流程。
@@ -2861,19 +4601,48 @@ class CurrencyWars(Executable):
                       if isinstance(diagnostics, dict) else "backend_layout_not_confirmed")
             gaps.append("layout=" + str(reason))
         for area, observations in self._observations.items():
-            missing = [f"{index}:{obs.evidence}" for index, obs in enumerate(observations)
-                       if observation_identity(obs) is None or (area, index) in self._dirty_slots
-                       or (obs.state == SlotState.KNOWN and not getattr(obs.character, "is_npc", False)
-                           and (type(obs.stars) is not int or not 1 <= obs.stars <= 3))]
+            missing = []
+            for index, obs in enumerate(observations):
+                complete = self._complete_slot_observation(obs)
+                if complete and (area, index) not in self._dirty_slots:
+                    continue
+                evidence = obs.evidence
+                if not complete and obs.state == SlotState.KNOWN and observation_identity(obs) is not None:
+                    evidence = f"stars_unconfirmed({obs.character.name})"
+                missing.append(f"{index}:{evidence}")
             if missing:
                 gaps.append(area + "=[" + ",".join(missing) + "]")
+        now = time.monotonic()
+        stale_field = [f"{area}[{index}]" for area in ("on_field", "off_field")
+                       for index in range(len(self._observations[area]))
+                       if self._slot_needs_scan(area, index, now)]
+        if stale_field:
+            gaps.append("field_receipts=[" + ",".join(stale_field) + "]")
         return "; ".join(gaps) or "no_slot_gap"
 
-    # ssyb：购物离开后的恢复仍须核对当前页面和交易证据。
     def _resume_shopping_after(self, result):
-        """继续同一购物额度前，重新观测缺失证据。"""
+        """按原有恢复额度补读购物证据，不在这里布阵或出售。"""
+        if result.reason == "purchase_roster_unconfirmed":
+            return self._resume_confirmed_purchase_roster(result)
+        self._stop_uncertain_purchase(result)
+        if (result.reason == "purchase_baseline_unknown"
+                and self._purchase_pending_names - self._confirmed_purchase_names):
+            self._stop_uncertain_purchase(replace(result,
+                result=ActionResult.INDETERMINATE, reason="purchase_recheck_unknown"))
         if getattr(result, "confirmed_purchases", 0) > 0:
             self._post_purchase_placement_pending = True
+        if result.reason in {"partial_store", SHOP_INPUT_WITHHELD_PREFIX + "fresh_shop_row_conflict"}:
+            self._check_stop()
+            checkpoint = getattr(self._session_store, "checkpoint", None)
+            if not any((result.attempted_purchases, result.confirmed_purchases, result.refreshes,
+                        result.experience_purchases, self._purchase_pending_names,
+                        (getattr(self, "_deferred_purchase_cycle", None) or {}).get("receipts"),
+                        self._preparation_hard_blocker(skip_reward=True), self._season_event_receipt,
+                        self._runtime_advance_pending, self._invest_simple_equipment_pending,
+                        self._supply_unknown_pending, self._bench_full_failure_pending,
+                        getattr(checkpoint, "pending_actions", ()))):
+                logger.info(f"[商店识别] 本页无未结输入，原因={result.reason}，保留余额并转入整备")
+                return False
         if (result.reason == "purchase_evidence_unknown" and not self._purchase_pending_names
                 and getattr(result, "attempted_purchases", 0) == 0):
             logger.warning("[购前识别] 未发送购买输入，结束本轮购物并继续整备；原因=" + result.reason)
@@ -2899,9 +4668,7 @@ class CurrencyWars(Executable):
                     self._recover_preparation_observations("purchase_recheck_unknown")
             logger.warning(f"[金币校验] 本轮消费结束：{result.reason}；记录错误，继续整备和后续任务")
             return False
-        prepare_reasons = {"main_c_placement", "role_placement",
-                           "candidate_needs_preparation", "purchase_space_blocked"}
-        recover_reasons = {"purchase_recheck_unknown", "purchase_targets_unknown",
+        recover_reasons = {"purchase_recheck_unknown", "purchase_targets_unknown", "purchase_baseline_unknown",
             "purchase_space_unknown", "upgrade_gate_unknown", "upgrade_gate_demand_unknown",
             "unknown_level", "unknown_coins", "economy_gold_not_confirmed",
             "purchase_evidence_unknown", "full_shop_recovery_unknown",
@@ -2909,7 +4676,7 @@ class CurrencyWars(Executable):
             "final_round_unknown", "final_round_page_unknown",
             "final_round_experience_unknown", "final_round_upgrade_not_confirmed",
             "final_round_refresh_not_confirmed"}
-        if result.reason in recover_reasons:
+        if result.reason in recover_reasons or result.reason.startswith(SHOP_INPUT_WITHHELD_PREFIX):
             attempts = getattr(self, "_economy_recovery_attempts", 0)
             if attempts >= self.preparation_budget["recoveries"]:
                 # 已发送购买输入必须结清观测；不能把未确认合成或落位
@@ -2951,39 +4718,97 @@ class CurrencyWars(Executable):
             if self._bench_dirty or any(o.state == SlotState.UNKNOWN for o in self._observations["in_hand"]):
                 self.get_in_hand_area(True)
             return True
-        if (self.economy_config is None and self._preparation_round != (3, 7)
-                and not result.reason.startswith("final_round_")):
-            if result.result != ActionResult.CONFIRMED:
-                raise RuntimeError("购物动作未确认：" + result.reason)
-            return False
-        if result.reason not in prepare_reasons:
-            if result.result != ActionResult.CONFIRMED:
-                raise RuntimeError("购物动作未确认：" + result.reason)
-            return False
-        before = self._preparation_recovery_signature()
-        recovered = self.prepare_for_battle()
-        if recovered.state == Readiness.BLOCKED:
-            self._fail_battle("preparation_" + recovered.reason)
-        self._check_stop()
-        if getattr(self, "_purchase_finish_used", False) or self._preparation_budget_spent():
-            # 完成已确认阵容的整理后，结束本回合购物。
-            return False
-        sale = self.sell_character()
-        if sale.attempted and sale.result != ActionResult.CONFIRMED:
-            raise RuntimeError("出售动作未确认：" + sale.reason)
-        if before == self._preparation_recovery_signature():
-            if self._preparation_round == (3, 7):
-                raise RuntimeError("3-7终局整备无进展，禁止在金币尚未消费完时进入战斗")
-            logger.info("[经济决策] action=save reason=preparation_no_progress")
-            return False
-        return True
+        if result.result != ActionResult.CONFIRMED:
+            raise RuntimeError("购物动作未确认：" + result.reason)
+        return False
+
+    def _purchase_recheck_failure_reason(self):
+        pending = self._purchase_pending_names
+        ledger = getattr(self, "_reward_fast_page_ledger", None) or {}
+        if (pending and pending <= self._confirmed_purchase_names
+                and ledger.get("pending") is None):
+            return "purchase_roster_unconfirmed"
+        return "purchase_recheck_unknown"
+
+    # Yukki/ssyb：已成交采购和后续阵容核对分别结清，恢复旧阵容时不得重复扣费。
+    def _resume_confirmed_purchase_roster(self, result):
+        """使用现有恢复额度补读证据，避免重复购买。"""
+        names = set(self._purchase_pending_names)
+        if self._purchase_recheck_failure_reason() != "purchase_roster_unconfirmed":
+            self._stop_uncertain_purchase(replace(result, reason="purchase_recheck_unknown"))
+            raise PurchaseConfirmationRequired("购后交易凭据不完整，停止消费并保留现场")
+        self._post_purchase_placement_pending = True
+        active = self._shopping_active
+        self._shopping_active = True  # 补核阵容期间禁止触发补给或事件输入。
+        owns_shopping_clock = getattr(self, "_shopping_clock_started", None) is None
+        if owns_shopping_clock:
+            self._shopping_clock_started = time.monotonic()
+        try:
+            while self._economy_recovery_attempts < self.preparation_budget["recoveries"]:
+                self._check_stop()
+                self._economy_recovery_attempts += 1
+                logger.info(f"[购买已确认/阵容待复核] 角色={sorted(names)} "
+                    f"补读={self._economy_recovery_attempts}/{self.preparation_budget['recoveries']}；"
+                    "沿用原购物额度，仅重新观察，不重复购买")
+                if not self._record_checkpoint(phase="purchase_roster_pending", pending_actions=[
+                        "purchase_confirmed_roster_pending:" + name for name in sorted(names)]):
+                    raise PurchaseRosterConfirmationRequired("购买已确认，但阵容复核收据无法保存，保留现场")
+                if self._recheck_purchased_characters(names):
+                    if not self._record_checkpoint(phase="preparation", pending_actions=[]):
+                        raise PurchaseRosterConfirmationRequired("阵容已读全，但复核结果无法保存，停止后续输入")
+                    logger.info("[购买已确认/阵容已复核] 按当前真实库存重新计算需求")
+                    return True
+            details = dict(reason="purchase_roster_unconfirmed", transaction_status="confirmed",
+                roster_status="unconfirmed", names=sorted(names),
+                confirmed_purchases=result.confirmed_purchases, gaps=self._shopping_evidence_gaps())
+            logger.error(f"[购买已确认/阵容待复核] 补读额度用完：{details}")
+            self._record_checkpoint(phase="purchase_roster_pending", execution_status="error",
+                pending_actions=["purchase_confirmed_roster_pending:" + name for name in sorted(names)])
+            # 重新截取当前阵容，旧的展开商店交易帧无法充当本次基线。
+            self._vision.capture_sample("purchase_roster_unconfirmed", details, critical=True)
+            raise PurchaseRosterConfirmationRequired("购买已确认成功，但阵容仍有未识别或过期槽位，"
+                "已保留存档并停止；不会重复购买。原因=purchase_roster_unconfirmed；"
+                + self._shopping_evidence_gaps())
+        except (ThreadStoppedError, InterruptedError, PurchaseConfirmationRequired):
+            raise
+        except Exception as error:
+            # 观测失败时，保留已成交记录及未完成的阵容核对。若交给通用页面恢复，这部分待办可能被清除。
+            raise PurchaseRosterConfirmationRequired(
+                "购买已确认，阵容补读异常，已停止后续输入：" + str(error)) from error
+        finally:
+            if owns_shopping_clock:
+                self._credit_shopping_time()
+            self._shopping_active = active
+
+    def _stop_uncertain_purchase(self, result):
+        """让结果未明的交易留待补证，避免通用页面恢复重复输入。"""
+        uncertain = {'purchase_not_confirmed', 'purchase_stall_inventory_changed',
+                     'purchase_stall_context_changed', 'purchase_recheck_unknown'}
+        if (result.reason not in uncertain or result.result == ActionResult.CONFIRMED
+                or not (result.attempted_purchases or self._purchase_pending_names)):
+            return
+        details = dict(reason=result.reason, attempts=result.attempted_purchases,
+            pending=sorted(self._purchase_pending_names))
+        if self._vision.diagnostics_enabled:
+            details['confirmations'] = self._last_purchase_diagnostics
+        logger.error(f"[购买待核实] {details}")
+        self._record_checkpoint(phase='purchase_pending', execution_status='error')
+        if self._vision.diagnostics_enabled:
+            try:
+                sample = self._vision.capture_sample('purchase_unconfirmed', details, critical=True,
+                    frame=self._last_store_frame,
+                    related_images=(('before_purchase', self._purchase_frame_before),))
+                logger.warning(f"[购买诊断] 画面={sample}；保存结果={self._vision.last_sample_reason}")
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                logger.warning(f"[购买诊断] 保存未完成：{type(error).__name__}")
+        raise PurchaseConfirmationRequired('购物结果尚未确认，已保留存档并停止本次运行，'
+            '避免重复购买；请检查游戏画面及购买诊断。原因=' + result.reason)
 
     def _capture_page_frame(self):
         """一张帧属于一次观测流程，绝不沿用到下一输入动作。"""
         self._check_stop()
-        self._page_match_frame = None
-        self._page_match_results = {}
-        self._page_match_pixels = {}
         self._vision._terminal_action_frame = None
         capture = getattr(self.operator, "screenshot", None)
         if not callable(capture):
@@ -3002,9 +4827,14 @@ class CurrencyWars(Executable):
         if frame is None:
             return self.operator.locate(template, trace=False)
         if getattr(self, "_page_match_frame", None) is not frame:
+            previous_frame, previous_results, previous_pixels = getattr(
+                self, "_page_match_previous", (None, None, None))
+            self._page_match_previous = (getattr(self, "_page_match_frame", None),
+                                        getattr(self, "_page_match_results", None),
+                                        getattr(self, "_page_match_pixels", None))
             self._page_match_frame = frame
-            self._page_match_results = {}
-            self._page_match_pixels = {}
+            self._page_match_results = previous_results if frame is previous_frame else {}
+            self._page_match_pixels = previous_pixels if frame is previous_frame else {}
         # 自有图片读取错误仍直接报告；非自有路径错误保持原匹配失败语义。
         image = load_template(template)
         try:
@@ -3091,10 +4921,18 @@ class CurrencyWars(Executable):
             label = re.sub(r"[\s·。！!…]", "", box.source)
             if label in allowed:
                 candidates.append((label, box))
-        return candidates[0] if len(candidates) == 1 else None
+        if len(candidates) != 1:
+            return None
+        label, box = candidates[0]
+        if frame is not None and label == "点击空白处继续":
+            notice = self._strong_enemy_notice(frame)
+            if notice is not None:
+                return "点击空白处关闭", notice[0]
+        return label, box
 
     def _observe_page_frame(self, frame, *, ignore_pending_equipment=False,
-                            ignore_pending_selection=False, full_navigation=True):
+                            ignore_pending_selection=False, full_navigation=True,
+                            post_battle_ocr_light=False):
         """同帧只读分类：终局、阻挡弹窗、节点、底层页面依次认证。
 
         pending 的忽略开关仅用于各自确认循环读取退场证据；普通入口
@@ -3106,11 +4944,19 @@ class CurrencyWars(Executable):
         window = self.operator.window_context.width, self.operator.window_context.height
         if tuple(frame.size) != window:
             return "unknown", None
-        # 高频商店确认只对终局模板候选执行结果 OCR。所有终局认证本就
-        # 依赖这四个按钮，快检只减少 OCR，不会由孤立按钮授权终局输入。
-        terminal_candidate = full_navigation or any(
-            self._vision._terminal_template_point(frame, name) is not None
-            for name in ("settle.png", "next_page.png", "back_currency_wars.png", "next_step.png"))
+        replacement = self._protagonist_replacement(frame)
+        if replacement is not None:
+            return 'protagonist_replacement', replacement
+        if self._protagonist_replacement_hint(frame):
+            return 'unknown', None
+        protagonist_dialog = self._protagonist_read_frame(frame)
+        protagonist_preview = self._protagonist_preview(frame)
+        preview_marker = self._protagonist_preview_hint(frame)
+        # 高频商店确认和已预筛的战后页面只对终局模板候选执行完整结果 OCR。
+        terminal_candidate = (not protagonist_dialog['matched'] and protagonist_preview is None
+            and ((full_navigation and not post_battle_ocr_light) or any(
+                self._vision._terminal_template_point(frame, name) is not None
+                for name in TERMINAL_TEMPLATES)))
         screen = self._vision.read_battle_screen(frame) if terminal_candidate else None
         if screen is not None and screen.state in TERMINAL_STATES:
             return "terminal", screen
@@ -3128,25 +4974,41 @@ class CurrencyWars(Executable):
             return "unknown", None
         if self._locate_page_template(CWIMG.SELECT_SIMPLE_EQUIPMENT, frame) is not None:
             return "unknown", None  # 简易奖励装备仍覆盖底层节点/准备页。
+        if protagonist_preview is not None:
+            return "protagonist_preview", protagonist_preview
+        if preview_marker:
+            return "unknown", None  # 预览证据不全时，其灰暗商店不可操作。
+        if protagonist_dialog['matched']:
+            return "selection_event", "选择主角"
+        season_full_scan = (full_navigation or getattr(self, "_season_event_receipt", None) is not None
+            or any(self._locate_page_template(template, frame) is not None
+                   for template in (IMG.ENSURE, IMG.ENSURE2)))
+        season_event = self._season_overlay_name(frame, full_scan=season_full_scan)
+        if season_event:
+            return "selection_event", season_event
         blank = self._locate_page_template(CWIMG.CLICK_BLANK, frame)
         if blank is not None:
             return "advance", ("点击空白处关闭", blank)
         # 投资策略自身具有确认按钮；完整标题须先于通用未知选择阻挡判定。
         if self._locate_page_template(CWIMG.SELECT_INVEST_STRATEGY, frame) is not None:
             return "node", CWIMG.SELECT_INVEST_STRATEGY
-        event = self.detect_special_event(frame)
+        event = self.detect_special_event(frame, include_season=False)
         if event:
             return "selection_event", event
-        for node in (CWIMG.ENCOUNTER_NODE, CWIMG.REPLENISH_STAGE, CWIMG.FORTUNE_TELLER):
+        for node in (CWIMG.ENCOUNTER_NODE, CWIMG.REPLENISH_STAGE):
             if self._locate_page_template(node, frame) is not None:
                 return "node", node
-        if self._locate_page_template(CWIMG.CONFIRM_SELECTION, frame) is not None:
+        if self._locate_page_template(IMG.ENSURE2, frame) is not None:
             return "unknown", None  # 未识别的选择弹窗不能透传底层准备按钮。
         if self._selection_event_pending is not None and not ignore_pending_selection:
             return "unknown", None
         probability_close = self._read_shop_probability_overlay(frame)
         if probability_close is not None:
             return "shop_probability", probability_close
+        if (ignore_pending_selection and self._tea_entry_attempted(self._season_event_receipt)
+                and self._tea_entry_board(frame, folded_only=True) is not None):
+            # 优先识别上方的前景弹窗。看到折叠控件即可确认此整备棋盘，无需扫描无关导航。
+            return "preparation", None
         if screen is not None and screen.state in ("result_ready", "result_animation"):
             return "settlement", screen
         if self._locate_page_template(CWIMG.CONTINUE, frame) is not None:
@@ -3157,7 +5019,9 @@ class CurrencyWars(Executable):
             return "combat", None
         if self._locate_page_template(CWIMG.START_CURRENCY_WARS, frame) is not None:
             return "main_menu", None
-        if self._locate_page_template(CWIMG.BOSS_PREVIEW, frame) is not None:
+        if (self._locate_page_template(CWIMG.BOSS_PREVIEW, frame) is not None
+                or (self._locate_page_template(CWIMG.BOSS_LINEUP_TITLE, frame) is not None
+                    and self._locate_page_template(CWIMG.NEXT_STEP, frame) is not None)):
             return "boss_preview", None
         if self._locate_page_template(DUIMG.BONUS_POINTS, frame) is not None:
             return "bonus_points", None
@@ -3167,10 +5031,22 @@ class CurrencyWars(Executable):
         if advance is not None:
             return "advance", advance
         fold = self._locate_page_template(CWIMG.FOLD, frame)
+        pending_season = getattr(self, "_season_event_receipt", None)
+        if (pending_season is not None and ignore_pending_selection and any(
+                self._locate_page_template(template, frame) is not None
+                for template in (IMG.ENSURE, IMG.ENSURE2, CWIMG.WITHDRAW_AND_SETTLE))):
+            return "unknown", None  # 未能读出的前景弹窗仍会阻挡背景操作。
+        if (pending_season is not None and not ignore_pending_selection
+                and not getattr(self, "_startup_tea_context_probe", False)
+                and not getattr(self, "_protagonist_preparation_probe", False)
+                and (fold is not None or self._season_preparation_action(frame) is not None
+                     or self._locate_page_template(CWIMG.PREPARATION_STAGE, frame) is not None)):
+            return "selection_event", pending_season["event"]
         if fold is not None:
             return "preparation", fold
-        if any(self._locate_page_template(template, frame) is not None
-               for template in (CWIMG.PREPARATION_STAGE, CWIMG.BATTLE)):
+        # 已完成前景检查。整备标题和行动按钮可各自独立作证，标题不足时再读行动按钮。
+        if (self._locate_page_template(CWIMG.PREPARATION_STAGE, frame) is not None
+                or self._season_preparation_action(frame) is not None):
             return "preparation", None
         if self._locate_page_template(IMG.ENTER, frame) is not None:
             return "entry", None
@@ -3203,22 +5079,23 @@ class CurrencyWars(Executable):
             return True  # 完整匹配结果不可用时，继续阻挡。
 
     def _observe_selection_return(self, frame, *, full_navigation=False):
-        """观测事件是否离开，避免旧收据遮蔽准备页证据。
-
-        仅确认与恢复调用方可以忽略旧收据；可见的确认、退出和装备
-        追踪弹窗仍会遮挡后方准备页控件。本方法不发送任何输入。
+        """读取事件离开后的页面时，只有确认或恢复流程可以忽略旧收据，以免其遮蔽当前整备状态。
+        可见的确认、放弃和装备追踪弹窗仍阻挡背景整备控件，本方法只观察。
         """
         self._check_stop()
+        diagnostic = dict(stage='frame')
+        self._selection_return_diagnostic = diagnostic
         if frame is None:
             return "unknown", None
         for template in (CWIMG.WITHDRAW_AND_SETTLE, CWIMG.EQUIPMENT_TRACKING_TITLE):
             if self._locate_page_template(template, frame) is not None:
+                diagnostic.update(stage='foreground_template', blocker=Path(template).name)
                 return "unknown", None
         confirmations = [box for template in (IMG.ENSURE, IMG.ENSURE2)
                          if (box := self._locate_page_template(template, frame)) is not None]
         if confirmations:
-            event_button = self._locate_page_template(CWIMG.CONFIRM_SELECTION, frame)
-            # “确认”是“确认选择”的子图。只有同一按钮内的命中才可交给
+            event_button = self._locate_page_template(IMG.ENSURE2, frame)
+            # 通用确认模板可能相互重叠。只有同一按钮内的命中才可交给
             # 完整页面识别；另一个位置的确认弹窗依然阻挡，不能透传准备页。
             if event_button is None or any(not (
                     event_button.left <= box.left
@@ -3226,22 +5103,37 @@ class CurrencyWars(Executable):
                     and box.left + box.width <= event_button.left + event_button.width
                     and box.top + box.height <= event_button.top + event_button.height)
                     for box in confirmations):
+                diagnostic['stage'] = 'independent_confirmation'
                 return "unknown", None
             if any(self._confirmation_outside_event_button(template, frame, event_button)
                    for template in (IMG.ENSURE, IMG.ENSURE2)):
+                diagnostic['stage'] = 'confirmation_outside_event'
                 return "unknown", None
         observed = self._observe_page_frame(frame, ignore_pending_selection=True,
                                              full_navigation=full_navigation)
+        diagnostic.update(stage='classified', page=observed[0],
+            payload=observed[1][:64] if isinstance(observed[1], str) else None)
         if confirmations and observed[0] != "selection_event":
+            diagnostic['stage'] = 'unrecognized_confirmation'
             return "unknown", None  # 按钮重叠不能代替精确事件标题认证。
         return observed
 
     def _probe_runtime_page(self, *, ignore_pending_selection=False):
         """重新开始页面分类，不重置当前对局或准备预算。"""
+        self._runtime_probe_frame = None
+        trace = getattr(self, "_encounter_trace", None)
+        started = time.monotonic() if trace else None
         frame = self._capture_page_frame()
+        record = trace.capture(frame, "legacy", started) if trace else None
         if ignore_pending_selection:
-            return self._observe_selection_return(frame, full_navigation=True)
-        return self._observe_page_frame(frame)
+            observed = self._observe_selection_return(frame, full_navigation=True)
+        else:
+            observed = self._observe_page_frame(frame)
+        if trace:
+            record.update(legacy_page=post_battle_page_id(observed), recognized_ms=trace.offset())
+        self._runtime_probe_frame = frame
+        return observed
+
 
     def _page_navigation_limit(self, seconds, deadline=None):
         """嵌套导航共享调用方剩余额度，不能重新取得完整等待时间。"""
@@ -3271,19 +5163,40 @@ class CurrencyWars(Executable):
         if any(limit is not None and time.monotonic() >= limit for limit in limits):
             raise RuntimeError("页面导航额度已耗尽，保留待确认状态并停止发送输入")
 
-    def _handle_page_overlay(self, observed, deadline):
+    def _overlay_deadline(self, observed, deadline):
+        phase, payload = observed
+        season_dialog = phase == "selection_event" and payload in SEASON_EVENT_NAMES
+        if phase == "selection_event" and payload in ("头号玩家", "机心巧匠"):
+            # 确认前读两张标题截图，确认后读两张后续截图。实机整页分类单帧可能耗时 13 秒。
+            return self._page_navigation_limit(self.SEASON_DIALOG_TIMEOUT, deadline)
+        return self._page_navigation_limit(
+            self.SEASON_DIALOG_TIMEOUT if season_dialog else self.EVENT_TRANSITION_TIMEOUT, deadline)
+
+    def _handle_page_overlay(self, observed, deadline, *, confirmed_frame=None):
         """调用者已用两张新鲜帧确认的弹窗；输入之后由调用者重新分类。"""
         self._check_stop()
-        deadline = self._page_navigation_limit(self.EVENT_TRANSITION_TIMEOUT, deadline)
+        if self._is_protagonist_overlay(observed):
+            if not self._dispatch_protagonist_overlay(observed):
+                return False
+            self._coin_action_costs.clear()
+            self._equipment_dirty = True
+            return True
+        deadline = self._overlay_deadline(observed, deadline)
         if time.monotonic() >= deadline:
             return False
         phase, payload = observed
         if phase == "equipment_choice":
             return self._handle_equipment_choice(payload, deadline)
         if phase == "selection_event":
-            with self._page_navigation_scope(deadline):
-                if not self.special_events[payload][1]():
-                    return False
+            # 第二张新分类截图只由同步恢复调用方当次提供。发送输入后就丢弃该次授权。
+            self._season_dialog_handoff = ((confirmed_frame, observed)
+                if confirmed_frame is not None else None)
+            try:
+                with self._page_navigation_scope(deadline):
+                    if not self.special_events[payload][1]():
+                        return False
+            finally:
+                self._season_dialog_handoff = None
             self._coin_action_costs.clear()
             self._equipment_dirty = True
             return True
@@ -3296,6 +5209,12 @@ class CurrencyWars(Executable):
     def _same_runtime_page(first, second):
         if first[0] != second[0] or first[0] == "unknown":
             return False
+        if first[0] == 'protagonist_replacement':
+            from .protagonist_selection import ProtagonistSelectionMixin
+            return ProtagonistSelectionMixin._same_protagonist_replacement(first[1], second[1])
+        if first[0] == 'protagonist_preview':
+            from .protagonist_selection import ProtagonistSelectionMixin
+            return ProtagonistSelectionMixin._same_protagonist_preview(first[1], second[1])
         if first[0] == "advance":
             a, b = first[1], second[1]
             return a[0] == b[0] and max(abs(x - y) for x, y in zip(a[1].center, b[1].center)) <= 24
@@ -3307,19 +5226,42 @@ class CurrencyWars(Executable):
                 and not first[1].present and not second[1].present)
         return first[1] == second[1] if first[0] in ("node", "selection_event") else True
 
-    def _record_runtime_node_input(self, node):
+    def _stable_runtime_successor(self, first, first_frame, current, current_frame):
+        """证据只来自两张不同的新鲜帧；等待时限由调用者决定。"""
+        return (first_frame is not None and current_frame is not None
+                and current_frame is not first_frame and self._same_runtime_page(first, current))
+
+    def _record_runtime_node_input(self, node, *, selection_attempted=True):
         """紧接改变节点的输入前记账；读取失败不构成已尝试输入。"""
         if self._runtime_node_pending is not None:
             raise RuntimeError("节点已有待确认输入，禁止重复选择")
         self._runtime_node_pending = node
-        self._runtime_node_receipt = dict(node=node, selection_attempted=True,
+        self._runtime_node_receipt = dict(node=node, selection_attempted=selection_attempted,
             selection_returned=False, confirmation_attempted=False)
+
+    def _ocr_advance_blocked(self, first_frame, current_frame):
+        # 未结束的奖励或确认弹窗后也可能显示通用导航文字。只有位于前景的提示才允许点击。
+        if (self._runtime_node_pending is not None or self._selection_event_pending is not None
+                or self._season_event_receipt is not None or self._equipment_choice_pending is not None
+                or self._supply_unknown_pending is not None or self._invest_simple_equipment_pending):
+            return True
+        return any(self._locate_page_template(template, frame) is not None
+                   for frame in (first_frame, current_frame)
+                   for template in (IMG.ENSURE, IMG.ENSURE2, CWIMG.WITHDRAW_AND_SETTLE))
+
+    @staticmethod
+    def _runtime_page_leaves_node(observed, node):
+        phase, payload = observed
+        return (phase in {"preparation", "main_menu", "terminal", "combat", "settlement", "selection_event"}
+                or (phase == "node" and payload != node))
 
     def _accept_runtime_node_departure(self, first, current):
         """仅由两张新鲜、稳定的下一页面证据解除旧节点收据。"""
         if not self._same_runtime_page(first, current):
             return
         phase, payload = current
+        if phase != "advance" or payload[0] != self._runtime_advance_pending:
+            self._runtime_advance_pending = None
         event_receipt = self._selection_event_pending
         if (event_receipt is not None and phase == "selection_event"
                 and payload != event_receipt[0]):
@@ -3329,31 +5271,126 @@ class CurrencyWars(Executable):
         pending = self._runtime_node_pending
         if pending is None:
             return
-        departed = (phase in {"preparation", "main_menu", "terminal", "combat", "settlement"}
-                    or (phase == "node" and payload != pending)
-                    or (phase == "selection_event" and
-                        (pending != CWIMG.FORTUNE_TELLER or payload != "命运卜者")))
-        if not departed:
+        if not self._runtime_page_leaves_node(current, pending):
+            return
+        if active_investment_receipt(self) is not None:
+            self._finish_investment_departure(phase)
             return
         self._runtime_node_pending = None
+        receipt = getattr(self, "_runtime_node_receipt", None)
+        if isinstance(receipt, dict) and receipt.get("node") == pending:
+            receipt["departure_confirmed"] = True
+            receipt["departure_at"] = time.monotonic()
         self._invest_simple_equipment_pending = False
-        if (pending == CWIMG.FORTUNE_TELLER and self._selection_event_pending is not None
-                and self._selection_event_pending[0] == "命运卜者"):
-            self._selection_event_pending = None
         if self._selection_event_pending is None:
             self._last_selection_sent = False
         logger.info(f"[节点退场] 已连续两帧确认阶段={phase}，解除节点输入收据={pending}")
 
+    def _accept_runtime_successor(self, first, current):
+        """调用方完成稳定性和待确认事件核验后，更新共同的交接状态。"""
+        self._accept_runtime_node_departure(first, current)
+        if self._shop_close_receipt is None:
+            return
+        if first == current == ("preparation", None):
+            # 确认备战页可以跨越收店动画；只有两帧都已收起才能确认收店。
+            self._confirm_shop_state(False)
+        elif current[0] in {"main_menu", "terminal", "combat", "settlement"}:
+            # 已离开商店所属的备战画面，旧输入不再约束下一家商店。
+            self._shop_close_receipt = None
+
+    def _protagonist_aura_guide(self, frame):
+        if not protagonist_aura_guide_highlight(frame):
+            return False
+        boxes = self._season_boxes(frame, (.140, .195, .375, .276))
+        text = "".join(normalized_label(box.source).removeprefix("提示").lstrip("：:")
+                       for box in sorted(boxes, key=lambda box: box.top))
+        return "现在你可以重选主角光环" in text
+
+    def _recover_protagonist_aura_guide(self):
+        """教程页离开后再继续同一次整备。"""
+        first = self._capture_page_frame()
+        if not self._protagonist_aura_guide(first):
+            return None
+        if self._aura_guide_attempted or self._season_event_receipt is not None:
+            return False
+        self.operator.sleep(.3)
+        second = self._capture_page_frame()
+        if second is first or not self._protagonist_aura_guide(second):
+            return False
+        self._check_stop()
+        self._aura_guide_attempted = True
+        deadline = self._page_navigation_limit(self.ENTRY_TRANSITION_TIMEOUT)
+        logger.info("[引导恢复] 双帧确认重选主角光环引导，点击高亮区域")
+        if not self.operator.click_point(.066, .157, after_sleep=.5, tag="重选主角光环引导"):
+            return False
+        previous = previous_page = previous_page_frame = None
+        returned = False
+        while time.monotonic() < deadline:
+            self._check_stop()
+            frame = self._capture_page_frame()
+            highlighted = protagonist_aura_guide_highlight(frame)
+            if (not highlighted
+                    and self._startup_return_phase(frame) == "preparation"):
+                if previous is not None and frame is not previous:
+                    self._bench_dirty = True
+                    self._population_read_key = None
+                    self._preparation_assessment_cache = None
+                    self.refresh_backend_character(equip=False, recover_layout=True)
+                    logger.info("[引导恢复] 已确认引导退场，重新观察当前整备页")
+                    return True
+                previous = frame
+                previous_page = previous_page_frame = None
+            else:
+                previous = None
+                if not returned and not highlighted:
+                    page = self._protagonist_read_frame(frame)
+                    if (page["back"] is not None and frame is not previous_page_frame
+                            and self._same_protagonist_page(previous_page, page)):
+                        if time.monotonic() >= deadline:
+                            break
+                        returned = True
+                        logger.info("[引导恢复] 已确认主角光环选择页，使用返回备战界面按钮")
+                        if not self.operator.click_box(page["back"], after_sleep=.5):
+                            return False
+                    previous_page, previous_page_frame = page, frame
+                else:
+                    previous_page = previous_page_frame = None
+            self.operator.sleep(min(.3, max(0, deadline - time.monotonic())))
+        return False
+
     def _recover_runtime_flow(self, error, attempt=1):
         """有界的页面恢复：仅执行导航，保留进行中的动作。"""
         self._check_stop()
+        self._crystal_board_handoff = None
+        self._crystal_preclose_capture = None
+        if isinstance(error, (InvestmentNodeStalled, SupplyUnconfirmed)):
+            return False  # 当前交易已用完自己的取证时间。
+        if active_investment_receipt(self) is not None:
+            try:
+                run_investment(self, self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT))
+            except InvestmentNodeStalled:
+                return False
+        protagonist_pending = self._has_pending_protagonist_event()
+        if not protagonist_pending:
+            guide = self._recover_protagonist_aura_guide()
+            if guide is not None:
+                return guide
+            if self._expired_preparation_terminal():
+                logger.error("[流程恢复] 同一过期准备期已完成唯一只读复核且无进展，保留现场停止")
+                return False
+            rechecked = (self._recover_expired_preparation(for_navigation=True)
+                if self._preparation_deadline is not None
+                and time.monotonic() >= self._preparation_deadline else None)
+            if rechecked is not None:
+                return rechecked.state != Readiness.BLOCKED
         clock = getattr(self, "_battle_wait_clock", None)
         if (self._pending_battle_id and clock is not None and clock[0] == self._pending_battle_id
                 and time.monotonic() - clock[1] >= self.BATTLE_MAX_WAIT_SECONDS):
             logger.warning("[流程恢复] 同一战斗总等待上限已到，不重置计时或重复发送战斗输入")
             return False
         logger.warning(f"[流程恢复] 第{attempt}次，从当前画面重新定位：{error}")
-        self._vision.capture_sample("runtime_recovery", {"evidence": str(error)[:240]}, critical=True)
+        if not protagonist_pending:
+            self._vision.capture_sample("runtime_recovery", {"evidence": str(error)[:240]}, critical=True)
         recovery_started = time.monotonic()
         deadline = recovery_started + self.FLOW_RECOVERY_SECONDS
         old_deadlines = self._preparation_deadline, self._formation_deadline
@@ -3362,31 +5399,77 @@ class CurrencyWars(Executable):
         self._preparation_deadline = self._formation_deadline = None
         actions = {}
         try:
+            if self._supply_unknown_pending is not None:
+                logger.info("[未知奖励兜底] 恢复先确认已发送的奖励选择，不重复选择或操作底层棋盘")
+                self._finish_unknown_supply_choice()
+            if protagonist_pending:
+                if not self._recover_protagonist_event():
+                    return False
+                self._coin_action_costs.clear()
+                self._equipment_dirty = True
+                actions["selection_event:选择主角"] = 1
+                deadline = time.monotonic() + self.FLOW_RECOVERY_SECONDS
+            submitted_tea = self._tea_submission_attempted(self._season_event_receipt)
+            if self._tea_entry_attempted(self._season_event_receipt) or submitted_tea:
+                # 茶歇处理器自行识别前景页面，包括通用恢复无法分类的奖励页和强敌提示。
+                tea_limit = deadline if submitted_tea else self._page_navigation_limit(self.STARTUP_RECOVERY_SECONDS)
+                with self._page_navigation_scope(tea_limit):
+                    if not self.handle_tea_break():
+                        return False
+                self._preparation_departure_confirmed = True
+                return self.stage_transition()
             for _ in range(self.FLOW_RECOVERY_STEPS):
                 self._check_stop()
                 if time.monotonic() >= deadline:
                     break
-                # 重新观测已发送选择的结果，不重放输入；旧收据
-                # 不能遮蔽证明事件离开的两张准备页截图，
-                # 普通页面探测仍保留待确认输入的保护。
+                # 已发送的选择只补观察，避免重发。旧收据不能遮蔽证明离开事件的两张整备帧。常规探查仍遵循未决输入限制。
                 probe_options = ({"ignore_pending_selection": True}
-                                 if self._selection_event_pending is not None else {})
+                                 if (self._selection_event_pending is not None
+                                     or self._season_event_receipt is not None) else {})
                 first = self._probe_runtime_page(**probe_options)
+                first_frame = getattr(self, '_runtime_probe_frame', None)
                 self.operator.sleep(0.3)
+                self._runtime_probe_frame = None
                 current = self._probe_runtime_page(**probe_options)
-                if not self._same_runtime_page(first, current):
+                if not self._stable_runtime_successor(first, first_frame, current, self._runtime_probe_frame):
                     continue
                 phase, payload = current
+                if self._is_protagonist_overlay(current):
+                    key = "selection_event:选择主角"
+                    if actions.get(key):
+                        return False
+                    actions[key] = 1
+                    self._accept_runtime_successor(first, current)
+                    logger.info(f"[流程恢复] 已定位阶段={phase}，交由主角事件核实")
+                    if not self._handle_page_overlay(current, deadline, confirmed_frame=self._runtime_probe_frame):
+                        return False
+                    deadline = time.monotonic() + self.FLOW_RECOVERY_SECONDS
+                    continue
                 if phase != "terminal" and time.monotonic() >= deadline:
                     break
-                self._accept_runtime_node_departure(first, current)
+                season_receipt = self._season_event_receipt
+                if (season_receipt is not None and self._season_departure(
+                        season_receipt["event"], first, current,
+                        frame=self._runtime_probe_frame, previous_frame=first_frame, deadline=deadline)):
+                    # 恢复所用的两张截图已经证明离开事件，保留这份整备证据，避免被旧收据挡住后再次截图。
+                    if not self._complete_season_event():
+                        return False
+                elif season_receipt is not None and (
+                        phase in {"preparation", "node", "main_menu", "combat", "settlement"}
+                        or (phase == "selection_event" and payload != season_receipt["event"])):
+                    # 未决输入仍归当前事件。事件处理器、奖励弹窗及已认证的结束页继续走各自的路径。
+                    logger.warning(f"[流程恢复] 已定位 {phase}，事件退场仍未核实："
+                                   f"{season_receipt['event']} / {season_receipt['step']}")
+                    return False
+                self._accept_runtime_successor(first, current)
                 logger.info(f"[流程恢复] 已定位阶段={phase}")
                 if phase == "selection_event":
                     key = "selection_event:" + payload
                     if actions.get(key, 0) >= 1:
                         break
                     actions[key] = 1
-                    if not self._handle_page_overlay(current, deadline):
+                    if not self._handle_page_overlay(current, deadline,
+                            confirmed_frame=self._runtime_probe_frame):
                         return False
                     self._coin_action_costs.clear()
                     self._equipment_dirty = True
@@ -3452,12 +5535,26 @@ class CurrencyWars(Executable):
                         return False
                     # 满员分支已经完成页面、库存和场上复核；耗时扫描后
                     # 不再用过期的导航额度否定其成功结果。
-                    if bench_recovered is not True and not self._set_shop_open(False, deadline=deadline):
+                    # 两帧已确认到达备战，商店核验使用自己的时限，仍遵守外层截止。
+                    if bench_recovered is not True and not self._set_shop_open(False):
                         continue
-                    if not self._layout_valid:
+                    backend_refreshed = False
+                    recheck = self._reward_backend_recheck
+                    if (same_preparation and self._reward_fast_active and recheck is not None
+                            and recheck["context"] == self._backend_identity_context()):
+                        attempts = recheck["attempts"]
+                        if not self._recheck_reward_backend():
+                            return False
+                        backend_refreshed = recheck["attempts"] > attempts
+                    elif not self._layout_valid:
                         self.refresh_backend_character(equip=False, recover_layout=True)
                         if not self._layout_valid:
                             return False
+                        backend_refreshed = True
+                    if backend_refreshed and self._backend_identity_ready():
+                        self._remember_recovery_backend(same_preparation)
+                    if same_preparation:
+                        self._resume_pending_move_after_selection_event()
                     self._runtime_node_pending = None
                     self._selection_event_pending = None
                     self._last_selection_sent = False
@@ -3483,6 +5580,8 @@ class CurrencyWars(Executable):
                     continue
                 if phase == "advance":
                     label, box = payload
+                    if self._runtime_advance_pending == label:
+                        continue
                     if actions.get(label, 0) >= 2:
                         break
                     actions[label] = actions.get(label, 0) + 1
@@ -3490,27 +5589,34 @@ class CurrencyWars(Executable):
                     if label == "点击空白处关闭":
                         self.operator.click_point(0.5, 0.70, after_sleep=0.5, tag="恢复：" + label)
                     else:
+                        if box.source != CWIMG.NEXT_STEP:
+                            if self._ocr_advance_blocked(first_frame, self._runtime_probe_frame):
+                                return False
+                            self._check_page_navigation_deadline(deadline)
+                            self._runtime_advance_pending = label
                         self.operator.click_box(box, after_sleep=0.5)
                     logger.info(f"[流程恢复] 推进={label}，重新识别下一画面")
                     continue
                 if phase == "node":
+                    if payload == CWIMG.SELECT_INVEST_STRATEGY and self._runtime_node_pending is None:
+                        if self._last_selection_sent:
+                            return False
+                        self._confirm_completed_battle("recovered_post_battle_node")
+                        with self._page_navigation_scope(deadline):
+                            self.handle_invest_strategy(None)
+                        continue
                     if self._runtime_node_pending == payload:
                         # 已尝试的选择不重放；有独立按钮时仅沿用合法确认。
                         if actions.get(payload, 0) < 1:
                             actions[payload] = 1
                             with self._page_navigation_scope(deadline):
-                                if (payload == CWIMG.FORTUNE_TELLER
-                                        and self._selection_event_pending is not None):
-                                    event, target = self._selection_event_pending
-                                    self._confirm_selection_event(target, event, deadline=deadline)
-                                elif payload == CWIMG.SELECT_INVEST_STRATEGY:
+                                if payload == CWIMG.SELECT_INVEST_STRATEGY:
                                     self._confirm_invest_strategy(deadline)
-                                elif payload in (CWIMG.ENCOUNTER_NODE, CWIMG.REPLENISH_STAGE):
-                                    receipt = getattr(self, "_runtime_node_receipt", None)
-                                    logger.warning(f"[节点待确认] {payload} 收据={receipt}；缺少可靠选中态证据，只观察退场")
-                                    self._vision.capture_sample("node_confirmation_evidence_required",
-                                        {"node": str(payload), "receipt": receipt,
-                                         "required": "selected_state_and_enabled_confirmation"}, critical=True)
+                                elif payload == CWIMG.REPLENISH_STAGE:
+                                    self.handle_replenish_stage(None)
+                                    continue  # 确认或等待后重新观察，不重选卡片。
+                                elif payload == CWIMG.ENCOUNTER_NODE:
+                                    observe_pending_encounter(self)
                         logger.warning("[流程恢复] 节点输入已尝试，仅观察退场，不重复选择")
                         continue
                     if actions.get(payload, 0) >= 1 or self._last_selection_sent:
@@ -3519,7 +5625,6 @@ class CurrencyWars(Executable):
                     self._confirm_completed_battle("recovered_post_battle_node")
                     handlers = {CWIMG.ENCOUNTER_NODE: self.handle_encounter_node,
                         CWIMG.REPLENISH_STAGE: self.handle_replenish_stage,
-                        CWIMG.FORTUNE_TELLER: self._handle_fortune_teller_after_battle,
                         CWIMG.SELECT_INVEST_STRATEGY: self.handle_invest_strategy}
                     actions[payload] = 1
                     with self._page_navigation_scope(deadline):
@@ -3527,7 +5632,7 @@ class CurrencyWars(Executable):
             self._vision.capture_sample("runtime_recovery_no_progress",
                 {"evidence": "no_confirmed_preparation_or_terminal_after_bounded_recovery"}, critical=True)
             return False
-        except (ThreadStoppedError, InterruptedError):
+        except (ThreadStoppedError, InterruptedError, InvestmentNodeStalled):
             raise
         except Exception as recovery_error:
             logger.warning(f"[流程恢复] 未能完成：{recovery_error}")
@@ -3540,11 +5645,20 @@ class CurrencyWars(Executable):
                 value + elapsed if value is not None and value > recovery_started else value
                 for value in old_deadlines)
 
-    # Yukki：延迟续跑沿用本局收据，不重放旧输入。
     def _auto_resume_failed_flow(self, error):
         """重新启动当前页面恢复，保留对局、交易收据和同一战斗总计时。"""
+        if (isinstance(error, (PurchaseConfirmationRequired, InvestmentNodeStalled))
+                or active_investment_receipt(self) is not None):
+            return False
+        if self._expired_preparation_terminal():
+            logger.error("[自动续跑] 同一过期准备期无新增安全证据，不重放识别和运营")
+            return False
         while self._auto_resume_attempts < len(self.AUTO_RESUME_DELAYS):
             self._check_stop()
+            if self._has_pending_protagonist_event():
+                # 新定位的收据仍归事件处理。该次动作已经发送，通用延迟重试不能再接管。
+                return (self._protagonist_recovery_available()
+                        and self._recover_runtime_flow(error, self.FLOW_RECOVERY_ATTEMPTS + 1))
             clock = getattr(self, "_battle_wait_clock", None)
             if (self._pending_battle_id and clock is not None
                     and clock[0] == self._pending_battle_id
@@ -3592,6 +5706,79 @@ class CurrencyWars(Executable):
             raise RuntimeError("下一步按钮点击失败")
         return False
 
+    def _shopping_closed_event(self, round_label):
+        return shopping_closed_event(self._cycle_number, round_label)
+
+    def _record_preparation_shopping_closed(self):
+        if self._session_context_tracking and self._preparation_round is not None and not self._is_final_round():
+            if not self._record_checkpoint(confirmed_event=self._shopping_closed_event(self._preparation_round)):
+                raise RuntimeError("本轮购物结束记录保存失败，暂缓整备")
+
+    def _complete_preparation_shopping(self, first_preparation):
+        result = None
+        if not self._preparation_shopping_complete:
+            # 即使后续整备需要恢复，也不能用售款或新腾出的槽位再次采购。
+            self._preparation_shopping_complete = True
+            if (not first_preparation or self.opening_policy_config is not None
+                    or collection_plan(self) is not None
+                    or (self._read_preparation_round() is None or self._is_final_round())):
+                with self._timed("shopping"):
+                    result = self.shopping()
+                self._resume_shopping_after(result)
+
+        self._settle_preparation_shopping(result)
+        self._record_preparation_shopping_closed()
+
+    def _settle_preparation_shopping(self, result):
+        if (self._coin_shop_open is not False or (result is not None and result.reason in {
+                "shop_not_open", "final_round_page_unknown"})) and not self._set_shop_open(False):
+            self._fail_battle("shopping_shop_not_closed")
+        if not self._recover_purchase_accounting():
+            self._resume_shopping_after(ShoppingResult(ActionResult.INDETERMINATE,
+                reason=self._purchase_recheck_failure_reason()))
+            if not self._recover_purchase_accounting():
+                raise PurchaseRosterConfirmationRequired("购后库存与采购收据未能核对")
+
+    def _prepare_roster_and_sell(self):
+        with self._timed("preparation_confirmation"):
+            if self._is_final_round() and self._final_purchase_names:
+                self._finish_final_purchases()
+            prepared = self.prepare_for_battle()
+        if prepared.state == Readiness.BLOCKED:
+            self._fail_battle("preparation_" + prepared.reason)
+        sale = SellResult(ActionResult.CONFIRMED, reason="no_pre_battle_sales")
+        if not self._preparation_budget_spent() and self._needs_pre_battle_cleanup():
+            with self._timed("selling"):
+                sale = self.sell_character()
+            if sale.attempted and sale.result != ActionResult.CONFIRMED:
+                if self._confirmed_final_shop_round() and self._final_shop_state is not None:
+                    raise PurchaseConfirmationRequired("终局出售动作未确认，保留原操作记录：" + sale.reason)
+                raise RuntimeError("出战前出售动作未确认：" + sale.reason)
+            if sale.confirmed:
+                logger.info(f"[出战前余牌清理] 已确认出售={sale.confirmed}")
+        return sale
+
+    def _prepare_round_economy(self, first_preparation):
+        overflow_closed = getattr(self, "_shopping_closed_during_unknown_overflow", False)
+        if overflow_closed:
+            self._shopping_closed_during_unknown_overflow = False
+            if self._preparation_round is None:
+                self._round_read_attempts = 0
+                self._read_preparation_round()
+        if not self._preparation_shopping_complete or self._final_shop_state is not None:
+            self._read_preparation_round()
+        if self._confirmed_final_shop_round():
+            if overflow_closed:
+                self._preparation_shopping_complete = False
+            return self._complete_final_preparation()
+        if self._final_shop_state is not None:
+            self._settle_preparation_shopping(None)
+            return self._prepare_roster_and_sell()
+        self._complete_preparation_shopping(first_preparation)
+        if self._confirmed_final_shop_round() and self._final_shop_state is not None:
+            return self._complete_final_preparation()
+        return self._prepare_roster_and_sell()
+
     def game_loop(self):
         first_preparation = self._confirmed_battle_count == 0
         recovery_attempts = (getattr(self, "_flow_recovery_attempts", 0)
@@ -3608,10 +5795,36 @@ class CurrencyWars(Executable):
                     self._check_stop()
                     resuming_preparation = self._preparation_deadline is not None
                     self._begin_preparation()
-                    self._reward_fast_active = bool(self.reward_fast_rounds
+                    aura_recovery = self._recover_protagonist_aura_guide()
+                    if aura_recovery is not None:
+                        self._crystal_board_handoff = None  # 应用攻略可能已经发送输入。
+                    if aura_recovery is False:
+                        self._fail_battle("protagonist_aura_guide_unconfirmed")
+                    crystal_handoff = self._active_crystal_handoff()
+                    tea_preparation = (self._read_tea_preparation_pair(capture_first=self._capture_crystal_preclose_frame)
+                        if crystal_handoff is not None and crystal_handoff.fold is not None
+                        else self._read_tea_preparation_pair())
+                    self._pause_for_manual_action()
+                    if tea_preparation is not None:
+                        self._check_tea_entry_actions()
+                    expired_recheck = (self._recover_expired_preparation()
+                        if tea_preparation is None and self._preparation_deadline is not None
+                        and time.monotonic() >= self._preparation_deadline else None)
+                    if expired_recheck is not None and expired_recheck.state == Readiness.BLOCKED:
+                        self._fail_battle("preparation_" + expired_recheck.reason)
+                    self._reward_fast_active = bool(tea_preparation is None and expired_recheck is None and self.reward_fast_rounds
                         and not self._placement_pending and self._pending_move is None
                         and is_reward_fast_round(self.reward_fast_rounds, self._read_preparation_round()))
-                    if self._reward_fast_active:
+                    if (tea_preparation is not None or expired_recheck is not None
+                            or self._reward_fast_active or self._preparation_rewards_collected):
+                        self._crystal_board_handoff = self._crystal_preclose_capture = None
+                    if tea_preparation is not None:
+                        sale = SellResult(ActionResult.CONFIRMED, reason="tea_event_board")
+                        logger.info(f"[幕后茶歇] 双帧确认回合={self._preparation_round} 等级={self._level_cache}，进入茶歇事件")
+                    elif expired_recheck is not None:
+                        # 原预算仍已耗尽。实际空槽收据和原有出战门槛共同决定能否进入战斗，已做过的运营操作不再执行。
+                        sale = SellResult(ActionResult.CONFIRMED, reason="expired_empty_recheck")
+                    elif self._reward_fast_active:
                         with self._timed("reward_fast_shopping"):
                             reward_shopping = self._reward_fast_shopping()
                         if reward_shopping.result != ActionResult.CONFIRMED:
@@ -3623,32 +5836,10 @@ class CurrencyWars(Executable):
                                 self.harvest_crystals()
                         else:
                             logger.info("[准备恢复] 本准备期已收集水晶，跳过重复收集")
-                        with self._timed("bench_scan"):
-                            # 奖励可能改变任意备战区槽位；准备阶段内，
-                            # 购买与移动已经标记其受影响证据。
-                            if self._bench_dirty or self._bench_observed_at is None:
-                                self.get_in_hand_area(True)
-                        self._complete_incremental_field_observation()
-                        if self._field_observed_at is None:
-                            with self._timed("field_full_scan"):
-                                self.refresh_character(equip=False)
-                        elif not resuming_preparation:
-                            # 60秒是逐槽检查点。局部复核已得到的新证据不因
-                            # 较旧的整场扫描时间而被重复读取；后台结构仍取新双帧。
-                            with self._timed("backend_layout_scan"):
-                                self.refresh_backend_character(equip=False)
-                            now = time.monotonic()
-                            due = {("on_field", i) for i in range(len(self.on_field_area))
-                                   if self._slot_needs_scan("on_field", i, now)}
-                            self._dirty_slots.update(due)
-                            logger.debug(f"[角色时效检查] 前台待补读={len(due)}，"
-                                         f"检查点={self.preparation_budget['field_refresh_seconds']}秒")
-                        if self._placement_pending and not self._resolve_pending_move():
-                            recovered = self.prepare_for_battle()
-                            if recovered.state == Readiness.BLOCKED:
-                                self._fail_battle("preparation_" + recovered.reason)
-                        with self._timed("dirty_field_scan"):
-                            self._refresh_dirty_field()
+                        fullscreen_observed = self._read_preparation_roster(resuming_preparation)
+                        if not fullscreen_observed:
+                            with self._timed("dirty_field_scan"):
+                                self._refresh_dirty_field()
                         if not self._layout_valid:
                             # 奖励会增加支援并移动整排后台；先重新建模，
                             # 再读取人口和选择攻略阶段。
@@ -3656,54 +5847,7 @@ class CurrencyWars(Executable):
                         self._empty_roster_needs_shop = False
                         self.handle_characters_updated()
                         self.update_max_team_size()
-                        with self._timed("placement"):
-                            self.place_character()
-                        with self._timed("selling"):
-                            sale = self.sell_character()
-                        if sale.attempted and sale.result != ActionResult.CONFIRMED:
-                            raise RuntimeError("出售动作未确认：" + sale.reason)
-                        # 开局保护也会在可用起手角色上场后，
-                        # 从自然出现的第一个商店购买目标。
-                        if (not first_preparation or self.opening_policy_config is not None
-                                or self._read_preparation_round() in (None, (3, 7))):
-                            shopping_passes = 0
-                            while True:
-                                with self._timed("shopping"):
-                                    shopping_result = self.shopping()
-                                if not self._resume_shopping_after(shopping_result):
-                                    break
-                                shopping_passes += 1
-                                # 最终回合恢复受证据恢复边界限制，
-                                # 绝不受攻略普通购物额度限制。
-                                if (self._preparation_round is not None and self._preparation_round != (3, 7)
-                                        and shopping_passes >= self.shopping_budget["actions"] + 1):
-                                    break
-                        with self._timed("preparation_confirmation"):
-                            prepared = self.prepare_for_battle()
-                        if prepared.state == Readiness.BLOCKED:
-                            self._fail_battle("preparation_" + prepared.reason)
-                        # 没有多余角色时，用缓存观测跳过本轮处理。
-                        if not self._preparation_budget_spent() and self._needs_pre_battle_cleanup():
-                            with self._timed("selling"):
-                                final_sale = self.sell_character()
-                            if final_sale.attempted and final_sale.result != ActionResult.CONFIRMED:
-                                raise RuntimeError("出战前出售动作未确认：" + final_sale.reason)
-                            sale = replace(final_sale, attempted=sale.attempted + final_sale.attempted,
-                                           confirmed=sale.confirmed + final_sale.confirmed)
-                            if final_sale.confirmed:
-                                logger.info(f"[出战前余牌清理] 已确认出售={final_sale.confirmed}")
-                            if self._preparation_round == (3, 7) and final_sale.confirmed:
-                                # 最终回合新获得的金币仍使用相同的
-                                # 累计购物限制与恢复处理来花费。
-                                while True:
-                                    with self._timed("shopping"):
-                                        shopping_result = self.shopping()
-                                    if not self._resume_shopping_after(shopping_result):
-                                        break
-                                with self._timed("preparation_confirmation"):
-                                    prepared = self.prepare_for_battle()
-                                if prepared.state == Readiness.BLOCKED:
-                                    self._fail_battle("preparation_" + prepared.reason)
+                        sale = self._prepare_round_economy(first_preparation)
                         if not self._preparation_budget_spent() and self._equipment_due():
                             with self._timed("equipment"):
                                 equipment_completed = self._process_equipment()
@@ -3728,8 +5872,12 @@ class CurrencyWars(Executable):
                             if prepared.state == Readiness.BLOCKED:
                                 self._fail_battle("preparation_" + prepared.reason)
                     self._record_checkpoint(phase="ready", pending_actions=[])
-                    completed = (self.battle(reward_fast=True) if self._reward_fast_active
-                                 else self.battle())
+                    self._expected_tea_preparation = tea_preparation
+                    try:
+                        completed = (self.battle(reward_fast=True) if self._reward_fast_active
+                                     else self.battle())
+                    finally:
+                        self._expected_tea_preparation = None
                     if not completed:
                         if self.is_game_over:
                             break
@@ -3749,6 +5897,8 @@ class CurrencyWars(Executable):
                 except (ThreadStoppedError, InterruptedError):
                     raise
                 except Exception as error:
+                    if isinstance(error, (PurchaseConfirmationRequired, InvestmentNodeStalled, SupplyUnconfirmed)):
+                        raise
                     if self._last_completed_battle_id != battle_before:
                         recovery_attempts = 0
                         self._flow_recovery_attempts = 0
@@ -3777,19 +5927,168 @@ class CurrencyWars(Executable):
                     # 带着相同待处理动作和额度重新进入页面检查。
                     # 仅到达准备页面不算进展。
         finally:
-            if self._session_store is not None and not self._session_store.checkpoint.finalized:
-                event = getattr(self.operator, "stop_event", None)
-                self._record_execution_stop("stopped" if not self.is_running
-                    or event is not None and event.is_set() else "error")
-            # 符合外层交接条件时必须保留完整收据；此清理块返回后，
-            # 旧任务不再执行任何界面输入。
-            if self._runtime_flow_failure is None:
+            event = getattr(self.operator, "stop_event", None)
+            self._record_execution_stop("stopped" if not self.is_running
+                or event is not None and event.is_set() else "error")
+            # 外层任务交接须能读取完整收据。旧任务退出 finally 后已没有待发的输入。
+            if self._runtime_flow_failure is None and not self._expired_preparation_terminal():
                 self.reset_character()
         return True
 
-    def refresh_character(self, equip=True, *, recover_layout=False):
+    def _recovery_backend_signature(self):
+        return (self._layout_revision, tuple(self.off_field_area),
+                tuple(id(obs) for obs in self._observations["off_field"]),
+                tuple(sorted(self._backend_support_slots)), tuple(self._backend_ordinary_slots),
+                tuple(sorted(self._backend_unknown_slots)))
+
+    def _remember_recovery_backend(self, same_preparation):
+        """只给实际恢复中刚读完的后台一次复用机会，时效仍由逐槽回执决定。"""
+        self._recovery_backend_reuse = dict(
+            signature=self._recovery_backend_signature(),
+            preparation_id=self._preparation_id if same_preparation else None,
+            awaiting_preparation=not same_preparation)
+
+    def _take_recovery_backend_reuse(self):
+        receipt, self._recovery_backend_reuse = self._recovery_backend_reuse, None
+        return bool(receipt is not None and not receipt["awaiting_preparation"]
+            and receipt["preparation_id"] == self._preparation_id
+            and self._backend_identity_ready() and self._pending_move is None
+            and not self._placement_pending and not self._purchase_pending_names
+            and receipt["signature"] == self._recovery_backend_signature())
+
+    def _read_preparation_roster(self, resuming_preparation):
+        fullscreen = fullscreen_board_enabled(self)
+        needs_bench = self._bench_dirty or self._bench_observed_at is None
+        if fullscreen:
+            if needs_bench:
+                self._open_supply_items()
+            self._complete_incremental_field_observation()
+            needs_field = self._field_observed_at is None
+            with self._timed("fullscreen_board_scan"):
+                if self._refresh_fullscreen_board(bench=needs_bench, field=needs_field,
+                        rear_due=not resuming_preparation):
+                    return True
+
+        with self._timed("bench_scan"):
+            # 奖励可能改变任意备战区槽位；购买与移动已经标记其受影响证据。
+            if self._bench_dirty or self._bench_observed_at is None:
+                if fullscreen:
+                    self.get_in_hand_area(True, collect_supply=False)
+                else:
+                    self.get_in_hand_area(True)
+        self._complete_incremental_field_observation()
+        if self._field_observed_at is None:
+            with self._timed("field_full_scan"):
+                options = {"fullscreen": False} if fullscreen else {}
+                self.refresh_character(equip=False,
+                    reuse_backend=self._take_recovery_backend_reuse(), **options)
+        elif not resuming_preparation:
+            # 局部复核保留实际逐槽读数时间。后台结构仍取新双帧。
+            with self._timed("backend_layout_scan"):
+                self.refresh_backend_character(equip=False)
+            now = time.monotonic()
+            due = {("on_field", i) for i in range(len(self.on_field_area))
+                   if self._slot_needs_scan("on_field", i, now)}
+            self._dirty_slots.update(due)
+            logger.debug(f"[角色时效检查] 前台待补读={len(due)}，"
+                         f"检查点={self.preparation_budget['field_refresh_seconds']}秒")
+        return False
+
+    def _refresh_fullscreen_board(self, *, bench=False, field=False, rear_due=False,
+                                  reuse_backend=False):
+        self._check_stop()
+        if not fullscreen_board_enabled(self):
+            return False
+        dirty_field = {key for key in self._dirty_slots if key[0] != "in_hand"}
+        if not (bench or field or rear_due or dirty_field):
+            return False
+
+        scan = BoardScan(self._feature_demo)
+        try:
+            with scan.measure("preparation"):
+                if not self._layout_valid:
+                    self.operator.move_to(0.5, 0.5)
+                    self.operator.sleep(0.2)
+                if (not self._set_shop_open(False, board_scan=scan)
+                        or not scan.confirmed_frames or not fullscreen_board_enabled(self)):
+                    return False
+            observed_at = time.monotonic()
+            with scan.measure("layout"):
+                if not self.refresh_backend_character(board_scan=scan):
+                    scan.reason = "layout_unconfirmed"
+                    return False
+
+            requested = {area: set() for area in BOARD_AREAS}
+            if bench:
+                requested["in_hand"].update(range(len(self.in_hand_area)))
+            for area in ("on_field", "off_field"):
+                requested[area].update(i for dirty_area, i in dirty_field if dirty_area == area
+                                       and i < len(self._observations[area]))
+            if field:
+                requested["on_field"].update(range(len(self.on_field_area)))
+            elif rear_due:
+                requested["on_field"].update(i for i in range(len(self.on_field_area))
+                                              if self._slot_needs_scan("on_field", i))
+            force_rear = field and not (reuse_backend and self._backend_identity_ready())
+            requested["off_field"].update(i for i in range(len(self.off_field_area))
+                if force_rear or self._slot_needs_scan("off_field", i))
+            requested["off_field"].difference_update(self._backend_support_slots)
+
+            try:
+                observations = scan.read(self, scan.layout, requested)
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                scan.reason = "board_read_" + type(error).__name__
+                logger.warning(f"[整盘识别] 恢复原流程：{error}")
+                return False
+            finally:
+                scan.confirmed_frames = ()
+                self._vision._authenticated_backend_frame_pair = ()
+                self._vision._bench_item_frames = []
+            if observations is None or not fullscreen_board_enabled(self):
+                return False
+            for index in self._backend_support_slots:
+                self._set_observation("off_field", self._observe_slot("off_field", index, True))
+
+            # 任一未决槽位打开详情前，先提交当前各槽的同帧收据。后续沿用原有逐槽读取。
+            scan.apply(self, observations, requested, observed_at)
+            self._fullscreen_board_fallback = scan
+            try:
+                for area in BOARD_AREAS:
+                    if not requested[area]:
+                        continue
+                    indices = set(scan.fallback[area])
+                    with scan.measure("fallback") if indices else nullcontext():
+                        self._get_character_in_area(getattr(self, area + "_area"),
+                            getattr(self, area + "_character"), True, count_stars=True,
+                            use_backup_ocr=area == "off_field", indices=indices)
+            finally:
+                self._fullscreen_board_fallback = None
+            if bench:
+                self._finish_in_hand_area()
+            if field:
+                self._finish_refresh_character(False)
+            else:
+                self._reconcile_placed()
+                self._confirm_main_c_fielded()
+                self._reconcile_purchase_pending()
+            return True
+        except (ThreadStoppedError, InterruptedError):
+            scan.reason = "interrupted"
+            raise
+        finally:
+            scan.confirmed_frames = ()
+            self._vision._authenticated_backend_frame_pair = ()
+            scan.emit(self)
+
+    def refresh_character(self, equip=True, *, recover_layout=False, reuse_backend=False, fullscreen=True):
         """刷新完整角色列表；局部布局恢复使用后台入口。"""
         self._check_stop()
+        if (fullscreen and not equip and not recover_layout
+                and self._refresh_fullscreen_board(field=True, reuse_backend=reuse_backend)):
+            return
         # 扫描前台前也须认证页面，否则概率弹窗
         # 可能使商店文本被误当成角色面板观测。
         if not self._set_shop_open(False):
@@ -3807,7 +6106,11 @@ class CurrencyWars(Executable):
         scan_equip = equip and self.equipment_interval_battles is None
         self.get_on_field_area(True, equip=scan_equip)
         self.refresh_backend_character(equip=scan_equip, recover_layout=recover_layout,
-                                       force_characters=True)
+                                       force_characters=not (reuse_backend and not scan_equip
+                                           and not recover_layout and self._backend_identity_ready()))
+        self._finish_refresh_character(equip)
+
+    def _finish_refresh_character(self, equip):
         if self._pending_move is None:
             self._placement_pending = False
         self._field_observed_at = time.monotonic()
@@ -3818,6 +6121,7 @@ class CurrencyWars(Executable):
 
     def _invalidate_backend_layout(self, reason):
         """撤销动作所需的后台证据，保留历史仅供重建定位。"""
+        self._recovery_backend_reuse = None
         self._layout_valid = False
         self._backend_layout_observed_at = None
         self._backend_identity_confirmed = False
@@ -3830,11 +6134,26 @@ class CurrencyWars(Executable):
             self._set_observation("off_field", SlotObservation(
                 i, SlotState.UNKNOWN, evidence=reason))
 
+    def _defer_backend_layout(self, reason):
+        """暂停动作权限但保留已确认的结构/身份；新布局通过认证后才重建。"""
+        if not self._confirmed_layout_positions:
+            self._invalidate_backend_layout(reason)
+            return
+        self._layout_valid = False
+        self._backend_layout_observed_at = None
+        self._recovery_backend_reuse = None
+        self._last_scan_completed["off_field"] = False
+        self._effective_targets_key = None
+        self._preparation_assessment_cache = None
+        self._formation_plan = ()
+        self._formation_plan_stage = None
+        logger.info(f"[布局待复核] 原因={reason}，保留已确认坐标和角色记录，暂停后台动作")
+
     def refresh_backend_character(self, equip=False, *, recover_layout=False,
-                                  force_characters=False):
+                                  force_characters=False, board_scan=None):
         """每次认证布局/支援双帧，普通身份仅补读失效、过期或显式全扫槽。"""
         self._check_stop()
-        if recover_layout or not self._layout_valid:
+        if board_scan is None and (recover_layout or not self._layout_valid):
             # 普通恢复与备用恢复都必须先认证准备页面；
             # 隐藏的商店不能成为布局候选。
             if not self._set_shop_open(False):
@@ -3845,9 +6164,16 @@ class CurrencyWars(Executable):
             self.operator.move_to(0.5, 0.5)
             self.operator.sleep(0.5 if recover_layout else 0.2)
         layout_observed_at = time.monotonic()
+        diagnostics = getattr(self, '_runtime_diagnostics', None)
+        if diagnostics is not None:
+            diagnostics.mark('backend_layout_enter', recover=recover_layout,
+                slots=len(self.off_field_area), round=self._preparation_round)
+        frame_source = {"frame_pair": board_scan.confirmed_frames} if board_scan is not None else {}
         layout = self._vision.read_backend_layout(
             self._confirmed_layout_positions if recover_layout else self.off_field_area,
-            recover=recover_layout)
+            recover=recover_layout, **frame_source)
+        if diagnostics is not None:
+            diagnostics.mark('backend_layout_exit', valid=layout.valid, reason=layout.reason)
         if layout.valid and not layout.geometry_valid:
             layout = replace(layout, valid=False, reason="layout_geometry_not_confirmed")
         initial_empty = {}
@@ -3866,9 +6192,7 @@ class CurrencyWars(Executable):
             # 恢复会把当前帧与近期锚点比较；提交布局变化时，
             # 也须相对于棋盘动作实际使用的坐标判断。
             # 坐标变化才重建整行；单槽身份变化不删除其他槽观测或延长读取时间。
-            changed = (len(layout.positions) != len(self.off_field_area) or
-                any(abs(a - b) > 0.002 for old, new in zip(self.off_field_area, layout.positions)
-                    for a, b in zip(old, new)))
+            changed = not backend_positions_match(self.off_field_area, layout.positions)
             if not changed:
                 reviews = getattr(self, "_backend_identity_review_receipts", {})
                 # 当前准备期内、仍有效的实际面板复核可继续解释通用角标。
@@ -3936,14 +6260,28 @@ class CurrencyWars(Executable):
             logger.info(f"[后台身份] 总槽位={len(layout.positions)} 支援={len(layout.protected_slots)} "
                         f"普通候选={len(layout.ordinary_slots)} 未知={sorted(self._backend_unknown_slots)} "
                         f"身份结构确认={self._backend_identity_confirmed}")
+            recovered_borders = self._vision.last_layout_diagnostics.get("layout_recovered_borders", [])
+            if recovered_borders:
+                logger.info(f"[布局补读] 分段边框候选已通过整行双帧确认，补读框={len(recovered_borders)}")
             if self._backend_unknown_slots:
                 logger.warning(f"[布局确认] 完整边框已确认，身份未知槽={sorted(self._backend_unknown_slots)}；"
                                "保留坐标并禁止操作，不推算NPC数量或空位")
                 self._vision.capture_layout_failure("backend_identity_partial")
         else:
-            logger.warning(f"[布局确认] 拒绝本帧候选，旧坐标等待复核：{layout.reason}")
+            details = self._vision.last_layout_diagnostics
+            logger.warning(f"[布局确认] 拒绝本帧候选，旧坐标等待复核：{layout.reason}；"
+                           f"候选框={details.get('layout_candidate_count')} "
+                           f"相邻间距={details.get('layout_gaps', [])}")
+            detector = details.get('layout_detector', {})
+            segments = detector.get('segments', {})
+            logger.warning(f"[边框恢复] 各阶段={detector.get('stages', {})} "
+                           f"锚点={segments.get('anchors')} 原因={segments.get('reason', '')} "
+                           f"逐槽={[(p.get('center'), p.get('reason'), p.get('hypothesis_count'), p.get('distinct_border_count')) for p in segments.get('probes', [])]}")
             self._vision.capture_layout_failure(layout.reason)
-            self._invalidate_backend_layout("layout_unconfirmed")
+            self._defer_backend_layout("layout_unconfirmed")
+        if board_scan is not None:
+            board_scan.layout = layout
+            return self._layout_valid
         if self._layout_valid:
             # 锁定支援由刚完成的布局双帧提供证据，无须打开普通角色面板。
             for index in self._backend_support_slots:
@@ -3955,7 +6293,7 @@ class CurrencyWars(Executable):
             if indices:
                 self.get_off_field_area(True, equip=equip and self.equipment_interval_battles is None,
                                         indices=indices)
-            logger.debug(f"[后台增量识别] 普通槽待读={len(indices)}，支援已重新双帧认证")
+            logger.debug(f"[后台增量识别] 普通槽待读={len(indices)}，当前布局可用={self._layout_valid}")
         self._reconcile_placed()
         self._confirm_main_c_fielded()
         return self._layout_valid
@@ -3966,7 +6304,7 @@ class CurrencyWars(Executable):
         eligible = set(allowed_order(self.equipment_config,
             self.strategy_characters.keys() | role_names, self._preparation_round))
         return any(o.state == SlotState.KNOWN and o.character is not None
-                   and not o.character.is_locked and not o.character.is_npc and o.character.name in eligible
+                   and not o.character.is_locked and not o.character.is_npc and not getattr(o.character, "is_hidden", False) and o.character.name in eligible
                    and self._equipment_checked.get(o.character.name) != self._equipment_signature(o)
                    for area in ("on_field", "off_field") for i, o in enumerate(self._observations[area]))
 
@@ -3981,6 +6319,8 @@ class CurrencyWars(Executable):
         logger.debug(f"[装备资源] 版本={self._equipment_resource_revision} 原因={reason}")
 
     def _process_equipment(self):
+        if self._manual_equipment_locked():
+            return False  # 交接后沿用用户设置的星徽位置。
         throttled = self.equipment_interval_battles is not None
         if throttled and not self._equipment_due():
             self._equipment_metrics["skipped"] += 1
@@ -4050,6 +6390,8 @@ class CurrencyWars(Executable):
                         f"unconfirmed={self._equipment_metrics['unconfirmed']} seconds={time.monotonic() - started:.2f}")
 
     def _equip_observation(self, area, index, obs):
+        if self._manual_equipment_locked():
+            return
         if self.equipment_interval_battles is not None and not self._equipment_batch_running:
             return
         if self._preparation_deadline is not None and time.monotonic() >= self._preparation_deadline:
@@ -4059,7 +6401,7 @@ class CurrencyWars(Executable):
         char = obs.character
         roles = ({p.name for providers in self.formation_config.roles.values() for p in providers}
                  if self.formation_config is not None else set())
-        if char.is_locked or char.is_npc or char.name not in self.strategy_characters.keys() | roles:
+        if char.is_locked or char.is_npc or getattr(char, "is_hidden", False) or char.name not in self.strategy_characters.keys() | roles:
             return
         if char.name not in allowed_order(self.equipment_config, [char.name], self._preparation_round):
             return
@@ -4072,13 +6414,16 @@ class CurrencyWars(Executable):
         self._equipment_attempts[key] = self._equipment_attempts.get(key, 0) + 1
         self._check_stop()
         status = "unconfirmed"
-        if not self.operator.click_point(*getattr(self, area + "_area")[index], after_sleep=0.2, trace=False):
+        if not self._open_character_detail(getattr(self, area + "_area")[index]):
             return
         try:
-            recommend = self.operator.locate(CWIMG.EQUIPMENT_RECOMMEND)
+            # 点击 v2.25 固定推荐控件前，详情面板仍须确认是预期角色。
+            identified = self._detail_identity()
+            if identified is None or identified.name != char.name:
+                return
             if self._preparation_deadline is not None and time.monotonic() >= self._preparation_deadline:
                 return
-            if recommend is not None and self.operator.click_box(recommend, after_sleep=1):
+            if self.operator.click_point(.77, .75, after_sleep=.5, trace=False):
                 _, box = self.operator.locate_any([CWIMG.EQUIP, CWIMG.SYNTHESIS], confidence=0.8)
                 if self._preparation_deadline is not None and time.monotonic() >= self._preparation_deadline:
                     return
@@ -4089,7 +6434,7 @@ class CurrencyWars(Executable):
                     status = "input_completed"
         finally:
             self._check_stop()
-            self.operator.click_point(0.5, 0.5, trace=False)
+            self._close_character_detail()
         if status == "unconfirmed":
             self._equipment_metrics["unconfirmed"] += 1
         logger.debug(f"[装备检查] {char.name} 资源版本={self._equipment_resource_revision} 状态={status}")
@@ -4180,15 +6525,21 @@ class CurrencyWars(Executable):
         self._last_coins_read = observation.value
         return self._last_coins_read
 
-    # ssyb：费用来自当前界面观测，不能由消费结果反推。
     def _read_action_cost(self, action):
-        """输入前读取展开商店内经验或刷新按钮的实际费用。"""
-        if action in self._coin_action_costs:
-            return self._coin_action_costs[action]
+        """可靠按钮费用优先；读不到时按 S1 默认费用预算，不把默认值当 OCR 证据。"""
+        if action not in ("experience", "refresh"):
+            raise ValueError("未知商店费用动作")
         default = self.SHOP_EXPERIENCE_COST if action == "experience" else self.SHOP_REFRESH_COST
         if self._coin_shop_open is not True:
             # 价格按钮只在展开商店中可用；不能读取同坐标下的棋盘或角色。
+            self._coin_action_costs.pop(action, None)
             return default
+        cached = self._coin_action_costs.get(action)
+        evidence = getattr(self, "_coin_action_cost_observations", {}).get(action)
+        if (type(cached) is int and cached >= 0 and evidence is not None
+                and evidence.reliable is True and evidence.cost == cached):
+            return cached
+        self._coin_action_costs.pop(action, None)
         # 余额上方是利息预估，不能据此推断免费刷新。
         roi = EXPERIENCE_COST_ROI if action == "experience" else REFRESH_COST_ROI
         frame = self._capture_page_frame()
@@ -4223,29 +6574,54 @@ class CurrencyWars(Executable):
                     round(roi[3]*height)-round(roi[1]*height))
             source += ":ocr_new_frame"
         self._check_stop()
+        # 恢复 S1 的付费默认值，但不将默认值缓存为可靠读数。免费动作仍须明确读到可靠的零费用。
         reading = select_action_cost(rows, action=action, default_cost=default,
                                      roi_size=size, source=source)
+        if (same_frame and not reading.reliable and reading.observation.candidates
+                and all(candidate.issues and set(candidate.issues) <= {"box_at_crop_boundary"}
+                        for candidate in reading.observation.candidates)):
+            # S2 小按钮可能把检测框铺满裁剪。只补取同一原帧外围像素，
+            # 不补白、不移除边界规则，也不接受扩框后变成另一价格的结果。
+            try:
+                bounds = tuple(round(value * (width if index % 2 == 0 else height))
+                               for index, value in enumerate(roi))
+                expanded = (max(0, bounds[0] - 6), max(0, bounds[1] - 6),
+                            min(width, bounds[2] + 6), min(height, bounds[3] + 6))
+                recovered_image = frame.crop(expanded).convert("RGB")
+                recovered_rows = self._vision._engine_ocr(recovered_image, minimum_confidence=0.0)
+                recovered_rows, _ = ground_coin_rows(recovered_rows, recovered_image, kind="action_cost")
+                recovered = select_action_cost(recovered_rows, action=action, default_cost=default,
+                    roi_size=recovered_image.size, source=source + ":expanded_source_pixels")
+                original_values = {candidate.value for candidate in reading.observation.candidates}
+                if recovered.reliable and original_values == {recovered.cost}:
+                    reading = recovered
+                    source = reading.observation.source
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                logger.debug(f"[费用识别] 原帧扩框未确认：{type(error).__name__}")
         if not hasattr(self, "_coin_action_cost_observations"):
             self._coin_action_cost_observations = {}
         self._coin_action_cost_observations[action] = reading
-        if reading.reliable:
+        if reading.reliable and type(reading.cost) is int and reading.cost >= 0:
             self._coin_action_costs[action] = reading.cost
             logger.info(f"[费用识别] action={action} fee={reading.cost} "
                 f"来源={source} 原因={reading.reason} 证据={reading.observation.candidates}")
-        else:
-            logger.debug(f"[费用识别] action={action} fee={reading.cost} "
-                f"原因={reading.reason} 证据={reading.observation.candidates}；使用默认预算")
+            return reading.cost
+        logger.debug(f"[费用识别] action={action} fee={reading.cost} "
+            f"原因={reading.reason} 证据={reading.observation.candidates}；使用 S1 默认预算，非实际价格证据")
         return reading.cost
 
-    def _experience_progress_before_input(self, level):
+    def _experience_progress_at_level(self, level):
         raw = getattr(self._last_level_read, "raw_text", "")
-        progress = parse_experience_progress(raw, level=level) if raw else None
+        progress = parse_experience_progress(raw, level=level) if parse_experience_cap(raw, level=level) is False else None
         if progress is None:
             progress = self._read_experience_progress(level, recognize_cap=True)
         return progress
 
     def _experience_context_key(self, level):
-        # 该凭据只由终局同一次决策传给首次 F；中间路径只有只读费用检查。
+        # 该凭据只由终局同一次决策传给首批 F；中间路径只有只读检查。
         # F、等级失效和面板认证入口递增版本；角色事件改变快照版本。
         # 凭据不保存为会话缓存，不允许跨另一动作或另一次决策传递。
         return (level, self._experience_input_revision, self._coin_shop_open,
@@ -4255,12 +6631,24 @@ class CurrencyWars(Executable):
     def _get_character_in_area(self, areas, target_character_list, force=False,
                                equip=False, count_stars=False, use_backup_ocr=False,
                                indices=None):
+        demo = getattr(self, "_feature_demo", None)
+        if demo is None or getattr(demo, "mode", None) == "fullscreen":
+            return self._read_character_area(areas, target_character_list, force, equip,
+                                             count_stars, use_backup_ocr, indices)
+        with demo.detail_batch(self, self._area_name(target_character_list), tuple(areas)):
+            return self._read_character_area(areas, target_character_list, force, equip,
+                                             count_stars, use_backup_ocr, indices)
+
+    def _read_character_area(self, areas, target_character_list, force, equip, count_stars,
+                             use_backup_ocr, indices):
         area_type = self._area_name(target_character_list)
         self._last_scan_completed[area_type] = True
         for index in range(len(areas)):
             if indices is not None and index not in indices:
                 continue
             self._check_stop()
+            if area_type == "off_field" and not self._layout_valid:
+                break
             old = self._observations[area_type][index]
             if not force and old.state == SlotState.KNOWN:
                 continue
@@ -4273,6 +6661,8 @@ class CurrencyWars(Executable):
                 if obs is None:
                     obs = self._observe_slot(area_type, index, count_stars, use_backup_ocr)
                 self._set_observation(area_type, obs)
+                if obs.evidence == "backend_ordinary_panel_review":
+                    self._collect_verified_inventory_details((area_type, index, obs))
                 if obs.state != SlotState.KNOWN or not equip:
                     continue
                 self._equip_observation(area_type, index, obs)
@@ -4282,7 +6672,7 @@ class CurrencyWars(Executable):
                 self._set_observation(area_type, SlotObservation(
                     index, SlotState.UNKNOWN, evidence="observation_error"))
                 logger.warning(f"角色识别失败 {area_type}[{index}]: {error}")
-        self._last_scan_completed[area_type] = all(
+        self._last_scan_completed[area_type] = (area_type != "off_field" or self._layout_valid) and all(
             observation_identity(obs) is not None and (
                 not count_stars or obs.state != SlotState.KNOWN or obs.character.is_npc
                 or type(obs.stars) is int and 1 <= obs.stars <= 3)
@@ -4307,16 +6697,26 @@ class CurrencyWars(Executable):
                 observed_at = time.monotonic()
                 values = self._vision.read_empty_slots("off_field", positions)
                 reasons = getattr(self._vision, "last_empty_slot_reasons", {})
-                if any(reasons.get(i) == "dynamic_layout_changed" for i in positions):
+                unresolved = {i: reasons.get(i, "missing_result") for i in positions
+                              if values.get(i) is not True}
+                logger.info(f"[后台批量空槽] 已确认空槽={sorted(i for i, empty in values.items() if empty is True)} "
+                            f"待逐槽识别={unresolved}")
+                layout_changed = any(reasons.get(i) == "dynamic_layout_changed" for i in positions)
+                layout_unreadable = any(reasons.get(i) == "dynamic_layout_unreadable" for i in positions)
+                if layout_changed or layout_unreadable:
                     self._last_scan_completed["off_field"] = False
-                    self._invalidate_backend_layout("dynamic_layout_changed")
-                    if not getattr(self, "_backend_auto_rebuild_active", False):
-                        logger.info("[后台动态恢复] 新帧数量或坐标变化，自动重建完整后台并重新确认人口")
+                    self._dirty_slots.update(("off_field", i) for i in positions)
+                    self._defer_backend_layout("dynamic_layout_changed" if layout_changed else "dynamic_layout_unreadable")
+                    if layout_changed and not getattr(self, "_backend_auto_rebuild_active", False):
+                        logger.info("[后台动态恢复] 连续两帧完整布局显示变化，重新认证支援和人口后提交新布局")
                         self._backend_auto_rebuild_active = True
                         try:
                             self.refresh_backend_character(equip=False, recover_layout=True)
                         finally:
                             self._backend_auto_rebuild_active = False
+                    elif layout_unreadable:
+                        logger.info("[后台暂缓] 本次最多四帧未形成连续稳定证据，交由原整备额度只读复核；"
+                                    f"最近两帧={getattr(self._vision, 'last_dynamic_layout_frames', [])}")
                     return
                 for i, empty in values.items():
                     if i in positions and empty is True:
@@ -4328,7 +6728,9 @@ class CurrencyWars(Executable):
                 raise
             except Exception as error:
                 self._vision._failure(error)
-                logger.debug(f"[后台空位] 批量读取未确认，继续逐槽识别：{type(error).__name__}")
+                self._defer_backend_layout("dynamic_layout_unreadable")
+                logger.warning(f"[后台空位] 批量读取异常，暂停后台操作等待复核：{type(error).__name__}")
+                return
         self._backend_scan_overrides = overrides
         try:
             self._get_character_in_area(self.off_field_area, self.off_field_character, force,
@@ -4337,9 +6739,9 @@ class CurrencyWars(Executable):
             self._backend_scan_overrides = None
         self._reconcile_placed()
 
-    def get_on_field_area(self, force=False, equip=False):
+    def get_on_field_area(self, force=False, equip=False, *, indices=None):
         self._get_character_in_area(self.on_field_area, self.on_field_character, force,
-                                    equip, True)
+                                    equip, True, indices=indices)
         self._reconcile_placed()
 
     def _supply_pause(self, seconds):
@@ -4353,9 +6755,10 @@ class CurrencyWars(Executable):
         self._check_stop()
 
     def _fail_supply(self, reason):
-        sample = self._vision.capture_sample(reason, {"evidence": "supply_reward_not_confirmed"})
+        sample = self._vision.capture_sample(reason, {"evidence": "supply_reward_not_confirmed"},
+                                             critical=True, frame=self._supply_raw_frame)
         logger.error(f"[补给箱] {reason}，停止本次任务，避免重复开启或误点角色；截图={sample}")
-        raise RuntimeError(f"补给箱未完成：{reason}")
+        raise SupplyUnconfirmed(f"补给箱未完成：{reason}")
 
     def _press_supply_open(self, target):
         # 保留原始按下与松开输入路径；失败时始终释放。
@@ -4372,21 +6775,49 @@ class CurrencyWars(Executable):
             if not released:
                 self._release_pointer_unconditionally()
 
-    def _read_supply_frame(self):
-        self._check_stop()
+    def _supply_input(self, act, failure, *args, **kwargs):
+        # 驱动可能在输入已经送达后抛错。保留本地收据，避免把该异常交给整局恢复。
         try:
-            image = self.operator.screenshot().convert("RGB")
+            return act(*args, **kwargs)
+        except (ThreadStoppedError, InterruptedError):
+            raise
+        except Exception as error:
+            logger.debug(f"[补给箱] 输入送达未知，原因={failure} 异常={type(error).__name__}")
+            self._fail_supply(failure)
+
+    def _read_supply_frame(self, image=None):
+        self._check_stop()
+        self._supply_unknown_choice = self._supply_unknown_frame = None
+        try:
+            image = self._capture_page_frame() if image is None else image
+            self._supply_raw_frame = image
+            if image is None or image.size != (self.operator.window_context.width,
+                                               self.operator.window_context.height):
+                return None
+            if image.mode != "RGB":
+                image = image.convert("RGB")
             width, height = image.size
             crop = image.crop((round(width * 0.08), round(height * 0.05),
                                round(width * 0.92), round(height * 0.65)))
+            # 先在同一帧验证标题和指引文字。标题偏低或卡片布局不熟悉时，沿用原扫描。
+            prompt = self._supply_header_prompt(image)
+            if prompt:
+                self._check_stop()
+                return crop, prompt
             result = self._vision._engine_ocr(crop)
             if result is None:
                 return None  # OCR 失败不能证明弹窗已关闭。
-            text = "".join(str(item[1]) for item in result
-                           if isinstance(item, (tuple, list)) and len(item) >= 2)
-            text = re.sub(r"\s+", "", text)
-            prompt = text if (any(word in text for word in ("选择", "挑选"))
-                              and any(word in text for word in ("装备", "武器", "武装箱", "角色", "专家"))) else ""
+            prompt = self._supply_prompt_text(result)
+            # 总是优先调用原有标题识别。普通奖励、购物和战斗不需要几何兜底。
+            if not prompt and (self._supply_fallback_allowed or self._supply_unknown_pending is not None):
+                unknown = detect_unknown_supply_choice(image, result)
+                if unknown is not None:
+                    self._supply_unknown_choice, self._supply_unknown_frame = unknown, image
+                    prompt = "unknown_supply:" + unknown.instruction
+                elif (self._supply_unknown_pending is not None
+                        and self._supply_unknown_pending.get("allow_geometry_confirmation")
+                        and unknown_supply_modal_visible(image)):
+                    prompt = "unknown_supply:pending_modal"
             self._check_stop()
             return crop, prompt
         except ThreadStoppedError:
@@ -4396,57 +6827,191 @@ class CurrencyWars(Executable):
             logger.debug(f"[补给箱] 奖励页面读取失败：{type(error).__name__}")
             return None
 
+    def _supply_header_prompt(self, image):
+        width, height = image.size
+        header = image.crop((round(width * .18), round(height * .025),
+                             round(width * .89), round(height * .16)))
+        rows = self._vision._engine_ocr(header)
+        return None if rows is None else self._supply_prompt_text(rows)
+
     @staticmethod
-    def _supply_target_frame(frame):
+    def _supply_prompt_text(results):
+        """选择指令与奖励名须属于同一文字块，不能拼接两侧 HUD 标签。"""
+        rows = []
+        for row in results:
+            if not isinstance(row, (list, tuple)) or len(row) < 2:
+                continue
+            text = re.sub(r"\s+", "", str(row[1]))
+            if "难度" in text or "装备追踪" in text:
+                continue
+            try:
+                points = row[0].tolist() if hasattr(row[0], "tolist") else row[0]
+                box = (min(p[0] for p in points), min(p[1] for p in points),
+                       max(p[0] for p in points), max(p[1] for p in points))
+            except (TypeError, ValueError, IndexError):
+                box = None
+            rows.append((text, box))
+        rewards = ("装备", "武器", "武装箱", "角色", "专家", "聘用书", "星徽秘典")
+        # 武装箱、聘用书和星徽秘典会把标题与“请选择”分行显示；
+        # 部分旧 OCR 没有几何框，完整奖励标题和指令仍可共同认证。
+        title = next((text for text, _ in rows
+                      if text.endswith(("武装箱", "聘用书", "星徽秘典")) and len(text) <= 16), "")
+        instruction = next((text for text, _ in rows
+                            if text.startswith(("请选择", "请挑选"))), "")
+        if title and instruction:
+            return title + instruction
+        for text, box in rows:
+            if not any(word in text for word in ("选择", "挑选")):
+                continue
+            if any(word in text for word in rewards):
+                return text
+            if box is None:
+                continue
+            for other, target in rows:
+                if target is None or not any(word in other for word in rewards):
+                    continue
+                height = max(1, box[3] - box[1], target[3] - target[1])
+                overlap = min(box[2], target[2]) - max(box[0], target[0])
+                below = overlap > 0 and (0 <= target[1] - box[3] <= 2 * height
+                    or 0 <= box[1] - target[3] <= 2 * height)
+                same_row = abs((box[1] + box[3]) - (target[1] + target[3])) <= height
+                adjacent = (0 <= target[0] - box[2] <= 2 * height
+                            or 0 <= box[0] - target[2] <= 2 * height)
+                if below or same_row and adjacent:
+                    return text + other
+        return ""
+
+    @staticmethod
+    def _supply_target_frame(frame, unknown=None):
         # 选择点击周围的游戏区域为 (0.73, 0.13) 到 (0.87, 0.40)。
         # 输入帧已裁剪为 (0.08, 0.05) 到 (0.92, 0.65)。
         width, height = frame.size
+        if unknown is not None:
+            x0, y0, x1, y1 = unknown.cards[-1]
+            return frame.crop((round(width * (x0 - .08) / .84),
+                               round(height * (y0 - .05) / .60),
+                               round(width * (x1 - .08) / .84),
+                               round(height * (y1 - .05) / .60)))
         return frame.crop((round(width * (0.73 - 0.08) / 0.84),
                            round(height * (0.13 - 0.05) / 0.60),
                            round(width * (0.87 - 0.08) / 0.84),
                            round(height * (0.40 - 0.05) / 0.60)))
 
     def _wait_supply_choice(self):
+        self._supply_fallback_allowed = True
+        self._supply_selected_unknown = None
+        try:
+            return self._wait_supply_choice_impl()
+        finally:
+            self._supply_fallback_allowed = False
+
+    def _wait_supply_choice_impl(self):
         deadline = time.monotonic() + self.ENTRY_TRANSITION_TIMEOUT
         last_frame, last_prompt, stable, stable_since = None, "", 0, None
+        last_unknown = last_raw = None
         self._supply_pause(2.0)
         while True:
             self._check_stop()
             if time.monotonic() >= deadline:
                 break
             observed = self._read_supply_frame()
-            if observed is not None:
+            raw = self._supply_raw_frame
+            if observed is not None and raw is not None and raw is not last_raw:
                 frame, prompt = observed
+                unknown = self._supply_unknown_choice
                 if prompt:
                     unchanged = (last_frame is not None and prompt == last_prompt
+                                 and ((unknown is None and last_unknown is None)
+                                      or same_unknown_supply_choice(last_unknown, unknown))
                                  and image_distance(frame, last_frame) <= 0.02
-                                 and image_distance(self._supply_target_frame(frame),
-                                                    self._supply_target_frame(last_frame)) <= 0.008)
+                                 and image_distance(self._supply_target_frame(frame, unknown),
+                                                    self._supply_target_frame(last_frame, last_unknown)) <= 0.008)
                     if unchanged:
                         stable += 1
                     else:
                         stable, stable_since = 1, time.monotonic()
-                    last_frame, last_prompt = frame, prompt
+                    last_frame, last_prompt, last_raw = frame, prompt, raw
+                    last_unknown = unknown
                     if stable >= 2 and time.monotonic() - stable_since >= 1.2:
+                        self._supply_selected_unknown = unknown
                         logger.info("[补给箱] 奖励提示及点击区域已持续稳定，准备选择")
                         return frame, prompt
                 else:
                     last_frame, last_prompt, stable, stable_since = None, "", 0, None
+                    last_unknown = None
             else:
                 last_frame, last_prompt, stable, stable_since = None, "", 0, None
+                last_unknown = None
             self._supply_pause(0.35)
-        self._fail_supply("supply_choice_timeout")
+        return None
+
+    @staticmethod
+    def _supply_source_pixels(frame, target):
+        # 证据应包含 OPEN 上方的道具图，避免只认共用文字。
+        x, y = target.center
+        half_width = round(frame.width * .025)
+        return frame.crop((x - half_width, y - round(frame.height * .09),
+                          x + half_width, y + round(frame.height * .02)))
+
+    def _supply_board_clear(self, frame, *, title_checked=False):
+        if (frame is None or shop_character_detail_present(frame)
+                or (supply_geometry_supported(frame) and unknown_supply_modal_visible(frame))):
+            return False
+        if any(self._locate_page_template(template, frame) is not None
+               for template in (IMG.ENSURE, IMG.ENSURE2, CWIMG.WITHDRAW_AND_SETTLE)):
+            return False
+        if not title_checked and self._supply_header_prompt(frame):
+            return False
+        return self._observe_page_frame(frame, full_navigation=False) == ("preparation", None)
+
+    def _recheck_supply_source(self, target, source_frame):
+        """在两张清晰的新棋盘帧上复核原道具来源。"""
+        if not supply_geometry_supported(source_frame):
+            return "unknown", None
+        previous_frame = previous_state = None
+        source_pixels = self._supply_source_pixels(source_frame, target)
+        # 中央奖励面板会挡住棋盘上方，即使触发源和下方整备控件看起来没有变化。
+        bounds = tuple(round(v * source_frame.size[i % 2])
+                       for i, v in enumerate((.23, .045, .89, .39)))
+        uncovered_board = source_frame.crop(bounds)
+        for _ in range(2):
+            frame = self._capture_page_frame()
+            if frame is None or frame is source_frame or frame is previous_frame:
+                return "unknown", None
+            observed = self._read_supply_frame(frame)
+            if (observed is None or observed[1] or not self._supply_board_clear(frame, title_checked=True)
+                    or image_distance(frame.crop(bounds), uncovered_board) > .045):
+                return "unknown", None
+            x, y = target.center
+            # 全局搜索到的 OPEN 可能来自下一个箱子。只在原槽位附近匹配，再核对道具图和按钮。
+            slot_bounds = (target.left - 12, target.top - 12,
+                           target.left + target.width + 12, target.top + target.height + 12)
+            local = self._locate_page_template(CWIMG.OPEN, frame.crop(slot_bounds))
+            found = (Box(local.left + slot_bounds[0], local.top + slot_bounds[1], local.width,
+                         local.height, source=CWIMG.OPEN) if local is not None else None)
+            state = "departed" if found is None else "same"
+            distance = image_distance(self._supply_source_pixels(frame, found or target), source_pixels)
+            if (found is not None and distance > .02) or (found is None and distance <= .045):
+                return "unknown", None
+            if previous_state is not None:
+                return (state, found) if state == previous_state else ("unknown", None)
+            previous_frame, previous_state = frame, state
+            self._supply_pause(.25)
+        return "unknown", None
 
     def _wait_supply_result(self, choice_frame):
         deadline = time.monotonic() + self.ENTRY_TRANSITION_TIMEOUT
-        last_frame, stable, confirmation_sent = None, 0, False
+        last_frame, last_raw, stable, confirmation_sent = None, None, 0, False
+        if self._supply_unknown_pending is not None:
+            confirmation_sent = self._supply_unknown_pending["confirmation_sent"]
         self._supply_pause(0.5)
         while True:
             self._check_stop()
             if time.monotonic() >= deadline:
                 break
             observed = self._read_supply_frame()
-            if observed is None:
+            raw = self._supply_raw_frame
+            if observed is None or raw is None or raw is last_raw:
                 last_frame, stable = None, 0
                 self._supply_pause(0.35)
                 continue
@@ -4454,15 +7019,16 @@ class CurrencyWars(Executable):
             if prompt:
                 last_frame, stable = None, 0
                 if not confirmation_sent:
-                    _, confirm = self.operator.locate_any(
-                        [CWIMG.CONFIRM_SELECTION, IMG.ENSURE2], trace=False)
+                    confirm = self._locate_page_template(IMG.ENSURE2, raw)
                     if confirm is not None:
                         confirmation_sent = True
-                        if not self.operator.click_box(confirm):
+                        if self._supply_unknown_pending is not None:
+                            self._supply_unknown_pending["confirmation_sent"] = True
+                        if not self._supply_input(self.operator.click_box, "supply_confirmation_click_failed", confirm):
                             self._fail_supply("supply_confirmation_click_failed")
                         logger.info("[补给箱] 已发送奖励确认，等待返回备战界面")
             elif (image_distance(frame, choice_frame) > 0.035
-                  and self.operator.locate(CWIMG.PREPARATION_STAGE, trace=False) is not None):
+                  and self._supply_board_clear(raw, title_checked=True)):
                 stable = (stable + 1 if last_frame is not None
                           and image_distance(frame, last_frame) <= 0.02 else 1)
                 last_frame = frame
@@ -4471,14 +7037,55 @@ class CurrencyWars(Executable):
                     return
             else:
                 last_frame, stable = None, 0
+            last_raw = raw
             self._supply_pause(0.35)
         self._fail_supply("supply_result_timeout")
 
+    def _finish_unknown_supply_choice(self):
+        pending = self._supply_unknown_pending
+        self._wait_supply_result(pending["frame"])
+        self._supply_unknown_pending = self._supply_selected_unknown = None
+        self._supply_unknown_choice = self._supply_unknown_frame = None
+        self._invalidate_equipment_resources("supply_reward")
+        self._invalidate_level()
+
+    def _select_unknown_supply_choice(self, choice_frame, unknown):
+        self._check_stop()
+        details = {"evidence": "stable_single_choice_and_complete_card_row",
+                   "text": list(unknown.text), "cards": list(unknown.cards),
+                   "choice_point": list(unknown.choice_point)}
+        try:
+            sample = self._vision.capture_sample("supply_unknown_choice", details,
+                                                  frame=self._supply_unknown_frame)
+        except ThreadStoppedError:
+            raise
+        except Exception as error:
+            sample = None
+            logger.warning(f"[未知奖励兜底] 诊断保存未完成：{type(error).__name__}")
+        logger.warning(f"[未知奖励兜底] 原规则未识别标题；提示={unknown.instruction!r} "
+                       f"选项数={len(unknown.cards)} 文字={unknown.text} "
+                       f"选择最右项={unknown.choice_point} 截图={sample}")
+        self._check_stop()
+        self._invalidate_roster_evidence("supply_reward_unknown")
+        # 发送前先消耗本次输入机会。页面恢复和串行交接只确认结果，不能用同一收据再次选择。
+        self._supply_unknown_pending = {"frame": choice_frame, "confirmation_sent": False,
+                                        "allow_geometry_confirmation": True}
+        if not self._supply_input(self.operator.click_point, "supply_choice_click_failed",
+                                  *unknown.choice_point, tag="补给箱：未知奖励选择最右项"):
+            self._fail_supply("supply_choice_click_failed")
+        self._finish_unknown_supply_choice()
+
     def _open_supply_items(self):
+        if self._supply_unknown_pending is not None:
+            self._finish_unknown_supply_choice()
         attempted_points = []
         for item in range(9):
             self._check_stop()
-            target = self.operator.locate(CWIMG.OPEN)
+            frame = self._capture_page_frame()
+            self._supply_raw_frame = frame
+            if frame is None:
+                self._fail_supply("supply_source_frame_missing")
+            target = self._locate_page_template(CWIMG.OPEN, frame)
             if target is None:
                 return
             point = target.center
@@ -4486,39 +7093,111 @@ class CurrencyWars(Executable):
                    for old in attempted_points):
                 self._fail_supply("supply_source_unchanged")
             attempted_points.append(point)
-            logger.info(f"[补给箱] 开启第{item + 1}件，位置={point}；完成前不重复点击")
-            if not self._press_supply_open(target):
-                self._fail_supply("supply_open_failed")
-            self.operator.move_to(0.96, 0.5)
-            choice_frame, _ = self._wait_supply_choice()
-            equipment_choice = self._read_equipment_choice()
+            if not self._supply_board_clear(frame):
+                self._fail_supply("supply_source_foreground_unconfirmed")
+            with self._timed("supply_choice"):
+                choice = self._open_supply_source(item, target, frame)
+            if choice is None:
+                continue
+            choice_frame, _ = choice
+            if self._supply_selected_unknown is not None:
+                self._select_unknown_supply_choice(choice_frame, self._supply_selected_unknown)
+                continue
+            equipment_choice = self._read_equipment_choice(self._supply_raw_frame)
             if self._equipment_choice_pending is not None or (
                     equipment_choice is not None and equipment_choice.present):
                 # 通用三选一卡片与旧补给默认坐标不同，使用真实卡框中心处理。
-                if not self._handle_equipment_choice(equipment_choice,
+                if not self._supply_input(self._handle_equipment_choice,
+                        "supply_equipment_choice_unconfirmed", equipment_choice,
                         time.monotonic() + self.ENTRY_TRANSITION_TIMEOUT):
                     self._fail_supply("supply_equipment_choice_unconfirmed")
                 continue
-            # 保留原有奖励偏好，但只有实际的装备或角色
-            # 选项可见且稳定后才能应用。
+            # 保留末项奖励偏好，装备、角色或星徽选项确认稳定后再点击。
             self._invalidate_roster_evidence("supply_reward_unknown")
-            if not self.operator.click_point(0.8, 0.25, tag="补给箱：选择已稳定的奖励"):
+            self._supply_unknown_pending = {"frame": choice_frame, "confirmation_sent": False}
+            if not self._supply_input(self.operator.click_point, "supply_choice_click_failed",
+                                      0.8, 0.25, tag="补给箱：选择已稳定的奖励"):
                 self._fail_supply("supply_choice_click_failed")
-            self._wait_supply_result(choice_frame)
-            self._invalidate_equipment_resources("supply_reward")
-            self._invalidate_level()
+            self._finish_unknown_supply_choice()
         if self.operator.locate(CWIMG.OPEN) is not None:
             self._fail_supply("supply_item_limit")
 
-    def _read_bench_empty_observations(self):
+    def _open_supply_source(self, item, target, source_frame):
+        source_target = target
+        waited_for_late_choice = False
+        for attempt in range(1, 6):
+            logger.info(f"[补给箱] 开启第{item + 1}件，位置={target.center}，本箱尝试={attempt}/5")
+            if not self._supply_input(self._press_supply_open, "supply_open_failed", target):
+                self._fail_supply("supply_open_failed")
+            self._supply_input(self.operator.move_to, "supply_pointer_move_failed", 0.96, 0.5)
+            choice = self._wait_supply_choice()
+            if choice is not None:
+                return choice
+            state, new_target = self._recheck_supply_source(source_target, source_frame)
+            logger.info(f"[补给箱] 选择等待超时后的局部复核，本箱尝试={attempt}/5 证据={state}")
+            if state == "unknown" and not waited_for_late_choice:
+                # 晚到的奖励可以凭自身证据处理，无需看到 OPEN。每个来源只可再开启一次只读观测窗口。
+                waited_for_late_choice = True
+                choice = self._wait_supply_choice()
+                if choice is not None:
+                    return choice
+                state, new_target = self._recheck_supply_source(source_target, source_frame)
+                logger.info(f"[补给箱] 延迟奖励窗口结束后的局部复核，证据={state}")
+            if state == "departed":
+                self._invalidate_roster_evidence("supply_reward_unknown")
+                self._invalidate_equipment_resources("supply_reward")
+                self._invalidate_level()
+                return None
+            if state != "same":
+                break
+            target = new_target
+        self._fail_supply("supply_choice_timeout")
+
+    def _read_bench_item_observations(self, positions, *, use_empty_frames=False, observed_at=None,
+                                     record_evidence=True):
+        """道具是已确认占位；不发输入，不授予空位或角色权限。"""
+        reader = getattr(self._vision, "read_bench_items", None)
+        if not positions or not callable(reader):
+            return {}
+        self._check_stop()
+        observed_at = time.monotonic() if observed_at is None else observed_at
+        try:
+            items = reader(positions, use_empty_frames=use_empty_frames)
+            self._check_stop()
+        except (ThreadStoppedError, InterruptedError):
+            raise
+        except Exception as error:
+            self._check_stop()
+            logger.debug(f"[备战席道具] 认证不可用，保留未知：{type(error).__name__}")
+            return {}
+        if not isinstance(items, dict):
+            return {}
+        observations = {}
+        for index, kind in items.items():
+            if (type(index) is not int or not 0 <= index < len(self.in_hand_area)
+                    or index not in positions or kind != BENCH_ITEM_KIND):
+                continue
+            self._observation_revision += 1
+            observation = SlotObservation(index, SlotState.ITEM, occupied=True,
+                evidence=BENCH_ITEM_EVIDENCE, revision=self._observation_revision, item_kind=kind)
+            if record_evidence:
+                self._record_slot_evidence("in_hand", observation, observed_at=observed_at)
+            observations[index] = observation
+            if self._observations["in_hand"][index].state != SlotState.ITEM:
+                logger.info(f"[备战席道具] 槽位={index} 类型={kind} 已双帧确认，保留占格")
+        return observations
+
+    def _read_bench_empty_observations(self, *, indices=None, record_evidence=True):
         """读取空位及不可用锁定槽位；两者均不代表存在角色。"""
         self._check_stop()
         reader = getattr(self._vision, "read_empty_slots", None)
         if not callable(reader):
             return {}
+        positions = self.in_hand_area if indices is None else {
+            index: self.in_hand_area[index] for index in indices}
         try:
             observed_at = time.monotonic()
-            empty = reader("in_hand", self.in_hand_area)
+            empty = reader("in_hand", positions)
             self._check_stop()
         except (ThreadStoppedError, InterruptedError):
             raise
@@ -4529,16 +7208,17 @@ class CurrencyWars(Executable):
         if not isinstance(empty, dict):
             return {}
         observations = {}
-        for index in range(len(self.in_hand_area)):
+        positions = dict(enumerate(positions)) if indices is None else positions
+        for index in positions:
             if empty.get(index) is True:
                 self._observation_revision += 1
                 observations[index] = SlotObservation(index, SlotState.EMPTY, occupied=False,
                     evidence="two_empty_frames", revision=self._observation_revision)
-                self._record_slot_evidence("in_hand", observations[index], observed_at=observed_at)
+                if record_evidence:
+                    self._record_slot_evidence("in_hand", observations[index], observed_at=observed_at)
+        unresolved = {index: point for index, point in positions.items() if index not in observations}
         locked_reader = getattr(self._vision, "read_locked_bench_slots", None)
-        if callable(locked_reader):
-            unresolved = {index: point for index, point in enumerate(self.in_hand_area)
-                          if index not in observations}
+        if unresolved and callable(locked_reader):
             locked_observed_at = time.monotonic()
             locked = locked_reader(unresolved)
             self._check_stop()
@@ -4547,7 +7227,11 @@ class CurrencyWars(Executable):
                     self._observation_revision += 1
                     observations[index] = SlotObservation(index, SlotState.LOCKED,
                         occupied=False, evidence="two_locked_frames", revision=self._observation_revision)
-                    self._record_slot_evidence("in_hand", observations[index], observed_at=locked_observed_at)
+                    if record_evidence:
+                        self._record_slot_evidence("in_hand", observations[index], observed_at=locked_observed_at)
+                    unresolved.pop(index)
+        observations.update(self._read_bench_item_observations(unresolved,
+            use_empty_frames=True, observed_at=observed_at, record_evidence=record_evidence))
         return observations
 
     def get_in_hand_area(self, force=False, *, collect_supply=True):
@@ -4566,6 +7250,9 @@ class CurrencyWars(Executable):
         finally:
             if owns_overrides:
                 self._bench_scan_overrides = None
+        self._finish_in_hand_area()
+
+    def _finish_in_hand_area(self):
         complete = self._last_scan_completed.get("in_hand", False)
         if complete:
             self._bench_observed_at = time.monotonic()
@@ -4574,7 +7261,8 @@ class CurrencyWars(Executable):
         if any(o.state == SlotState.EMPTY for o in self._observations["in_hand"]):
             self._bench_full = False
         locked_count = sum(o.state == SlotState.LOCKED for o in self._observations["in_hand"])
-        logger.info(f"备战席已识别 {self.in_hand_character_count}，锁定 {locked_count}，未知 {self.in_hand_unknown_count}")
+        item_count = sum(o.state == SlotState.ITEM for o in self._observations["in_hand"])
+        logger.info(f"备战席已识别 {self.in_hand_character_count}，锁定 {locked_count}，道具 {item_count}，未知 {self.in_hand_unknown_count}")
 
     def _read_equipment_choice(self, frame=None):
         """只使用同一张新鲜帧认证通用装备三选一的标题与实际卡框。"""
@@ -4592,7 +7280,8 @@ class CurrencyWars(Executable):
             if geometry is None:
                 return None
             cards, partial = geometry
-            if not cards and not partial and self._equipment_choice_pending is None:
+            if (not cards and not partial and self._equipment_choice_pending is None
+                    and self._locate_page_template(CWIMG.SELECT_EQUIPMENT, frame) is None):
                 return EquipmentChoiceObservation(False, False, (), None, "equipment_no_three_cards")
             title_roi = tuple(round(value * window[index % 2])
                               for index, value in enumerate(EQUIPMENT_CHOICE_TITLE_ROI))
@@ -4610,7 +7299,7 @@ class CurrencyWars(Executable):
                                                    "equipment_ocr_failed_with_pending_modal")
             return None
 
-    def _handle_equipment_choice(self, first, deadline):
+    def _handle_equipment_choice(self, first, deadline, *, observe_departure=True, before_input=None):
         """只选择稳定的真实卡片一次，并等待弹窗消失和底层准备页面重新认证。"""
         self._check_stop()
         deadline = self._page_navigation_limit(self.EVENT_TRANSITION_TIMEOUT, deadline)
@@ -4626,11 +7315,17 @@ class CurrencyWars(Executable):
             if not same_equipment_choice(first, second) or time.monotonic() >= deadline:
                 return False
             # 点击可能已生效但其返回值或后续识别失败，因此输入前就保留待确认状态。
+            if before_input is not None:
+                before_input()
+                self._check_page_navigation_deadline(deadline)
             self._equipment_choice_pending = second
-            if not self.operator.click_point(*second.choice_point, after_sleep=0.2,
-                    tag="装备三选一：选择已认证的最右卡片"):
+            sent = self.operator.click_point(*second.choice_point, after_sleep=0.2,
+                tag="装备三选一：选择已认证的最右卡片")
+            if not sent:
                 return False
             logger.info(f"[装备三选一] 已发送最右卡片选择，位置={second.choice_point}；等待页面确认")
+        if not observe_departure:
+            return True
         confirmed, previous_state = 0, None
         for _ in range(30):
             self._check_stop()
@@ -4654,7 +7349,6 @@ class CurrencyWars(Executable):
                 self._coin_action_costs.clear()
                 self._last_coins_read = None
                 self._last_coin_observation = None
-                self._experience_before = None
                 logger.info("[装备三选一] 已连续确认弹窗消失和底层准备页面，恢复当前准备期")
                 return True
             self.operator.sleep(0.25)
@@ -4681,6 +7375,9 @@ class CurrencyWars(Executable):
                         for i, value in enumerate(SHOP_PROBABILITY_TITLE_ROI))
             title = self._vision._engine_ocr(frame.crop(roi), minimum_confidence=0.9)
             result = detect_shop_probability_overlay(frame, title, panel_observation=panel)
+            demo = getattr(self, "_feature_demo", None)
+            if result.matched and getattr(demo, "collection", None) is not None:
+                demo.save_collection_probability_panel(frame)
             return result.close_point if result.matched else None
         except ThreadStoppedError:
             raise
@@ -4689,42 +7386,148 @@ class CurrencyWars(Executable):
             logger.debug(f"[商店概率弹窗] 识别未确认：{type(error).__name__}")
             return None
 
-    def _set_shop_open(self, opened, *, deadline=None):
+    def _confirm_shop_state(self, opened):
+        if not opened:
+            self._shop_close_receipt = None
+        if self._coin_shop_open is not opened:
+            self._coin_action_costs.clear()
+        self._coin_shop_open = opened
+        self._last_coins_read = None
+
+    def _dismiss_shop_character_detail(self, first, deadline):
+        """两张截图通过认证后，沿用正常的详情关闭操作。"""
+        if time.monotonic() >= deadline:
+            return False
+        self.operator.sleep(.15)
+        frame = self._capture_page_frame()
+        if (frame is first or not shop_character_detail_present(frame)
+                or self._observe_page_frame(frame, full_navigation=False)[0] != "preparation"
+                or time.monotonic() >= deadline):
+            return False
+        self._check_stop()
+        closed = self._close_character_detail()
+        if closed:
+            logger.info("[角色详情] 已在两帧备战画面确认详情浮层，发送一次关闭并重新确认")
+        return closed
+
+    def _shop_expand_point(self, frame):
+        """返回当前帧中商店行动区域内可见的“商店”文字。"""
+        box = self._locate_page_template(CWIMG.STORE, frame)
+        if box is None:
+            return None
+        x, y = box.center[0] / frame.width, box.center[1] / frame.height
+        return (x, y) if .814 <= x <= .876 and .890 <= y <= .930 else None
+
+    def _set_shop_open(self, opened, *, deadline=None, transaction_observation=False, board_scan=None,
+                       crystal_handoff=None):
         """使用商店或棋盘坐标前，先确认面板状态。"""
+        self._crystal_board_handoff = None
+        preclose, self._crystal_preclose_capture = getattr(self, "_crystal_preclose_capture", None), None
+        if opened or crystal_handoff is None or transaction_observation or board_scan is not None:
+            crystal_handoff = preclose = None
+        crystal_closing = crystal_handoff is not None
         self._experience_input_revision += 1
+        caller_deadline = deadline
         deadline = self._page_navigation_limit(self.SHOP_STATE_TIMEOUT, deadline)
         # 收店是页面核验及超时收尾，使用自身和上层导航的有限时间；
         # 不能被已耗尽的运营时间挡住，否则恢复成功后连新帧都读不到。
         # 展店仍沿用准备额度，不因此重新开放购买、布阵或装备操作。
         if opened and self._preparation_deadline is not None and not self._shopping_active:
             deadline = min(deadline, self._preparation_deadline)
+        read_deadline = deadline
         acted = False
-        close_attempts, opposite_frames = 0, 0
-        last_toggle_at = float("-inf")
+        opposite_frames = 0
         probability_close_sent = False
         previous_overlay = None
         overlay_deadline = None
         handled_overlays = set()
         handled_investment = False
         previous_page = None
+        previous_frame = None
         confirmed = 0
+        demo = getattr(self, "_feature_demo", None)
+        collecting = getattr(demo, "collection", None) is not None
+        natural_shop = None
+        detail_close_sent = False
+        clean_after_detail = 0
         for _ in range(30):
             self._check_stop()
-            if time.monotonic() >= deadline:
+            if time.monotonic() >= read_deadline:
                 break
-            frame = self._capture_page_frame()
-            observed = self._observe_page_frame(frame, full_navigation=False)
+            if preclose is not None:
+                probe, captured_at = preclose
+                preclose = None
+                age = time.monotonic() - captured_at
+                if (probe is not None and probe is not crystal_handoff.frame
+                        and 0 <= age <= self.CRYSTAL_PRECLOSE_FRAME_SECONDS):
+                    frame = probe
+                    logger.debug(f"[水晶] 同回合备战入口新帧进入收店核验，时龄={age:.3f}s")
+                else:
+                    frame = self._capture_page_frame()
+            elif board_scan is None:
+                frame = self._capture_page_frame()
+            else:
+                board_scan.capture_attempts += 1
+                with board_scan.measure("capture"):
+                    frame = self._capture_page_frame()
+            if frame is None or frame is previous_frame:
+                confirmed = opposite_frames = clean_after_detail = 0
+                previous_page = previous_overlay = None
+                self.operator.sleep(0.3)
+                continue
+            preceding_frame, previous_frame = previous_frame, frame
+            supply_foreground = (crystal_closing and supply_geometry_supported(frame)
+                                 and unknown_supply_modal_visible(frame))
+            fold = (self._reconfirm_crystal_fold(frame, crystal_handoff)
+                    if crystal_handoff is not None and not supply_foreground else None)
+            crystal_handoff = None  # 后续读取用新观测开始。
+            if supply_foreground:
+                observed = "unknown", None
+            else:
+                observed = (("preparation", fold) if fold is not None
+                            else self._observe_page_frame(frame, full_navigation=False))
             self._check_stop()
-            if time.monotonic() >= deadline:
+            if time.monotonic() >= read_deadline:
                 break
-            if previous_page is not None:
-                self._accept_runtime_node_departure(previous_page, observed)
-            previous_page = observed
+            if time.monotonic() >= deadline and observed != ("preparation", None):
+                # 收起点击后的延长窗口只允许两帧核验，不授权再次点击。
+                confirmed = 0
+                previous_page = None
+                self.operator.sleep(0.3)
+                continue
             phase, payload = observed
+            if phase == "preparation" and shop_character_detail_present(frame):
+                self._shop_visibility_revision += 1
+                self._coin_shop_open = self._last_coins_read = None
+                self._coin_action_costs.clear()
+                confirmed = opposite_frames = clean_after_detail = 0
+                previous_page = previous_overlay = None
+                if (transaction_observation or board_scan is not None
+                        or getattr(self, "_startup_tea_context_probe", False)
+                        or getattr(self, "_protagonist_context_probe", False)):
+                    if board_scan is not None:
+                        board_scan.reason = "detail_foreground"
+                    logger.warning("[商店界面] 角色详情遮挡，未发送商店操作")
+                    return False
+                if not detail_close_sent:
+                    if not self._dismiss_shop_character_detail(frame, deadline):
+                        logger.warning("[商店界面] 无法确认角色详情关闭，保留当前页面和交易记录")
+                        return False
+                    detail_close_sent = True
+                self.operator.sleep(.3)
+                continue
+            prior_page, previous_page = previous_page, observed
+            if prior_page is not None:
+                self._accept_runtime_node_departure(prior_page, observed)
             if phase != "preparation":
+                clean_after_detail = 0
+                self._shop_visibility_revision += 1
+                if (transaction_observation or getattr(self, "_startup_tea_context_probe", False)
+                        or getattr(self, "_protagonist_context_probe", False)):
+                    return False  # 此调用方只可观察当前商店交易。
                 # 所有入口共享弹窗优先级，底层 FOLD/战斗按钮不再授权切换。
                 if overlay_deadline is None:
-                    overlay_deadline = min(deadline, time.monotonic() + self.EVENT_TRANSITION_TIMEOUT)
+                    overlay_deadline = self._overlay_deadline(observed, deadline)
                 if time.monotonic() >= overlay_deadline:
                     break
                 confirmed = opposite_frames = 0
@@ -4735,7 +7538,10 @@ class CurrencyWars(Executable):
                 if not stable:
                     self.operator.sleep(0.3)
                     continue
-                if phase in {"equipment_choice", "selection_event", "shop_probability"}:
+                if active_investment_receipt(self) is not None:
+                    with self._page_navigation_scope(overlay_deadline):
+                        run_investment(self, overlay_deadline)
+                elif phase in {"equipment_choice", "selection_event", "shop_probability"}:
                     key = (phase, payload if phase == "selection_event" else None)
                     if key in handled_overlays or (phase == "shop_probability" and probability_close_sent):
                         break
@@ -4761,55 +7567,161 @@ class CurrencyWars(Executable):
                             self.handle_invest_strategy(None)
                 else:
                     break  # 未知弹窗/其他节点交由页面恢复，不发送底层输入。
-                previous_overlay = None
+                previous_page = previous_overlay = None
                 continue  # 操作后不能复用任何底层页面确认结果。
             previous_overlay = None
             overlay_deadline = None
+            if detail_close_sent and clean_after_detail < 2:
+                clean_after_detail = clean_after_detail + 1 if (
+                    prior_page is not None and self._same_runtime_page(prior_page, observed)) else 1
+                if clean_after_detail < 2:
+                    self.operator.sleep(.3)
+                    continue
             fold = payload
             state = fold is not None
-            if state is opened:
+            close_receipt = self._shop_close_receipt
+            # 上个调用的收店仍在确认时，先确认收起，再接受展店请求。
+            target = opened and close_receipt is None
+            if state is target:
+                if (board_scan is not None and not target
+                        and any(self._locate_page_template(template, frame) is not None
+                                for template in (CWIMG.EQUIP, CWIMG.SYNTHESIS))):
+                    board_scan.reason = "detail_foreground"
+                    return False
                 opposite_frames = 0
                 confirmed += 1
                 if confirmed >= 2:
-                    if self._coin_shop_open is not opened:
-                        self._coin_action_costs.clear()
-                    self._coin_shop_open = opened
-                    self._last_coins_read = None
-                    return True
+                    self._confirm_shop_state(target)
+                    if target is opened:
+                        if board_scan is not None and not opened:
+                            board_scan.confirmed_frames = (preceding_frame, frame)
+                        if natural_shop is not None:
+                            self._observe_collection_evidence(collect_natural_shop_before_close, self, demo,
+                                                              *natural_shop)
+                        return True
+                    confirmed = 0
             else:
                 confirmed = 0
-                opposite_frames = opposite_frames + 1 if state is not None else 0
-                # 只重试收起：需两帧仍看见展开按钮，并给动画至少两秒。
-                # 未知画面、已收起画面和展开操作都不会盲目反复切换。
-                retry_close = (not opened and close_attempts < self.SHOP_CLOSE_ATTEMPTS and opposite_frames >= 2
-                               and time.monotonic() - last_toggle_at >= 2.0)
-                if state is not None and (not acted or retry_close):
+                opposite_frames += 1
+                if opened:
+                    may_toggle = target and not acted
+                else:
+                    # 连续两帧仍见收起按钮，且留足动画时间，才可重试同一次收店。
+                    may_toggle = close_receipt is None or (
+                        close_receipt.attempts < self.SHOP_CLOSE_ATTEMPTS and opposite_frames >= 2
+                        and time.monotonic() - close_receipt.sent_at >= 2.0)
+                if may_toggle:
                     self._check_stop()
                     if time.monotonic() >= deadline:
                         break
-                    acted = True
-                    last_toggle_at = time.monotonic()
-                    opposite_frames = 0
                     if opened:
-                        clicked = self.operator.click_point(0.8438, 0.8481,
+                        expand = self._shop_expand_point(frame)
+                        if expand is None:
+                            self.operator.sleep(.3)
+                            continue
+                        if time.monotonic() >= deadline:
+                            break
+                    if collecting:
+                        capture_context = collection_shop_context(self, demo)
+                        key = capture_context[1:]
+                        if opened:
+                            demo.collection_shop_close_sample_key = key
+                        elif (all(key) and not transaction_observation and close_receipt is None
+                              and self._startup_collection_open_revision != self._shop_visibility_revision
+                              and demo.collection_shop_close_sample_key != key
+                              and demo.collection_shop_page != capture_context
+                              and not (self._shopping_active or self._purchase_pending_names
+                                       or getattr(self, "_fullscreen_independent_inventory", False))):
+                            demo.collection_shop_close_sample_key = key
+                            natural_shop = frame, capture_context
+                    acted = True
+                    opposite_frames = 0
+                    previous_page = None
+                    self._shop_visibility_revision += 1
+                    if opened:
+                        if collecting and transaction_observation and not self._session_context_tracking:
+                            self._startup_collection_open_revision = self._shop_visibility_revision
+                        clicked = self.operator.click_point(*expand,
                             after_sleep=0.5, tag="准备阶段：展开商店")
                     else:
-                        close_attempts += 1
-                        logger.info(f"[商店界面] 收起尝试={close_attempts}/3")
+                        attempts = 1 if close_receipt is None else close_receipt.attempts + 1
+                        # 返回失败或中断时，输入仍可能已经发出。
+                        self._shop_close_receipt = _ShopCloseReceipt(attempts, time.monotonic())
+                        self._coin_shop_open = self._last_coins_read = None
+                        logger.info(f"[商店界面] 收起尝试={attempts}/{self.SHOP_CLOSE_ATTEMPTS}")
                         clicked = self.operator.click_box(fold, after_sleep=0.5)
                     if not clicked:
                         break
+                    if not opened and close_receipt is None:
+                        read_deadline = self._page_navigation_limit(self.SHOP_STATE_TIMEOUT, caller_deadline)
             self.operator.sleep(0.3)
         logger.warning(f"[商店界面] 未确认{'展开' if opened else '收起'}，已发送切换={acted}")
         self._record_observation_issue("shop_state_unconfirmed",
             f"目标={'展开' if opened else '收起'} 已发送切换={acted} 连续确认帧={confirmed}")
         return False
 
+    def _active_crystal_handoff(self):
+        handoff = getattr(self, "_crystal_board_handoff", None)
+        if handoff is None or handoff.cycle != self._cycle_number:
+            return None
+        age_limit = self.SHOP_STATE_TIMEOUT if handoff.fold is None else self.CRYSTAL_FOLD_HANDOFF_SECONDS
+        return handoff if 0 <= time.monotonic() - handoff.confirmed_at <= age_limit else None
+
+    def _capture_crystal_preclose_frame(self):
+        frame = self._capture_page_frame()
+        self._crystal_preclose_capture = frame, time.monotonic()
+        return frame
+
+    @staticmethod
+    def _same_crystal_fold(first, second):
+        return (first is not None and second is not None
+                and (first.left, first.top, first.width, first.height)
+                == (second.left, second.top, second.width, second.height))
+
+    def _reconfirm_crystal_fold(self, frame, handoff):
+        if (handoff.cycle != self._cycle_number or handoff.fold is None or frame is handoff.frame
+                or not 0 <= time.monotonic() - handoff.confirmed_at <= self.CRYSTAL_FOLD_HANDOFF_SECONDS
+                or self._shop_close_receipt is not None or self._pending_move is not None
+                or self._runtime_node_pending is not None or self._selection_event_pending is not None
+                or self._season_event_receipt is not None or self._equipment_choice_pending is not None):
+            return None
+        if frame.mode != handoff.frame.mode or frame.size != handoff.frame.size:
+            return None
+        fold = self._locate_page_template(CWIMG.FOLD, frame)
+        if (self._same_crystal_fold(handoff.fold, fold) and not shop_character_detail_present(frame)
+                and frame.tobytes() == handoff.frame.tobytes()):
+            # 核对整个新视口。只要像素有变化，当前帧就交由完整的前景分类器判断。
+            logger.debug("[水晶] 新帧的完整画面及折叠位置与战后确认一致")
+            return fold
+        return None
+
+    def _confirm_crystal_shop_closed(self):
+        handoff = self._active_crystal_handoff()
+        self._crystal_board_handoff = None
+        if handoff is not None:
+            if handoff.fold is not None:
+                return self._set_shop_open(False, crystal_handoff=handoff)
+            deadline = min(handoff.confirmed_at + self.SHOP_STATE_TIMEOUT,
+                           self._page_navigation_limit(self.SHOP_STATE_TIMEOUT))
+            if time.monotonic() < deadline:
+                frame = self._capture_page_frame()
+                if (frame is not None and frame is not handoff.frame and self._shop_expand_point(frame) is not None
+                        and not shop_character_detail_present(frame)
+                        and self._observe_page_frame(frame, full_navigation=False) == ("preparation", None)
+                        and time.monotonic() < deadline):
+                    self._experience_input_revision += 1
+                    self._confirm_shop_state(False)
+                    logger.debug("[水晶] 沿用关卡切换收店证据，新帧再次确认关闭")
+                    return True
+        return self._set_shop_open(False)
+
     def harvest_crystals(self):
         if self._preparation_rewards_collected:
             return
         # 战后页面可能仍被商店遮住掉落物。
-        if not self._set_shop_open(False):
+        with self._timed("crystal_shop_confirmation"):
+            shop_closed = self._confirm_crystal_shop_closed()
+        if not shop_closed:
             self._fail_battle("crystals_shop_not_closed")
         # 水晶奖励沿用同页批量采购的复核节奏，允许批次内暂时多买。
         # 保留既有身份、星级和读取时效，交给原有购后局部复核/常规扫描更新，
@@ -4924,6 +7836,12 @@ class CurrencyWars(Executable):
                                "不强制刷新或绕过攻略购买经验")
                 return False
             index, _ = candidates[0]
+            # 常规回合的溢出清理结清本轮采购。终局仍须按腾位和售款重新判断。
+            if not self._confirmed_final_shop_round():
+                if not self._preparation_shopping_complete and self._preparation_round is None:
+                    self._shopping_closed_during_unknown_overflow = True
+                self._preparation_shopping_complete = True
+                self._record_preparation_shopping_closed()
             self._record_checkpoint(phase="preparation", pending_actions=[f"满员恢复出售槽位{index}"])
             before_pressure = pressure
             self._bench_full_sale_receipt = {"index": index, "queued": pressure.queued,
@@ -4971,6 +7889,9 @@ class CurrencyWars(Executable):
         if config is None:
             return self._sell_candidates()  # 旧攻略继续要求原有场上证据。
         protected = set(self.strategy_characters) | set(config.purchase_targets) | set(config.root_positions)
+        collection = collection_preparation(self)
+        if collection is not None:
+            protected.update(collection.protected_roles)
         protected.add(self.main_c)
         protected.update(config.protect_until_fielded)
         protected.update(config.protect_until_fielded.values())
@@ -5012,11 +7933,15 @@ class CurrencyWars(Executable):
         char = obs.character
         return (obs.state == SlotState.KNOWN and char is not None
                 and obs.evidence not in UNRELIABLE_EVIDENCE
-                and not char.is_locked and not char.is_npc
+                and not char.is_locked and not char.is_npc and not getattr(char, "is_hidden", False)
                 and self._lookup_known_character(char.name) is not None)
 
     def _sale_requirement_goals(self):
         goals = self._purchase_goals()
+        collection = collection_preparation(self)
+        if collection is not None:
+            for name in collection.protected_roles:
+                goals.setdefault(name, None)
         config = self.formation_config
         if config is not None:
             stage = self._formation_stage()
@@ -5106,10 +8031,14 @@ class CurrencyWars(Executable):
                 area, best = max(complete, key=lambda pair: (pair[1].stars,
                     pair[0] != "in_hand", -pair[1].slot_index))
                 retained[name] = (area, best.slot_index)
+        collection = collection_preparation(self)
+        retained_for_collection = collection.retain_bench(self) if collection is not None else ()
         candidates = []
         for obs in self._observations["in_hand"]:
             char = obs.character
             if not self._sale_usable_observation(obs) or obs.slot_index in interim:
+                continue
+            if char.name in retained_for_collection:
                 continue
             if protect_interim and char.name not in goals:
                 continue
@@ -5201,11 +8130,23 @@ class CurrencyWars(Executable):
 
     def _sell_character_batch(self, candidates):
         """入口检查仅消耗一次；每次尝试出售后重新规划。"""
+        if self._pending_move is not None:
+            return SellResult(ActionResult.CONFIRMED, reason="pending_move_unresolved")
         attempted = confirmed = 0
         receipt = getattr(self, "_bench_full_sale_receipt", None)
-        candidate_reader = (self._full_bench_sell_candidates
+        read_candidates = (self._full_bench_sell_candidates
             if receipt is not None and receipt.get("bench_only")
             and getattr(self, "_bench_full_failure_pending", False) else self._sell_candidates)
+        sale_context = (getattr(self, "_preparation_id", None), self._confirmed_battle_count)
+        previous_context, withheld_names = getattr(self, "_unconfirmed_sale_names", (None, set()))
+        if previous_context != sale_context:
+            withheld_names = set()
+        self._unconfirmed_sale_names = sale_context, withheld_names
+
+        def candidate_reader():
+            return [candidate for candidate in read_candidates() if candidate[1].name not in withheld_names]
+
+        candidates = [candidate for candidate in candidates if candidate[1].name not in withheld_names]
         deadline = time.monotonic() + 30
         if self._preparation_deadline is not None:
             deadline = min(deadline, self._preparation_deadline)
@@ -5240,6 +8181,7 @@ class CurrencyWars(Executable):
                     or (index, char) not in candidate_reader()):
                 return SellResult(ActionResult.INDETERMINATE, attempted, confirmed, "source_changed")
             before_coins = self.get_coins()
+            before_reading = self._last_coin_observation
             if time.monotonic() >= deadline:
                 return finish_timed_batch()
             if receipt is not None and receipt.get("bench_only") and self._bench_full_failure_pending:
@@ -5253,36 +8195,47 @@ class CurrencyWars(Executable):
                 if time.monotonic() >= deadline:
                     return finish_timed_batch()
             source = self.in_hand_area[index]
+            final_sale = self._confirmed_final_shop_round() and self._final_shop_state is not None
+            if final_sale:
+                self._write_final_shop_state(self._final_shop_state,
+                    pending_actions=[f"终局出售确认：{char.name} 备战槽位{index}"])
             attempted += 1
             logger.info(f"尝试出售备战席[{index}] {char.name}")
             bench_was_dirty = self._bench_dirty
             self._bench_dirty = True
+            # 拖动或随后读取抛出异常时，游戏可能已经收到了输入。
+            withheld_names.add(char.name)
             if not self._safe_drag_to(*source, 0.05, 0.86):
                 return SellResult(ActionResult.FAILED, attempted, confirmed, "drag_failed")
             self.operator.sleep(0.5)
             self._check_stop()
-            result = self._confirm_sale(index, char, before_coins)
+            result = self._confirm_sale(index, char, before_coins, before_reading=before_reading)
             if result != ActionResult.CONFIRMED:
                 # 只重新观测一次，绝不再次发送不确定的拖拽。
-                result = self._confirm_sale(index, char, before_coins)
+                result = self._confirm_sale(index, char, before_coins, before_reading=before_reading)
                 if result != ActionResult.CONFIRMED:
                     return SellResult(result, attempted, confirmed, "sale_not_confirmed")
+            withheld_names.discard(char.name)
             confirmed += 1
             self._reconcile_placed()
+            if final_sale:
+                self._write_final_shop_state(self._final_shop_state, pending_actions=[])
             logger.info(f"已确认出售 {char.name}")
             if getattr(self, "_bench_full_sale_receipt", None) is not None:
                 # 失败专用处理链负责等待队列补位和重读库存；普通批量出售不变。
                 return SellResult(ActionResult.CONFIRMED, attempted, confirmed, "full_bench_one_sale_confirmed")
-            # 源槽位为空，确认实际备战区位置保持不变。
-            # 若变为其他身份，可能发生压缩或合成，此时重新扫描。
-            if self._observations["in_hand"][index].state == SlotState.EMPTY:
+            # 原位为空或道具已被双帧确认，后续出售仍逐槽核对来源。
+            # 新角色可能来自压缩或合成，继续沿用完整补读。
+            after = self._observations["in_hand"][index]
+            if after.state in (SlotState.EMPTY, SlotState.ITEM):
                 self._bench_dirty = bench_was_dirty
-                self._bench_full = False
+                if after.state == SlotState.EMPTY:
+                    self._bench_full = False
             else:
                 self.get_in_hand_area(True)
             if self._has_confirmed_bench_space():
                 self._bench_full = False
-            candidates = self._sell_candidates()
+            candidates = candidate_reader()
             if not candidates:
                 return SellResult(ActionResult.CONFIRMED, attempted, confirmed, "cleanup_complete")
         return SellResult(ActionResult.INDETERMINATE, attempted, confirmed, "action_budget")
@@ -5290,7 +8243,7 @@ class CurrencyWars(Executable):
     def _confirmed_frontline(self):
         return [obs.character for obs in self._observations["on_field"]
                 if obs.state == SlotState.KNOWN and obs.character is not None
-                and not obs.character.is_npc and not obs.character.is_locked
+                and not obs.character.is_npc and not obs.character.is_locked and not getattr(obs.character, "is_hidden", False)
                 and obs.evidence not in UNRELIABLE_EVIDENCE]
 
     def _ensure_battle_roster(self):
@@ -5348,7 +8301,7 @@ class CurrencyWars(Executable):
         if phase == "node":
             return payload
         if phase == "selection_event":
-            return CWIMG.CONFIRM_SELECTION  # 已确认事件标题，交由关卡入口处理。
+            return IMG.ENSURE2  # 已确认事件标题，交由关卡入口处理。
         if phase == "advance" and payload[0] == "点击空白处关闭":
             return CWIMG.CLICK_BLANK
         if allow_preparation and phase == "preparation":
@@ -5381,13 +8334,18 @@ class CurrencyWars(Executable):
         deadline = started + (self.BATTLE_TIMEOUT if allow_combat else self.REWARD_TRANSITION_TIMEOUT)
         confirmation_sent = False
         preparation_since = None
+        retry_count, retry_page_frames = 0, 0
+        last_entry_input = started
         next_stage, next_stage_frames = None, 0
         pending_logged = False
+        page = None
         combat_frames = 0
         if allow_combat:
             self._battle_wait_limits()
-        targets = ([IMG.Q, CWIMG.SETTLE, CWIMG.CONTINUE] if allow_combat
-                   else [CWIMG.SETTLE, CWIMG.CONTINUE])
+        # locate_any 按顺序匹配。同帧出现结算控件和残留的 Q 时，优先转交结算。
+        targets = [CWIMG.SETTLE, CWIMG.CONTINUE]
+        if allow_combat:
+            targets.append(IMG.Q)
         while True:
             self._check_stop()
             index, box = self.operator.locate_any(targets, trace=False)
@@ -5395,12 +8353,12 @@ class CurrencyWars(Executable):
             if box is not None and 0 <= index < len(targets):
                 if targets[index] != IMG.Q:
                     self._record_battle_screen(self._vision.read_battle_screen())
-                else:
-                    self._battle_entry_confirmed = bool(self._pending_battle_id)
-                    self._record_checkpoint(phase="combat", pending_actions=[],
-                        confirmed_event="battle_entered:" + self._pending_battle_id
-                        if self._pending_battle_id else None)
-                return index if allow_combat else index + 1
+                    return index + 1  # 1=结算动画，2=继续挑战
+                self._battle_entry_confirmed = bool(self._pending_battle_id)
+                self._record_checkpoint(phase="combat", pending_actions=[],
+                    confirmed_event="battle_entered:" + self._pending_battle_id
+                    if self._pending_battle_id else None)
+                return 0  # 已进入战斗
             screen = self._vision.read_battle_screen()
             self._record_battle_screen(screen)
             if screen.state in TERMINAL_STATES:
@@ -5426,11 +8384,30 @@ class CurrencyWars(Executable):
                 self._finish_result_observation(departed=True)
                 return 4
             self._check_stop()
+            # 只可重试已正向识别的同一个整备动作。按钮消失不足以确认战斗或结算。
+            if time.monotonic() - last_entry_input >= 2 and retry_count < 2:
+                retry_frame = self._capture_page_frame()
+                retry_page = self._observe_page_frame(retry_frame, full_navigation=False)
+                action = self._season_preparation_action(retry_frame) if retry_page[0] == "preparation" else None
+                expected = "出战" if allow_combat else "跳过"
+                retry_page_frames = retry_page_frames + 1 if action is not None and action.source.strip() == expected else 0
+                if retry_page_frames >= 2:
+                    self._check_stop()
+                    if self._pending_move is not None or self._placement_pending:
+                        return -1
+                    retry_count += 1
+                    retry_page_frames = 0
+                    last_entry_input = time.monotonic()
+                    if not self._record_checkpoint(phase="battle_entry_pending", pending_actions=[f"{expected}按钮重试{retry_count}/2"]):
+                        return -1
+                    if not self.operator.click_box(action, after_sleep=.5):
+                        return -1
+                    logger.info(f"[出战重试] 同一准备按钮仍在，重新定位后点击 {retry_count}/2")
             if time.monotonic() - started >= self.PREPARATION_GRACE_SECONDS:
-                page, page_box = self.operator.locate_any(
-                    [CWIMG.BATTLE, CWIMG.PREPARATION_STAGE], trace=False)
+                late_frame = self._capture_page_frame()
+                page, _ = self._observe_page_frame(late_frame, full_navigation=False)
                 self._check_stop()
-                if page_box is not None and page in (0, 1):
+                if page == "preparation":
                     if preparation_since is None:
                         preparation_since = time.monotonic()
                 else:
@@ -5453,6 +8430,23 @@ class CurrencyWars(Executable):
                     logger.info("[出战检查] 已点击编队确认，等待战斗界面证据")
             self._check_stop()
             self.operator.sleep(min(0.5, max(0, deadline - time.monotonic())))
+        if allow_combat and self._pending_battle_id and page == "unknown":
+            _, limit = self._battle_wait_limits()
+            logger.info("[入战识别] 加载超时，保留本次出战并只读等待战斗或结算")
+            while time.monotonic() < limit:
+                self._check_stop()
+                frame = self._capture_page_frame()
+                phase, _ = self._observe_page_frame(frame, full_navigation=False)
+                if phase == "settlement":
+                    return 2
+                if phase == "terminal":
+                    return 3
+                if phase == "combat" and combat_frames:
+                    return 0
+                combat_frames = int(phase == "combat")
+                if phase not in {"unknown", "combat"}:
+                    break  # 其他已知页面仍由常规恢复流程处理。
+                self.operator.sleep(min(15, max(0, limit - time.monotonic())))
         return -1
 
     def _wait_battle_result(self, in_combat=False):
@@ -5590,7 +8584,7 @@ class CurrencyWars(Executable):
             card.slot_index, card.character.name, card.price, card.price_evidence, coins,
             getattr(self, "_last_coin_observation", None), copies,
             tuple((item.slot_index, item.character.name, item.price) for item in offer.cards),
-            frozenset(ledger["attempted"]), self._layout_revision,
+            frozenset(ledger["attempted"] | {(card.slot_index, card.character.name)}), self._layout_revision,
             getattr(self, "_reward_transaction_epoch", 0))
         return dict(evidence=evidence, card=card, offer=offer, was_pending=was_pending,
             baseline=(self._layout_revision,
@@ -5598,11 +8592,10 @@ class CurrencyWars(Executable):
             quick_recheck_used=False, inventory_recheck_used=False,
             recovery_required=False, rebuild_receipt_used=False, resolution="pending")
 
-    # ssyb：库存补证只结清已有动作，不能把现阵容当成购前事实。
     def _reward_fast_inventory_receipt(self, pending, offer, coins):
-        """只允许一次有界的真实库存补读；当前阵容识别本身不能充当购前收据。"""
+        """只允许一次有界的实际库存读取。看到当前阵容并不能证明旧交易成交。"""
         evidence = pending["evidence"]
-        pending["inventory_recheck_used"] = True  # 在全部界面读写或可能失败的操作前消耗额度。
+        pending["inventory_recheck_used"] = True  # 在任何 I/O 或失败发生前先消耗额度。
         if not self._reward_fast_transaction_context_valid(pending):
             pending["resolution"] = "context_changed"
             return ActionResult.INDETERMINATE
@@ -5623,23 +8616,24 @@ class CurrencyWars(Executable):
             and type(evidence.before_copies) is int and type(actual) is int)
         reliable_page = (offer.state in (ShopState.READY, ShopState.EMPTY)
             and not offer.reason.startswith("partial"))
-        current = {(item.slot_index, item.character.name) for item in offer.cards}
+        current = set(shop_positions(offer))
         before = {(slot, name) for slot, name, _ in evidence.shop_signature}
         expected = before - {(evidence.slot_index, evidence.name)}
         page_matches = reliable_page and current in (before, expected)
+        replenished = purchase_slot_replenished(evidence.shop_signature,
+            shop_signature(offer), evidence.slot_index, evidence.name)
         if trusted:
             delta, spent = actual - evidence.before_copies, evidence.before_coins - coins
             paid = type(evidence.price) is int and evidence.price > 0
             if delta == 1 and (paid and spent == evidence.price
-                    and (not reliable_page or page_matches)
+                    and (not reliable_page or page_matches or replenished)
                     or not paid and spent >= 0 and page_matches):
                 pending["resolution"] = "inventory_purchase_confirmed"
                 return ActionResult.CONFIRMED
             if delta == 0 and spent == 0 and reliable_page and current == before:
                 pending["resolution"] = "inventory_no_effect"
                 return ActionResult.FAILED
-        # 采购待确认复核可能清除当前已识别的角色名标记，
-        # 但无权清除更早动作尚未确定的交易结果。
+        # _reconcile_purchase_pending 可能清除当前已识别角色的待购标记。旧动作的未决结果仍归本收据。
         self._purchase_pending_names.add(name)
         pending["resolution"] = "inventory_cannot_attribute"
         return ActionResult.INDETERMINATE
@@ -5658,8 +8652,7 @@ class CurrencyWars(Executable):
                 before_reading=evidence.before_reading)
         if confirmation == ActionResult.INDETERMINATE and not pending["inventory_recheck_used"]:
             confirmation = self._reward_fast_inventory_receipt(pending, offer, coins)
-            # 库存读取会关闭商店；须先结清当前动作，再重新开店，
-            # 之后才可对新的自然商店页执行输入。
+            # 库存读取会关闭商店。结清本次动作后才能重新开店，再处理新的自然商店页。
             if confirmation != ActionResult.INDETERMINATE and not self._set_shop_open(True):
                 confirmation = ActionResult.INDETERMINATE
             if not self._reward_fast_transaction_context_valid(pending):
@@ -5670,7 +8663,7 @@ class CurrencyWars(Executable):
         return confirmation, offer, coins
 
     def _resume_reward_fast_transaction_after_rebuild(self):
-        """外层唯一重建只可提供一次新的商店观测收据，不能重放购买输入。"""
+        """外层唯一一次重建最多提供一份新的商店观测收据，不发送输入。"""
         ledger = getattr(self, "_reward_fast_page_ledger", None) or {}
         pending = ledger.get("pending")
         if pending is None:
@@ -5679,19 +8672,20 @@ class CurrencyWars(Executable):
             return False
         pending["rebuild_receipt_used"] = True
         evidence = pending["evidence"]
-        if not self._set_shop_open(True):
+        if not self._set_shop_open(True, transaction_observation=True):
             return False
         try:
             confirmation, offer, _ = self._reward_fast_purchase_receipt(
                 pending["card"], evidence.before_coins, pending["offer"],
-                before_reading=evidence.before_reading)
+                before_reading=evidence.before_reading, allow_event_input=False)
         finally:
-            closed = self._set_shop_open(False)
+            closed = self._set_shop_open(False, transaction_observation=True)
         if confirmation == ActionResult.INDETERMINATE or not closed:
             return False
         name = evidence.name
         if confirmation == ActionResult.CONFIRMED:
             ledger["receipts"][name] = ledger["receipts"].get(name, 0) + 1
+            self._confirmed_purchase_names.add(name)
             self._preparation_shop_counts["purchases"] += 1
             self._post_purchase_placement_pending = self._equipment_dirty = True
         elif not pending["was_pending"] and name not in ledger["receipts"]:
@@ -5701,19 +8695,28 @@ class CurrencyWars(Executable):
         ledger["pending"] = None
         return self._record_checkpoint(phase="preparation", pending_actions=[])
 
-    # ssyb：速战采购仍保留逐笔收据，免费合成须独立核实。
-    def _reward_fast_purchase_receipt(self, card, before_coins, offer, *, before_reading=None):
-        """用商店变化与现场余额认证交易，绝不在此打开角色面板。"""
-        signature = {(item.slot_index, item.character.name) for item in offer.cards}
+    def _reward_fast_purchase_receipt(self, card, before_coins, offer, *, before_reading=None,
+                                     allow_event_input=True):
+        """普通速战读取商店和余额；形态事件打断时另行核实真实库存。"""
+        signature = set(shop_positions(offer))
         expected = signature - {(card.slot_index, card.character.name)}
         last = None
         for attempt in range(2):
             self._check_stop()
+            if card.character.name == Characters.SilverWolfLV999.name and not allow_event_input:
+                if self.detect_silver_wolf_lv999(observe_only=True):
+                    return ActionResult.INDETERMINATE, offer, before_coins
+            elif card.character.name == Characters.SilverWolfLV999.name:
+                pending = (self._reward_fast_page_ledger or {}).get("pending")
+                receipt = self._silver_purchase_event_receipt(card, offer,
+                    pending["evidence"].before_copies if pending is not None else None)
+                if receipt is not None:
+                    return ActionResult.CONFIRMED, *receipt
             after = self._scan_store()
             coins = self._read_coins_after_action(before_coins, card.price, "purchase")
             reliable = (after.state in (ShopState.READY, ShopState.EMPTY)
                         and not after.reason.startswith("partial"))
-            current = {(item.slot_index, item.character.name) for item in after.cards}
+            current = set(shop_positions(after))
             trusted = (reliable_balance(before_reading, before_coins)
                 and reliable_balance(getattr(self, "_last_coin_observation", None), coins))
             if not trusted or type(coins) is not int or coins < 0 or coins > before_coins:
@@ -5722,9 +8725,7 @@ class CurrencyWars(Executable):
                     and type(card.price) is int and card.price > 0):
                 return ActionResult.FAILED, after, coins
             elif reliable and current == signature and coins == before_coins:
-                # 判定输入未生效，仍须两次完整的价格与卡片身份观测，
-                # 并取得可靠的操作前后余额；不能仅因两次文字识别
-                # 返回相同整数，就清除状态未知的交易。
+                # 判定未触发的输入仍需两张价格和身份齐全的商店帧，以及可信的前后余额。OCR 两次读到同一个整数不足以清除未决交易。
                 noop = purchase_noop_evidence(card, offer, after, before_coins, coins,
                     before_reading, getattr(self, "_last_coin_observation", None),
                     allow_zero_unpriced=False)
@@ -5776,6 +8777,7 @@ class CurrencyWars(Executable):
                 if ledger["pending"] is not None:
                     pending = ledger["pending"]
                     card, was_pending = pending["card"], pending["was_pending"]
+                    epoch = getattr(self, "_reward_transaction_epoch", 0)
                     confirmation, offer, _ = self._reward_fast_pending_receipt(pending)
                     if confirmation == ActionResult.INDETERMINATE:
                         result, reason = confirmation, "reward_fast_transaction_recovery_required"
@@ -5785,22 +8787,24 @@ class CurrencyWars(Executable):
                         name = card.character.name
                         if confirmation == ActionResult.CONFIRMED:
                             ledger["receipts"][name] = ledger["receipts"].get(name, 0) + 1
+                            self._confirmed_purchase_names.add(name)
                             purchased += 1
                             self._post_purchase_placement_pending = True
                             self._equipment_dirty = True
                         else:
-                            # 免费购买可能已经触发合成，而商店卡片仍然显示；
-                            # 应暂时冻结该角色，等待正常的脏区域复核，
-                            # 不再要求购买可能已经不存在的额外副本。
+                            # 免费采购可能已合成，而旧商品卡还留在界面上。保留该角色待核状态直到常规脏区扫描。
+                            # 此时无需强求看到可能已消失的独立副本。
                             if card.price in (None, 0) and offer.state != ShopState.FULL:
                                 ledger.setdefault("free_stale_names", set()).add(name)
                             if not was_pending and name not in ledger["receipts"]:
                                 self._purchase_pending_names.discard(name)
                         if not self._record_checkpoint(phase="preparation", pending_actions=[]):
                             result, reason = ActionResult.INDETERMINATE, "reward_fast_checkpoint_failed"
+                        elif getattr(self, "_reward_transaction_epoch", 0) != epoch:
+                            reason = "reward_fast_event_completed"
                 if result == ActionResult.CONFIRMED and offer is None:
                     offer = self._read_shopping_offer(None)
-                if result != ActionResult.CONFIRMED:
+                if result != ActionResult.CONFIRMED or reason == "reward_fast_event_completed":
                     pass
                 elif offer.state == ShopState.FULL:
                     reason = "reward_fast_bench_full"
@@ -5816,7 +8820,7 @@ class CurrencyWars(Executable):
                     targets = [card for card in offer.cards
                         if ledger["demand"].get(card.character.name, 0) > ledger["receipts"].get(card.character.name, 0)
                         and card.character.name not in ledger.get("free_stale_names", ())
-                        and not card.character.is_locked and not card.character.is_npc]
+                        and not card.character.is_locked and not card.character.is_npc and not getattr(card.character, "is_hidden", False)]
                     targets.sort(key=lambda card: (
                         not (card.character.name == self.main_c and not self.main_c_first_fielded_confirmed),
                         -(card.character.priority or 0), card.slot_index))
@@ -5848,6 +8852,22 @@ class CurrencyWars(Executable):
                         if prior["purchases"] + purchased >= self.shopping_budget["purchases"]:
                             reason = "reward_fast_purchase_budget"
                             break
+                        was_pending = name in self._purchase_pending_names
+                        pending = self._reward_fast_capture_pending(card, coins, offer, was_pending, ledger)
+                        if (name == Characters.SilverWolfLV999.name
+                                and (self._purchase_pending_names or purchase_inventory_signature(
+                                    card, offer, pending["evidence"].before_copies) is None)):
+                            reason = "reward_fast_purchase_baseline_deferred"
+                            logger.info(f"[购前暂缓] 奖励速战缺少 {name} 的库存或商店证据，留待普通购物")
+                            continue
+                        if not (check := self._shop_purchase_input_clear(offer, card, coins)):
+                            reason = (check.reason if isinstance(offer, FullscreenShopOffer)
+                                      else "reward_fast_shop_not_open")
+                            result = ActionResult.INDETERMINATE
+                            break
+                        if isinstance(offer, FullscreenShopOffer):
+                            pending["evidence"] = replace(pending["evidence"],
+                                before_reading=self._last_coin_observation)
                         if not self._record_checkpoint(phase="purchase_pending", pending_actions=[
                                 f"奖励速战购买复核：{name} 商店槽位{card.slot_index}"]):
                             result, reason = ActionResult.INDETERMINATE, "reward_fast_checkpoint_failed"
@@ -5855,10 +8875,9 @@ class CurrencyWars(Executable):
                         ledger["attempted"].add(identity)
                         ledger["attempted_count"] += 1
                         attempted += 1
-                        was_pending = name in self._purchase_pending_names
-                        ledger["pending"] = self._reward_fast_capture_pending(
-                            card, coins, offer, was_pending, ledger)
+                        ledger["pending"] = pending
                         self._purchase_pending_names.add(name)
+                        self._confirmed_purchase_names.discard(name)
                         self._bench_dirty = True
                         self._invalidate_character_evidence(name, "reward_fast_purchase", level_changed=False)
                         if not self.operator.click_point(*card.target, after_sleep=0.5):
@@ -5866,6 +8885,7 @@ class CurrencyWars(Executable):
                             break
                         self._coin_action_costs.clear()
                         self.operator.move_to(0.5, 0.5)
+                        epoch = getattr(self, "_reward_transaction_epoch", 0)
                         confirmation, after, balance = self._reward_fast_purchase_receipt(
                             card, coins, offer, before_reading=ledger["pending"]["evidence"].before_reading)
                         if confirmation == ActionResult.INDETERMINATE:
@@ -5887,6 +8907,7 @@ class CurrencyWars(Executable):
                                 break
                             continue
                         ledger["receipts"][name] = ledger["receipts"].get(name, 0) + 1
+                        self._confirmed_purchase_names.add(name)
                         purchased += 1
                         self._post_purchase_placement_pending = True
                         self._equipment_dirty = True
@@ -5894,6 +8915,9 @@ class CurrencyWars(Executable):
                             result, reason = ActionResult.INDETERMINATE, "reward_fast_checkpoint_failed"
                             break
                         logger.info(f"[奖励速战] 已确认购买 {name}；余额={coins} 保留={reserve}，下轮统一整备")
+                        if (name == Characters.SilverWolfLV999.name and
+                                (getattr(self, "_reward_transaction_epoch", 0) != epoch or self.detect_silver_wolf_lv999())):
+                            break  # 事件后旧页的需求、价格与保留金币均已失效。
         finally:
             self._shopping_active = False
             self._preparation_shop_counts = dict(prior,
@@ -5906,23 +8930,108 @@ class CurrencyWars(Executable):
         logger.info(f"[奖励速战] 自然商店结束：{self._last_shopping_result}")
         return self._last_shopping_result
 
+    def _recheck_reward_backend(self):
+        """奖励速战后台补读最多两次，同一准备期的恢复和串行交接不续期。"""
+        self._check_stop()
+        if self._backend_identity_ready():
+            return True
+        context = self._backend_identity_context()
+        state = self._reward_backend_recheck
+        if state is None or state["context"] != context:
+            state = self._reward_backend_recheck = dict(context=context, attempts=0)
+        if state["attempts"] >= self.REWARD_BACKEND_RECHECK_ATTEMPTS:
+            logger.warning("[奖励速战后台] 同一准备期补识别额度已用完，保留未确认状态，不重复全读")
+            return False
+        state["attempts"] += 1  # 所有 I/O 前消费，异常和恢复也不能返还次数。
+        logger.info(f"[奖励速战后台] 补识别={state['attempts']}/{self.REWARD_BACKEND_RECHECK_ATTEMPTS}")
+        self.refresh_backend_character(equip=False, recover_layout=True)
+        return self._backend_identity_ready()
+
     def battle(self, *, reward_fast=False) -> bool:
+        """按实际按钮出战或跳过；跳过分支只等待结算，不计真实战斗。"""
+        self._post_battle_route_handoff = None
         self._check_stop()
         reward_fast = bool(reward_fast and is_reward_fast_round(
             self.reward_fast_rounds, self._preparation_round))
-        index, battle_box = self.operator.wait_any_img([CWIMG.BATTLE, CWIMG.SKIP],
-                                                       timeout=self.BATTLE_BUTTON_TIMEOUT, interval=0.5)
+        # 休整和主角节点共用整备动作坐标，但不生成战斗收据，也不增加已确认场次数。
+        protagonist_completed = False
+        for _ in range(4):
+            pending = self._season_event_receipt
+            if pending is not None:
+                handler = self.special_events.get(pending["event"])
+                if handler is None or not handler[1]():
+                    self._fail_battle("season_event_pending_unconfirmed")
+                if pending["event"] == "幕后茶歇":
+                    self._preparation_departure_confirmed = True
+                    return True
+                protagonist_completed |= pending["event"] == "选择主角"
+            with self._timed("preparation_action_location"):
+                index, battle_box = self._wait_preparation_action()
+            action_confirmed_at = time.monotonic()
+            if index not in (2, 3):
+                break
+            if index == 3:
+                if not self._enter_protagonist_selection(battle_box):
+                    self._fail_battle("season_event_not_completed")
+                protagonist_completed = True
+                continue
+            event = "幕后茶歇"
+            self._save_season_input(event, "entry", event)
+            expanding = normalized_label(battle_box.source) == "展开"
+            if expanding:
+                logger.info("[幕后茶歇] 左上选项仍折叠，先展开当前事件")
+            if not self.operator.click_box(battle_box, after_sleep=.5):
+                self._fail_battle("season_event_entry_unconfirmed")
+            handled = self.handle_tea_break(awaiting_panel=True) if expanding else self.special_events[event][1]()
+            if not handled:
+                self._fail_battle("season_event_not_completed")
+            self._preparation_departure_confirmed = True
+            return True
+        else:
+            self._fail_battle("season_event_chain_limit")
         if battle_box is None or index not in (0, 1):
             self._fail_battle("battle_button_missing")
+        if index == 0 and reward_fast and not self._backend_identity_ready():
+            hard_reason = self._preparation_hard_blocker(reward_fast=True)
+            if hard_reason not in ("backend_layout_not_confirmed", "backend_identity_not_confirmed"):
+                self._fail_battle("preparation_" + (hard_reason or "backend_identity_not_confirmed"))
+            # 只为真实出战补齐后台门槛；SKIP 仍走原有无需阵容的推进分支。
+            with self._timed("reward_fast_backend_recheck"):
+                if not self._recheck_reward_backend():
+                    self._fail_battle("preparation_" + (self._preparation_hard_blocker(reward_fast=True)
+                                                      or "backend_identity_not_confirmed"))
+            # 补读可能打开角色面板或收起商店，必须重新定位出战按钮。
+            with self._timed("preparation_action_recheck"):
+                _, battle_box = self._wait_preparation_action(allowed=("出战",))
+            if battle_box is None:
+                self._fail_battle("battle_button_missing")
         if index == 0 and not reward_fast:
+            recheck_battle_box = False
+            if protagonist_completed and not self._confirmed_frontline():
+                recheck_battle_box = True
+                # 完成常规备战席补给检查后，用同一对新帧复核场上和待更新的备战席。
+                if self._bench_dirty and fullscreen_board_enabled(self):
+                    self._open_supply_items()
+                if not self._refresh_fullscreen_board(bench=self._bench_dirty, field=True):
+                    self.refresh_character(equip=False, fullscreen=False)
+            if (protagonist_completed or self._preparation_budget_spent()) and (
+                    self._preparation_hard_blocker() == "purchase_recheck_unknown"):
+                recheck_battle_box = True
+                # 已确认采购或事件可能使备战席证据过期，即使可选的购物和布阵时间已用完。
+                logger.info(f"[出战前库存复核] 待核实角色={sorted(self._purchase_pending_names)} "
+                            f"备战席需重读={self._bench_dirty}")
+                self._recover_preparation_observations("purchase_recheck_unknown")
+            # 已有可靠前台时，阵容门槛只读取内存证据。前台为空的分支可能打开详情并部署角色。
+            if not self._preparation_budget_spent() and (
+                    not getattr(self, "_observations", None) or not self._confirmed_frontline()):
+                recheck_battle_box = True
             if not self._ensure_battle_roster():
+                recheck_battle_box = True
                 if not self._confirmed_frontline():
                     self._fail_battle("no_confirmed_frontline")
                 prepared = self.prepare_for_battle()
                 if prepared.state == Readiness.BLOCKED:
                     self._fail_battle("preparation_" + prepared.reason)
-            # 扫描与布阵可能同时改变界面和按钮位置。
-            battle_box = self.operator.wait_img(CWIMG.BATTLE, timeout=self.BATTLE_BUTTON_TIMEOUT)
         self._check_stop()
         if self._placement_pending or self._pending_move is not None:
             self._fail_battle("preparation_pending_move_unresolved")
@@ -5934,12 +9043,24 @@ class CurrencyWars(Executable):
             if not self._ensure_battle_roster():
                 self._fail_battle("preparation_" + self._assess_existing_roster().blocked_reason)
         if reward_fast:
-            logger.info(f"[奖励速战] 回合={self._preparation_round} 沿用现有阵容出战；完整整备留到下一准备阶段")
+            if index == 0:
+                logger.info(f"[奖励速战] 回合={self._preparation_round} 沿用现有阵容出战；完整整备留到下一准备阶段")
+            else:
+                logger.info(f"[奖励速战] 回合={self._preparation_round} 已识别跳过按钮，沿用页面推进，不计真实战斗")
         else:
             self._report_preflight("battle" if index == 0 else "skip_reward")
+        if index == 0 and not reward_fast:
+            with self._timed("preparation_action_recheck"):
+                battle_box = (self._reconfirm_preparation_battle_action(battle_box)
+                              if not recheck_battle_box and time.monotonic() - action_confirmed_at <= 2 else None)
+                if battle_box is None:
+                    _, battle_box = self._wait_preparation_action(allowed=("出战",))
+                if battle_box is None:
+                    self._fail_battle("battle_button_missing")
         self._last_battle_outcome = "unknown"
         self._last_health_read = None
         self._health_read_attempts = 0
+        route = confirmed_route(self) if index == 0 and not protagonist_completed else None
         if index == 0:
             # 同一未解决战斗绝不创建新身份标识。
             if self._pending_battle_id is not None:
@@ -5965,7 +9086,9 @@ class CurrencyWars(Executable):
             if not self._record_checkpoint(confirmed_event="battle_entered:" + self._pending_battle_id):
                 self._fail_battle("battle_checkpoint_not_saved")
         if entry == 4:
-            self._confirm_completed_battle("post_battle_node")
+            self._post_battle_result_at = time.monotonic()
+            if self._confirm_completed_battle("post_battle_node") and route is not None:
+                self._post_battle_route_handoff = (route, self._last_completed_battle_id, self._cycle_number)
             return True
         if entry == 0:
             # Q 证明进入战斗，不能证明自动战斗已启用。V 会切换
@@ -5979,87 +9102,240 @@ class CurrencyWars(Executable):
             continue_box, continue_point, stage_ready = self._wait_battle_result()
         if continue_box is None and continue_point is None and not stage_ready:
             self._fail_battle("result_not_confirmed")
-        self._confirm_completed_battle("settlement_or_next_stage")
+        self._post_battle_result_at = time.monotonic()
+        confirmed = self._confirm_completed_battle("settlement_or_next_stage")
         logger.info("挑战结束")
         self._check_stop()
         if stage_ready:
-            return True
-        if continue_box is not None:
-            return self.operator.click_box(continue_box, after_sleep=self.STAGE_SETTLE_SECONDS)
-        return self.operator.click_point(*continue_point, after_sleep=self.STAGE_SETTLE_SECONDS,
-                                         tag="点击已确认的继续挑战按钮")
+            completed = True
+        elif continue_box is not None:
+            completed = self.operator.click_box(continue_box, after_sleep=self.STAGE_SETTLE_SECONDS)
+        else:
+            completed = self.operator.click_point(*continue_point, after_sleep=self.STAGE_SETTLE_SECONDS,
+                                                  tag="点击已确认的继续挑战按钮")
+        if completed and confirmed and route is not None:
+            self._post_battle_route_handoff = (route, self._last_completed_battle_id, self._cycle_number)
+        return completed
 
-    def _wait_stage_ready(self, img_list, deadline=None):
+    def _probe_first_post_battle_page(self, route):
+        self._runtime_probe_frame = None
+        trace = getattr(self, "_encounter_trace", None)
+        started = time.monotonic() if trace else None
+        frame = self._capture_page_frame()
+        if trace:
+            record = trace.capture(frame, "priority", started)
+            details = record["priority"] = {}
+            result = probe_post_battle_route(self, frame, route, details=details)
+            record["priority_finished_ms"] = trace.offset()
+        else:
+            result = probe_post_battle_route(self, frame, route)
+        if result is None:
+            result = self._observe_page_frame(frame), None
+            if trace:
+                record["legacy_page"] = post_battle_page_id(result[0])
+        if trace:
+            record["recognized_ms"] = trace.offset()
+        self._runtime_probe_frame = frame
+        return result
+
+    # Yukki/ssyb：节点、弹窗及其后续页各自取得当前证据，场景推进才会开启新的观察窗口。
+    def _wait_stage_ready(self, img_list, budget=None, *, after_node=None, post_battle_route=None):
         # 过渡标题可能在稳定等待期间改变；
         # 仅在固定等待窗口内重新观测到同一阶段后操作。
-        deadline = self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT, deadline)
+        if budget is None:
+            deadline = self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT)
+            budget = _StageNavigationBudget(deadline, deadline)
         handled = set()
+        candidate = None
+        route = post_battle_route if after_node is None else None
+        trace = getattr(self, "_encounter_trace", None)
         while True:
             self._check_stop()
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
+            remaining = budget.deadline - time.monotonic()
+            if remaining <= 0 and candidate is None:
                 return -1
-            first = self._probe_runtime_page()
+            if candidate is None:
+                if route is None:
+                    first = self._probe_runtime_page()
+                else:
+                    first, first_signature = self._probe_first_post_battle_page(route)
+                    if first_signature is None:
+                        logger.debug(f"[战后优先识别] {route.kind} 首帧未认证，回到原识别")
+                        if trace:
+                            trace.event("first_frame_fallback")
+                        route = None
+                first_frame = self._runtime_probe_frame
+            else:
+                first, first_frame = candidate
+                candidate = None
+            observed_at = time.monotonic()
+            remaining = budget.deadline - observed_at
+            confirm_start = budget.deadline
+            confirm_end = min(budget.chain_deadline, budget.deadline + self.PAGE_LOCATE_CONFIRM_GRACE)
+            if (first_frame is not None and first[0] in {"preparation", "node", "advance"}
+                    and remaining <= self.STAGE_SETTLE_SECONDS and observed_at < confirm_end):
+                # 首张候选帧在时限内取得时，只给复核读取留出窗口，原动作截止时间不延长。
+                confirm_start = confirm_end
+                confirm_end = min(budget.chain_deadline, confirm_start + self.PAGE_LOCATE_CONFIRM_GRACE)
+            if observed_at >= confirm_start:
+                return -1
             if first[0] == "terminal":
                 self._terminal_route_screen = (time.monotonic(), first[1])
                 return -2
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return -1
             if first[0] == "unknown":
                 self._supply_pause(min(0.5, remaining))
                 continue
-            self._supply_pause(min(self.STAGE_SETTLE_SECONDS, remaining))
-            current = self._probe_runtime_page()
-            self._check_stop()
-            if current[0] == "terminal":
-                self._terminal_route_screen = (time.monotonic(), current[1])
-                return -2
-            if time.monotonic() >= deadline:
+            self._supply_pause(min(self.STAGE_SETTLE_SECONDS, confirm_start - observed_at))
+            current_started = time.monotonic()
+            if current_started >= confirm_start:
                 return -1
-            if self._same_runtime_page(first, current):
-                self._accept_runtime_node_departure(first, current)
+            confirmed_route_kind = None
+            if route is None:
+                current = self._probe_runtime_page()
+            else:
+                current, current_signature = self._probe_first_post_battle_page(route)
+                current_frame = self._runtime_probe_frame
+                if (same_pair(first_frame, current_frame, first_signature, current_signature)
+                        and self._stable_runtime_successor(first, first_frame, current, current_frame)
+                        and (first[0] != "preparation" or bool(first[1]) == bool(current[1]))):
+                    confirmed_route_kind = route.kind
+                else:
+                    logger.debug(f"[战后优先识别] {route.kind} 双帧未认证，回到原识别")
+                    if trace:
+                        trace.event("pair_fallback", first=first_signature, current=current_signature)
+                    first = self._observe_page_frame(first_frame)
+                    if current_signature is not None:
+                        current = self._observe_page_frame(current_frame)
+                route = None
+            self._check_stop()
+            completed = time.monotonic()
+            if completed >= confirm_end:
+                return -1
+            if first[0] == "terminal" or current[0] == "terminal":
+                if completed >= budget.deadline:
+                    return -1
+                terminal = first if first[0] == "terminal" else current
+                self._terminal_route_screen = (time.monotonic(), terminal[1])
+                return -2
+            current_frame = self._runtime_probe_frame
+            if self._stable_runtime_successor(first, first_frame, current, current_frame):
+                previous_node = self._runtime_node_pending
                 phase, payload = current
-                if phase in {"equipment_choice", "selection_event", "shop_probability"}:
-                    key = (phase, payload if phase == "selection_event" else None)
-                    if key in handled:
-                        return -1
-                    handled.add(key)
-                    if not self._handle_page_overlay(current, deadline):
-                        return -1
-                    continue  # 弹窗处理完成后，重新取得整张帧再分类。
                 template = None
+                advance_label = None
                 if phase == "node":
                     template = payload
                 elif phase == "advance":
-                    template = {"点击空白处关闭": CWIMG.CLICK_BLANK, "下一步": CWIMG.NEXT_STEP}.get(payload[0])
+                    label, box = payload
+                    if label == "点击空白处关闭":
+                        template = CWIMG.CLICK_BLANK
+                    elif label == "下一步" and box.source == CWIMG.NEXT_STEP:
+                        template = CWIMG.NEXT_STEP
+                    else:
+                        advance_label = label
                 elif phase == "preparation":
                     template = CWIMG.FOLD if payload is not None else CWIMG.PREPARATION_STAGE
                 elif phase == "main_menu":
                     template = CWIMG.START_CURRENCY_WARS
-                if template not in img_list:
+                page_key = ("advance", advance_label) if advance_label else ("stage", template)
+                if completed >= budget.deadline:
+                    # 已开始的观测可以证明页面推进。旧阶段的额度到期后，不能再对重复页面发出输入。
+                    left_node = (previous_node is not None and after_node in (None, previous_node)
+                                 and phase in {"selection_event", "node"}
+                                 and self._runtime_page_leaves_node(current, previous_node))
+                    new_stage = (phase in ("node", "advance") and after_node is None and previous_node is None
+                                 and (template in img_list or advance_label is not None)
+                                 and page_key not in budget.allocated)
+                    if phase != "preparation" and not left_node and not new_stage:
+                        return -1
+                self._accept_runtime_successor(first, current)
+                if phase == "advance" and self._runtime_advance_pending == payload[0]:
+                    continue
+                if previous_node == after_node and self._runtime_node_pending is None:
+                    after_node = None
+                if phase in {"equipment_choice", "selection_event", "shop_probability"}:
+                    key = (phase, payload if phase == "selection_event" else None)
+                    if key in handled:
+                        return -1
+                    # 链内可为首个前景页面、已确认的节点离开或第二个独立弹窗单独分配窗口。挡住未决节点的弹窗不会重置该节点计时。
+                    if after_node is None and self._runtime_node_pending is None:
+                        budget.grant_once(key, self.FLOW_RECOVERY_SECONDS)
+                    if time.monotonic() >= budget.deadline:
+                        return -1
+                    handled.add(key)
+                    if trace:
+                        trace.event("overlay", page=post_battle_page_id(current))
+                    if phase == "selection_event":
+                        resolved = self._handle_page_overlay(current, budget.deadline,
+                            confirmed_frame=current_frame)
+                    else:
+                        resolved = self._handle_page_overlay(current, budget.deadline)
+                    if not resolved:
+                        return -1
+                    continue  # 弹窗处理完成后，重新取得整张帧再分类。
+                if template not in img_list and advance_label is None:
+                    continue
+                if after_node is None and self._runtime_node_pending is None:
+                    budget.grant_once(page_key, self.STAGE_TRANSITION_TIMEOUT)
+                if advance_label is not None:
+                    if self._ocr_advance_blocked(first_frame, current_frame):
+                        return -1
+                    self._check_page_navigation_deadline(budget.deadline)
+                    self._runtime_advance_pending = advance_label
+                    if not self.operator.click_box(box, after_sleep=0.5):
+                        return -1
+                    logger.info(f"[关卡切换] 已点击双帧确认的{advance_label}，等待退场")
                     continue
                 index = img_list.index(template)
+                if trace:
+                    trace.event("dispatch", page=post_battle_page_id(current),
+                                sequence=trace.count, priority=confirmed_route_kind is not None)
+                if confirmed_route_kind is not None:
+                    logger.info(f"[战后优先识别] 关号={self._preparation_round} 页面={confirmed_route_kind} 双帧认证")
                 self._record_checkpoint(phase="stage_transition",
                     confirmed_event=f"cycle:{self._cycle_number}:page:{Path(str(img_list[index])).name}")
+                if (phase == "preparation" and self._same_crystal_fold(first[1], payload)
+                        and self._preparation_action_uncovered(first_frame)
+                        and self._preparation_action_uncovered(current_frame)):
+                    self._crystal_board_handoff = _CrystalBoardHandoff(self._cycle_number + 1, current_frame,
+                                                                      completed, payload)
+                elif first == current == ("preparation", None) and (
+                        self._shop_expand_point(current_frame) is not None
+                        and not shop_character_detail_present(current_frame)):
+                    self._crystal_board_handoff = _CrystalBoardHandoff(self._cycle_number + 1, current_frame,
+                                                                      completed)
                 return index
+            # 动画在两帧之间结束时，后帧已是下一页面的首帧；中间没有发送输入。
+            if current_started < budget.deadline:
+                candidate = (current, current_frame)
             logger.debug("[关卡切换] 稳定等待后画面已变化，重新确认当前阶段")
 
     def stage_transition(self):
         """实现关卡切换逻辑，通过识别图片状态执行对应操作"""
+        stage_started = time.monotonic()
+        self._crystal_board_handoff = None
+        self._crystal_preclose_capture = None
+        handoff = getattr(self, "_post_battle_route_handoff", None)
+        self._post_battle_route_handoff = None
+        # 续跑、恢复及节点退场不会取得这次战斗的首轮提示。
+        route = (handoff[0] if handoff is not None
+                 and handoff[1:] == (self._last_completed_battle_id, self._cycle_number) else None)
+        budget = _StageNavigationBudget(self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT),
+            self._page_navigation_limit(3 * self.STAGE_TRANSITION_TIMEOUT))
+        if active_investment_receipt(self) is not None:
+            route = None
+            run_investment(self, budget.deadline)
         terminal = self._terminal_route_screen
         self._terminal_route_screen = None
-        screen = (terminal[1] if terminal is not None and time.monotonic() - terminal[0] <= 2
-                  else self._vision.read_battle_screen())
-        if screen.state in TERMINAL_STATES:
-            return self.handle_game_over(None, first_screen=screen)
+        screen = terminal[1] if terminal is not None and time.monotonic() - terminal[0] <= 2 else None
+        # 优先探查在首张截图检查全部结束页模板。未通过的候选仍在这一帧完成常规分类和结算 OCR 后才允许输入。
+        if screen is None and route is None:
+            screen = self._vision.read_battle_screen()
+        if screen is not None and screen.state in TERMINAL_STATES:
+            with self._page_navigation_scope(budget.chain_deadline):
+                return self.handle_game_over(None, first_screen=screen)
         # 定义状态配置：(图片路径, 状态名称, 处理函数, 是否为终止状态)
         stage_config = [
-            (
-                CWIMG.FORTUNE_TELLER,
-                StageName.FORTUNE_TELLER,
-                self._handle_fortune_teller_after_battle
-            ),
             (
                 CWIMG.REPLENISH_STAGE,
                 StageName.REPLENISH_STAGE,
@@ -6110,8 +9386,11 @@ class CurrencyWars(Executable):
         img_list = [cfg[0] for cfg in stage_config]
 
         # 等待初始状态
-        transition_deadline = self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT)
-        stage_index = self._wait_stage_ready(img_list, transition_deadline)
+        if route is None:
+            stage_index = self._wait_stage_ready(img_list, budget)
+        else:
+            with trace_encounter(self, route, stage_started):
+                stage_index = self._wait_stage_ready(img_list, budget, post_battle_route=route)
         prev_stage_name: StageName | None = None
         advance_attempts = 0
 
@@ -6120,7 +9399,8 @@ class CurrencyWars(Executable):
             if stage_index == -2:
                 terminal = self._terminal_route_screen
                 self._terminal_route_screen = None
-                return self.handle_game_over(None, first_screen=terminal[1] if terminal else None)
+                with self._page_navigation_scope(budget.chain_deadline):
+                    return self.handle_game_over(None, first_screen=terminal[1] if terminal else None)
             # 检查是否超时（未识别到任何状态）
             if stage_index == -1:
                 raise RuntimeError("关卡状态检测超时，未识别到任何图片")
@@ -6140,17 +9420,19 @@ class CurrencyWars(Executable):
             else:
                 advance_attempts = 0
             # 页面恢复期间保留不确定的选择输入。
-            if img_path in (CWIMG.ENCOUNTER_NODE, CWIMG.REPLENISH_STAGE,
-                            CWIMG.FORTUNE_TELLER, CWIMG.SELECT_INVEST_STRATEGY):
+            if img_path in (CWIMG.ENCOUNTER_NODE, CWIMG.SELECT_INVEST_STRATEGY):
                 if self._runtime_node_pending == img_path:
                     raise RuntimeError("节点选择尚未确认，转交页面恢复")
+            if (img_path == CWIMG.REPLENISH_STAGE and self._runtime_node_pending == img_path
+                    and self._runtime_node_receipt["confirmation_attempted"]):
+                raise RuntimeError("已提交补给选择，转交页面恢复核实退场")
             # 执行状态处理函数
             try:
-                with self._page_navigation_scope(transition_deadline):
+                with self._page_navigation_scope(budget.deadline):
                     self._check_page_navigation_deadline()
                     is_terminal = handle_func(prev_stage_name)
                 logger.info(f"状态 {stage_name} 处理完成")
-            except ThreadStoppedError:
+            except (ThreadStoppedError, InvestmentNodeStalled):
                 raise
             except Exception as e:
                 raise RuntimeError(f"处理状态 {stage_name} 时发生异常: {str(e)}") from e
@@ -6161,35 +9443,50 @@ class CurrencyWars(Executable):
             # 若当前是终止状态，直接退出循环
             if is_terminal:
                 logger.info(f"达到终止状态：{stage_name}，退出关卡切换流程")
+                if getattr(self.handle_stage_transitioned, "__func__", None) is not CurrencyWars.handle_stage_transitioned:
+                    self._crystal_board_handoff = None  # 被覆写的钩子可能发送输入。
                 return self.handle_stage_transitioned()
 
+            receipt = getattr(self, "_runtime_node_receipt", None)
+            after_node = img_path if img_path in (
+                CWIMG.REPLENISH_STAGE, CWIMG.ENCOUNTER_NODE, CWIMG.SELECT_INVEST_STRATEGY) else None
+            if (isinstance(receipt, dict) and receipt.get("node") == img_path
+                    and receipt.pop("departure_confirmed", False)):
+                # 只有两帧真实退场证明可以给下一页面自己的等待时间。
+                # 整条链及外层导航仍有固定上限，未知画面与重复节点不能续期。
+                budget.grant_once(("departure", img_path), self.STAGE_TRANSITION_TIMEOUT)
+                after_node = None
+                logger.info("[关卡推进] 已认证节点退场，等待下一页面；保留整条导航上限")
             # 非终止状态，继续等待下一个状态
-            stage_index = self._wait_stage_ready(img_list, transition_deadline)
+            stage_index = self._wait_stage_ready(img_list, budget, after_node=after_node)
 
     def handle_main_menu(self, _: StageName | None) -> bool:
         """处理主菜单界面的逻辑"""
         store = self._session_store
         if store is not None and (store.checkpoint is None or not store.checkpoint.finalized
                                   or getattr(store, "_finalization_pending", False)):
+            if (store.checkpoint is None or not store.checkpoint.finalized) and not store.has_terminal_evidence():
+                raise RuntimeError("当前主菜单缺少已认证的整局终局证据，保留续跑记录，不结算或轮换")
             for _ in range(2):
                 self._check_stop()
                 if store.finalize("returned_to_main_menu"):
                     break
             else:
                 raise RuntimeError(f"对局结束检查点保存失败：{store.last_error}")
+        demo = getattr(self, "_feature_demo", None)
+        if getattr(demo, "collection", None) is not None:
+            demo.track_collection_window(demo.collection_run(self), finished=True)
+        rotation = getattr(self, "_strategy_rotation", None)
+        if rotation is not None:
+            if store is None or store.checkpoint is None:
+                raise RuntimeError("结算缺少对局存档，停止攻略轮换")
+            if rotation.complete(store.checkpoint):
+                logger.info(f"[攻略轮换] 结算已保存；下一攻略={rotation.current_path.stem}；"
+                            f"列表已完成={rotation.exhausted}")
         self.is_game_over = True
         return True
 
-    def _handle_fortune_teller_after_battle(self, _: StageName | None) -> bool:
-        """战斗结束后触发命运卜者事件"""
-        if not self.handle_fortune_teller():
-            raise RuntimeError("命运卜者事件未确认完成，停止重复选择")
-        self._check_page_navigation_deadline()
-        # 成功也可能表示已交接下一事件。交回页面分派，准备页上的
-        # 商店需求由 _set_shop_open 重新认证，旧页面坐标没有授权。
-        return False
-
-    def handle_stage_transitioned(self) -> bool:  # NOQA  # 保留原有静态检查指令。
+    def handle_stage_transitioned(self) -> bool:  # NOQA
         """关卡切换完成后的处理逻辑，默认不操作；子类可重写以添加逻辑。
         在关卡切换流程完成后、正式进入下一轮游戏循环前调用。
         返回值：True 表示继续游戏循环，False 表示中止任务。
@@ -6204,7 +9501,7 @@ class CurrencyWars(Executable):
 
     def handle_game_over(self, _: StageName | None, *, first_screen=None) -> bool:
         """导航已认证的终局页面；仅在主菜单结束记录。"""
-        deadline = time.monotonic() + self.REWARD_TRANSITION_TIMEOUT
+        deadline = self._page_navigation_limit(self.REWARD_TRANSITION_TIMEOUT)
         attempts, last_click, rank = {}, {}, -1
         order = TERMINAL_STATE_ORDER
         while time.monotonic() < deadline:
@@ -6246,7 +9543,8 @@ class CurrencyWars(Executable):
                                                 tag="终局：" + state)
             self._record_checkpoint(terminal_navigation_step=state + "_pending",
                 pending_actions=["等待终局页面迁移" if clicked else "终局按钮点击失败，重新观察"])
-            self.operator.move_to(0.5, 0.5)
+            if time.monotonic() < deadline:
+                self.operator.move_to(0.5, 0.5)
         self._fail_battle("result_terminal_navigation_timeout")
 
     def _wait_post_battle_departure(self, excluded_stage, *, deadline=None):
@@ -6279,10 +9577,19 @@ class CurrencyWars(Executable):
         prompt = self.operator.locate(CWIMG.CLICK_BLANK, trace=False)
         self._check_page_navigation_deadline(deadline)
         if prompt is None:
-            # 页面可能已在阶段稳定等待期间推进。
-            return False
-        if not self.operator.click_point(0.5, 0.70, after_sleep=1,
-                                         tag="关闭已确认的强敌来袭提示"):
+            frame = self._capture_page_frame()
+            if frame is None:
+                return False
+            observed = self._observe_selection_return(frame, full_navigation=False)
+            notice = self._strong_enemy_notice(frame) if self._tea_reward_foreground_clear(frame, observed) else None
+            self._check_page_navigation_deadline(deadline)
+            if notice is None:
+                return False
+            clicked = self.operator.click_box(notice[0], after_sleep=1)
+        else:
+            clicked = self.operator.click_point(0.5, 0.70, after_sleep=1,
+                                                tag="关闭已确认的强敌来袭提示")
+        if not clicked:
             raise RuntimeError("强敌提示关闭失败")
         stage = self._wait_post_battle_departure(CWIMG.CLICK_BLANK, deadline=deadline)
         if stage is not None:
@@ -6293,93 +9600,22 @@ class CurrencyWars(Executable):
         raise RuntimeError("强敌提示确认后仍未退场")
 
     def handle_invest_strategy(self, prev_stage: StageName | None) -> bool:
-        """处理投资策略选择界面的逻辑"""
-        deadline = self._page_navigation_limit(self.EVENT_TRANSITION_TIMEOUT)
-        self._check_page_navigation_deadline(deadline)
-        collection = self.operator.locate(CWIMG.COLLECTION)
-        self._check_page_navigation_deadline(deadline)
-        self._invalidate_roster_evidence("investment_reward_unknown")
-        self._check_page_navigation_deadline(deadline)
-        self._record_runtime_node_input(CWIMG.SELECT_INVEST_STRATEGY)
-        selected = (self.operator.click_box(collection) if collection is not None else
-                    self.operator.click_point(0.5, 0.3, after_sleep=0.5, tag="选择中间的投资策略"))
-        if not selected:
-            return False  # False 也可能已经生效，保留收据，不能改点另一选项。
-        self._confirm_invest_strategy(deadline)
-        return False
+        """选择一次投资，并认证真实后继页面。"""
+        return run_investment(self, self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT))
 
     def _confirm_invest_strategy(self, deadline):
-        """仅使用现有独立确认按钮，不重复投资策略的选择输入。"""
-        self._check_page_navigation_deadline(deadline)
-        if self._invest_simple_equipment_pending:
-            return  # 后续装备输入结果不明，仅由新页面证据解除，不能再点奖励。
-        confirmation = self.operator.locate(IMG.ENSURE2)
-        self._check_page_navigation_deadline(deadline)
-        if confirmation is not None:
-            self.operator.click_box(confirmation, after_sleep=1)
-        with self._page_navigation_scope(deadline):
-            self.post_invest_strategy()
+        if active_investment_receipt(self) is not None:
+            run_investment(self, deadline)
 
-    def post_invest_strategy(self, strategy_name: str | None = None):
-        """投资策略选择后的后续处理逻辑"""
-        deadline = self._page_navigation_limit(self.EVENT_TRANSITION_TIMEOUT)
-        self._check_page_navigation_deadline(deadline)
-        if self._invest_simple_equipment_pending:
-            return
-        equipment_choice = self._read_equipment_choice()
-        self._check_page_navigation_deadline(deadline)
-        if self._equipment_choice_pending is not None or (
-                equipment_choice is not None and equipment_choice.present):
-            if not self._handle_equipment_choice(equipment_choice, deadline):
-                raise RuntimeError("投资策略后的装备选择尚未完成")
-            return
-        if strategy_name == "阿哈大悦" or self.operator.locate(CWIMG.SELECT_SIMPLE_EQUIPMENT):
-            self._check_page_navigation_deadline(deadline)
-            if self._runtime_node_pending is None:
-                self._record_runtime_node_input(CWIMG.SELECT_INVEST_STRATEGY)
-            self._invest_simple_equipment_pending = True
-            self.operator.click_point(0.8, 0.25, after_sleep=1, tag="阿哈大悦选择装备4")
+    def _finish_investment_departure(self, phase):
+        return finish_investment_departure(self, phase)
 
     def handle_replenish_stage(self, _: StageName | None):
-        """处理补给阶段的逻辑"""
-        self._check_page_navigation_deadline()
-        self._invalidate_roster_evidence("replenish_reward_unknown")
-        self._check_page_navigation_deadline()
-        self._record_runtime_node_input(CWIMG.REPLENISH_STAGE)
-        if not self.operator.click_point(0.53, 0.52, after_sleep=1):  # 选择固定位置
-            return False
-        self._runtime_node_receipt["selection_returned"] = True
-        self._check_page_navigation_deadline()
-        self._runtime_node_receipt["confirmation_attempted"] = True
-        self.operator.click_point(0.88, 0.91, after_sleep=1)  # 点击确认按钮
-        self._invalidate_equipment_resources("replenish_reward")
-        self._invalidate_level()
-        self._check_page_navigation_deadline()
-        self.detect_silver_wolf_lv999()  # 也许选到银狼了
-        return False
+        from .replenish_stage import handle_replenish
+        return handle_replenish(self, self._page_navigation_limit(self.STAGE_TRANSITION_TIMEOUT))
 
     def handle_encounter_node(self, _: StageName | None) -> bool:
-        """处理遭遇节点的逻辑"""
-        deadline = self._page_navigation_limit(self.ENTRY_TRANSITION_TIMEOUT)
-        self._check_page_navigation_deadline(deadline)
-        self._record_runtime_node_input(CWIMG.ENCOUNTER_NODE)
-        if not self.operator.click_point(0.35, 0.50, after_sleep=1):  # 简单难度
-            raise RuntimeError("遭遇节点选择失败")
-        self._runtime_node_receipt["selection_returned"] = True
-        self._check_page_navigation_deadline(deadline)
-        self._runtime_node_receipt["confirmation_attempted"] = True
-        if not self.operator.click_point(0.56, 0.84, after_sleep=1):  # 选择按钮中心
-            raise RuntimeError("遭遇节点确认失败")
-        if self._wait_post_battle_departure(CWIMG.ENCOUNTER_NODE, deadline=deadline) is not None:
-            return False
-        self._vision.capture_sample("encounter_selection_timeout",
-                                     {"evidence": "no_confirmed_next_stage_after_node_selection"})
-        raise RuntimeError("遭遇节点确认后仍未退场，停止重复选择")
-
-    def handle_fortune_teller(self):
-        """处理命运卜者事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.34, 0.85, 0.4),
-                                            self.strategy_special_events.get("命运卜者", ""), "命运卜者")
+        return run_encounter(self)
 
     def _invalidate_selection_event_evidence(self, event_name):
         """按事件影响失效；保留已有缺口、动作收据及每个槽位的真实读取时间。"""
@@ -6388,10 +9624,9 @@ class CurrencyWars(Executable):
             self._invalidate_character_evidence(Characters.SilverWolfLV999.name,
                 "silver_wolf_event_input", level_changed=False)
             self._bench_dirty = True
-        elif event_name in {"领航员", "盛会之星"}:
-            # 选择已上场成员的羁绊/巨星增益，不增减角色、不合成、不移动后台。
-            # 上场动作已标脏移动两端，并会在事件退场后真实重读。
-            # 不清理其他脏槽、不补写新时间、不将已有未知证据恢复为已确认。
+        elif event_name in {"领航员", "盛会之星", "机心巧匠"}:
+            # 羁绊、巨星增益和克拉拉模组保留角色身份、星级及布局。
+            # 上场动作已标记待重读的端点，事件退场后仍须核验实际槽位。
             self._effective_targets_key = None
             self._preparation_assessment_cache = None
             self._formation_plan = ()
@@ -6399,7 +9634,7 @@ class CurrencyWars(Executable):
             logger.info(f"[事件局部复核] 事件={event_name} 保留角色身份、星级和布局；"
                         "沿用移动两端及已有待确认槽位，刷新装备和消费证据")
         else:
-            # 试炼、占卜和未知事件仍可能发放角色或引起合成，保留完整复核。
+            # 试炼和未知事件仍可能发放角色或引起合成，保留完整复核。
             self._invalidate_roster_evidence("selection_event:" + event_name)
         # 输入可能已经生效但返回 False/抛异常；必须在输入前撤销效果缓存，
         # 后续只确认退场时也不会漏掉复制装备、折扣等变化。
@@ -6407,224 +9642,125 @@ class CurrencyWars(Executable):
         self._invalidate_level()
         self._coin_action_costs.clear()
         self._last_coins_read = self._last_coin_observation = None
-        self._experience_before = None
 
-    def _handle_selection_event(self, ocr_region, keyword, event_name=""):
-        deadline = self._page_navigation_limit(self.EVENT_TRANSITION_TIMEOUT)
-        self._check_stop()
-        if time.monotonic() >= deadline:
+    def _silver_purchase_event_receipt(self, card, offer, before_copies, *, partial_evidence=None,
+                                       retain_inventory=False):
+        """形态事件打断采购时，事件奖励无法证明原交易扣款。"""
+        name = card.character.name
+        if name != Characters.SilverWolfLV999.name:
+            return None
+        before = (purchase_inventory_signature(card, offer, before_copies)
+                  if partial_evidence is None else partial_evidence)
+        pending_names = self._purchase_pending_names.copy()
+        try:
+            if not self.detect_silver_wolf_lv999():
+                return None
+            # 形态变化可能重置星级或发放金币。确认采购须看到实际新增的同名副本，并核实变化只落在被点击的槽位。
+            event_epoch = getattr(self, "_reward_transaction_epoch", 0)
+            if before is None:
+                raise ValueError("缺少购前商店或库存证据")
+            expected = (tuple(item for item in before if item[0] != card.slot_index)
+                        if partial_evidence is None else None)
+            inventory_after = time.monotonic()
+            if (not self._recheck_purchased_characters({name})
+                    or self._held_purchase_copies(name) != before_copies + 1):
+                raise ValueError("形态变化后未能独立确认新增一份库存")
+            inventory_context = None
+            if retain_inventory and partial_evidence is None:
+                from .fullscreen_board import transaction_enabled
+
+                if transaction_enabled(self):
+                    inventory_context = self._silver_purchase_inventory_context(name, inventory_after)
+            observation_only = {"transaction_observation": True} if partial_evidence is not None else {}
+            if not self._set_shop_open(True, **observation_only):
+                raise ValueError("复核库存后未返回商店")
+            if partial_evidence is not None:
+                if not self._feature_demo.confirm_silver_event_slot(self, card, partial_evidence, event_epoch):
+                    raise ValueError("部分商店形态变化后未确认其余槽位及购买位置连续性")
+                return None, self.get_coins()
+            demo = getattr(self, "_feature_demo", None)
+            review_prices = (demo is not None and demo.mode in ("shadow", "fullscreen")
+                             and any(price is None for _, _, price in expected))
+            receipt_frames = []
+            scan_options = {"receipt_frames": receipt_frames} if review_prices else {}
+            previous_signature = None
+            recovered_price = False
+            for _ in range(2):
+                after = self._scan_store(**scan_options)
+                signature = () if after.state == ShopState.EMPTY else shop_signature(after)
+                if ((previous_signature is not None and signature != previous_signature)
+                        or getattr(self, "_reward_transaction_epoch", 0) != event_epoch):
+                    raise ValueError("复核库存后未能确认本次购买槽位消失或补入新牌")
+                if signature != expected and not purchase_slot_replenished(
+                        before, signature, card.slot_index, name):
+                    if not review_prices or not self._silver_event_neighbor_price_recovered(expected, after):
+                        raise ValueError("复核库存后未能确认本次购买槽位消失或补入新牌")
+                    recovered_price = True
+                previous_signature = signature
+            if recovered_price and not self._silver_event_empty_slot_proven(card, receipt_frames, event_epoch):
+                raise ValueError("相邻槽补读价格后，未能在两张商店帧确认本次购买槽位为空")
+            coins = self.get_coins()
+            if (inventory_context is not None
+                    and inventory_context == self._silver_purchase_inventory_context(name, inventory_after)):
+                self._confirmed_purchase_form_inventory = card
+            return after, coins
+        except (ThreadStoppedError, InterruptedError):
+            raise
+        except Exception as error:
+            self._purchase_pending_names.add(name)
+            if partial_evidence is not None:
+                self._feature_demo.purchase_log(self, "unconfirmed", "silver_event_continuity_unverified", card,
+                                                evidence=str(error))
+            ledger = self._reward_fast_page_ledger
+            if ledger is not None and ledger.get("pending") is not None:
+                ledger["pending"]["recovery_required"] = True
+            self._record_checkpoint(phase="purchase_pending", execution_status="error")
+            raise PurchaseConfirmationRequired("头号玩家事件期间购买待核实：" + str(error)) from error
+        finally:
+            self._purchase_pending_names.update(pending_names)
+
+    def _silver_purchase_inventory_context(self, name, observed_after):
+        if (self._bench_dirty or self._dirty_slots or not self._backend_identity_ready()
+                or self._pending_move is not None or self._placement_pending or self._form_change_pending
+                or self._selection_event_pending is not None or self._equipment_choice_pending is not None
+                or self._runtime_node_pending or getattr(self._feature_demo, "collection", None) is not None):
+            return None
+        matches = [(area, index) for area, slots in self._observations.items() for index, slot in enumerate(slots)
+                   if slot.character is not None and slot.character.name == name]
+        if not matches or any(self._slot_needs_scan(*key)
+                              or self._slot_evidence[key][1] < observed_after for key in matches):
+            return None
+        return (getattr(self, "_preparation_id", None), self._cycle_number, self._preparation_round,
+                self._layout_revision, self._snapshot_revision, getattr(self, "_reward_transaction_epoch", 0))
+
+    @staticmethod
+    def _silver_event_neighbor_price_recovered(expected, after):
+        signature = shop_signature(after)
+        if signature is None or after.unresolved_slots or len(after.cards) != len(expected):
             return False
-        if self._selection_event_pending is not None:
-            pending_event, pending_target = self._selection_event_pending
-            self._last_selection_sent = True
-            # 新事件标题的一次调用不能证明旧选择已离开；旧确认循环会
-            # 用两张新鲜帧认证交接，调用方随后重新定位当前事件。
-            completed = self._confirm_selection_event(pending_target, pending_event, deadline=deadline)
-            if pending_event == event_name or not completed:
-                return completed
-            # 旧事件的离开收据不能证明新事件已完成；读取本次
-            # 处理器的选项前，须重新确认当前事件身份。
-            self._check_page_navigation_deadline(deadline)
-            frame = self._capture_page_frame()
-            if self._observe_selection_return(frame) != ("selection_event", event_name):
-                return False
-        self._last_selection_sent = False
-        # 由 > 分隔的组按顺序具有优先级；组内空格仍表示别名。
-        priority_groups = [group.split() for group in keyword.replace("＞", ">").split(">")]
-        for attempt in range(2):
-            self._check_stop()
-            if time.monotonic() >= deadline:
-                return False
-            boxes = self.operator.ocr_boxes(from_x=ocr_region[0], from_y=ocr_region[1],
-                                            to_x=ocr_region[2], to_y=ocr_region[3])
-            self._check_stop()
-            if time.monotonic() >= deadline:
-                return False
-            logger.info(f"事件={event_name} 关键词={keyword!r} 复核={attempt + 1} "
-                        f"候选={[box.source[:120] for box in boxes or ()]}")
-            target = next((box for group in priority_groups for box in boxes or ()
-                           if any(k in box.source.strip() for k in group)), None)
-            if target is None and boxes and not any(priority_groups):
-                target = boxes[-1]
-                logger.info(f"事件 {event_name} 未配置关键词，采用末项默认规则")
-            if target is None:
-                if attempt == 0:
-                    self.operator.sleep(min(0.3, max(0, deadline - time.monotonic())))
-                    continue
-                self._vision.capture_sample("event_keyword_mismatch", {"event": event_name,
-                    "keyword": keyword, "options": [box.source for box in boxes or ()]})
-                logger.warning(f"事件 {event_name} 未找到配置关键词 {keyword!r}，停止选择")
-                return False
-            if time.monotonic() >= deadline:
-                return False
-            self._invalidate_selection_event_evidence(event_name)
-            if time.monotonic() >= deadline:
-                return False
-            if event_name == "命运卜者":
-                self._record_runtime_node_input(CWIMG.FORTUNE_TELLER)
-            # 点击返回 False、抛异常或后续截图失败均不能证明没有输入。
-            self._last_selection_sent = True
-            self._selection_event_pending = (event_name, target.source)
-            if not self.operator.click_box(target, after_sleep=0.5):
-                return False
-            return self._confirm_selection_event(target.source, event_name, deadline=deadline)
-        return False
-
-    # Yukki：每次确认都重新核验事件标题与离开证据。
-    def _confirm_selection_event(self, target_name, event_name, *, deadline=None):
-        """只重试当前事件的确认按钮，不重复选择卡片；退场仍需可见证据。"""
-        started = time.monotonic()
-        deadline = self._page_navigation_limit(self.EVENT_TRANSITION_TIMEOUT, deadline)
-        self._check_stop()
-        if time.monotonic() >= deadline:
+        neighbors = {index: (name, price) for index, name, price in expected}
+        if len(neighbors) != len(expected) or {card.slot_index for card in after.cards} != neighbors.keys():
             return False
-        # 通用按钮可能已属于下一个事件；包含首次确认在内的
-        # 每次输入，都须由新鲜且标题一致的截图授权。
-        attempts, same_frames, ready_frames = 0, 0, 0
-        last_sent = time.monotonic()
-        previous_next_event, next_event_frames = "", 0
-        previous_departure, departure_frames = None, 0
-        frames, slowest, last_phase, frame = 0, 0.0, "unobserved", None
-        for _ in range(40):
-            self._check_stop()
-            if time.monotonic() >= deadline:
-                break
-            observed_at = time.monotonic()
-            frame = self._capture_page_frame()
-            phase, payload = self._observe_selection_return(frame)
-            still_confirm = self._locate_page_template(CWIMG.CONFIRM_SELECTION, frame) if frame is not None else None
-            frames += 1
-            elapsed = time.monotonic() - observed_at
-            slowest = max(slowest, elapsed)
-            if phase != last_phase or elapsed >= 1:
-                logger.debug(f"[事件退场观察] 事件={event_name} 帧={frames} 阶段={phase} "
-                             f"确认按钮={still_confirm is not None} 耗时={elapsed:.2f}s")
-            last_phase = phase
-            ready = phase == "preparation"
-            ready_frames = ready_frames + 1 if ready else 0
-            next_event = payload if phase == "selection_event" and event_name else ""
-            self._check_stop()
-            candidate = next_event if next_event and next_event != event_name else ""
-            next_event_frames = (next_event_frames + 1 if candidate == previous_next_event
-                                 else 1) if candidate else 0
-            previous_next_event = candidate
-            departed = (not still_confirm and phase in {
-                "equipment_choice", "terminal", "node", "advance", "main_menu"})
-            departure_frames = (departure_frames + 1 if previous_departure is not None
-                and self._same_runtime_page(previous_departure, (phase, payload)) else 1) if departed else 0
-            previous_departure = (phase, payload) if departed else None
-            # 在预算内开始的读取可以完成离开状态的确认。
-            # 预算到期后，该读取不能授权再次截图或发送任何输入。
-            if (next_event_frames >= 2 or departure_frames >= 2
-                    or (not still_confirm and ready_frames >= 2 and not next_event)):
-                logger.info(f"事件 {event_name} 已确认选择 {target_name!r}")
-                self._last_selection_sent = False
-                self._selection_event_pending = None
-                if event_name == "命运卜者" and self._runtime_node_pending == CWIMG.FORTUNE_TELLER:
-                    self._runtime_node_pending = None
-                return True
-            if time.monotonic() >= deadline:
-                break
-            same_frames = same_frames + 1 if next_event == event_name and event_name and still_confirm else 0
-            if (same_frames >= 2 and (attempts == 0 or
-                    event_name == "领航员" and attempts < 3
-                    and time.monotonic() - last_sent >= 2.0)):
-                self._check_stop()
-                # 使用本轮定位的新按钮；下一事件、标题未知时禁止重试。
-                attempts += 1
-                logger.info(f"[事件确认] 事件={event_name} 确认重试={attempts}/3，不重复选择")
-                if time.monotonic() >= deadline:
-                    break
-                self.operator.click_box(still_confirm, after_sleep=0.5)
-                last_sent, same_frames = time.monotonic(), 0
-            self.operator.sleep(min(0.5, max(0, deadline - time.monotonic())))
-        logger.warning(f"[事件退场确认] 事件={event_name} 结果=unconfirmed 阶段={last_phase} "
-                       f"帧数={frames} 准备连续帧={ready_frames} 下一事件连续帧={next_event_frames} "
-                       f"确认次数={attempts} 耗时={time.monotonic() - started:.2f}s 最慢帧={slowest:.2f}s")
-        self._vision.capture_sample("event_not_dismissed", {"event": event_name,
-            "confirm_attempts": attempts, "phase": last_phase, "frames": frames,
-            "ready_frames": ready_frames, "next_event_frames": next_event_frames,
-            "elapsed_seconds": round(time.monotonic() - started, 3),
-            "slowest_frame_seconds": round(slowest, 3)}, frame=frame)
-        return False
+        for card in after.cards:
+            name, price = neighbors[card.slot_index]
+            if card.character.name != name:
+                return False
+            if card.price != price and not (
+                    price is None and type(card.price) is int and 0 <= card.price <= 99
+                    and card.price_evidence == PRICE_PROOF):
+                return False
+        return True
 
-    def handle_the_planet_of_festivities(self):
-        """处理盛会之星事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.29, 0.85, 0.35),
-                                            self.strategy_special_events.get("盛会之星", ""), "盛会之星")
-
-    def handle_choose_partner(self):
-        """处理领航员选择事件的逻辑"""
-        return self._handle_selection_event((0.25, 0.32, 0.85, 0.39),
-                                            self.strategy_special_events.get("领航员", ""), "领航员")
-
-    def handle_wish_trial(self):
-        """处理命运圣杯事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.42, 0.85, 0.465), self.strategy_special_events.get("命运圣杯", ""), "命运圣杯")
-
-    def detect_special_event(self, frame=None) -> str:
-        """检测精确事件标题；页面分类传入截图时绝不另取一帧 OCR。"""
-        if frame is None:
-            result = self.operator.ocr(from_x=0.49, from_y=0.038, to_x=0.60, to_y=0.11)
-        else:
-            try:
-                width, height = frame.size
-                region = frame.crop((round(0.49 * width), round(0.038 * height),
-                                     round(0.60 * width), round(0.11 * height)))
-                result = self._vision._engine_ocr(region, minimum_confidence=0.9)
-            except ThreadStoppedError:
-                raise
-            except Exception as error:
-                self._check_stop()
-                logger.debug(f"[事件标题] 同帧读取未确认：{type(error).__name__}")
-                return ""
-        if not result:
-            return ""
-        labels = {row[1].strip() for row in result
-                  if isinstance(row, (tuple, list)) and len(row) >= 2 and isinstance(row[1], str)}
-        matched = []
-        for event, (title, handler) in self.special_events.items():
-            if title in labels:
-                matched.append(event)
-        return matched[0] if len(matched) == 1 else ""
-
-    def detect_silver_wolf_lv999(self):
-        if self.operator.locate(CWIMG.SILVER_WOLF_LV999):
-            if not self.handle_silver_wolf_lv999():
-                raise RuntimeError("头号玩家事件未确认完成")
-            return True
-        return False
-
-    def handle_silver_wolf_lv999(self):
-        self._last_selection_sent = False
-        result = self._handle_selection_event((0.22, 0.34, 0.85, 0.4),
-                    self.strategy_special_events.get("头号玩家", ""), "头号玩家")
-        if result or self._last_selection_sent:
-            name = Characters.SilverWolfLV999.name
-            self._form_change_pending[name] = self._observed_prices.get(name)
-            self._invalidate_character_evidence(name, "silver_wolf_event")
-            self._bench_dirty = True
-            self._purchase_pending_names.discard(name)
-        return result
-
-    def handle_special_event(self):
-        with self._pause_formation_for_auxiliary():
-            return self._handle_special_event_impl()
-
-    def _handle_special_event_impl(self):
-        """使用有界且可中断的循环处理连锁事件。"""
-        for _ in range(8):
-            self._check_stop()
-            event = self.detect_special_event()
-            if not event:
-                return
-            logger.info(f"检测到特殊事件：{event}")
-            if not self.special_events[event][1]():
-                raise RuntimeError("特殊事件处理失败")
-            self._coin_action_costs.clear()
-            self._equipment_dirty = True
-            self._invalidate_level()
-        raise RuntimeError("特殊事件连续处理达到上限")
+    def _silver_event_empty_slot_proven(self, card, frames, epoch):
+        context = self._partial_store_context()
+        if (len(frames) != 2 or frames[0] is frames[1] or context[-1] != epoch
+                or not 0 <= card.slot_index < len(self.store_area)
+                or card.target != self.store_area[card.slot_index]
+                or not all(self._confirmed_open_store_frame(frame) for frame in frames)):
+            return False
+        result = self._vision.read_empty_slots("store", {card.slot_index: card.target},
+                                               frame_source=frames.__getitem__)
+        return result.get(card.slot_index) is True and context == self._partial_store_context()
 
     def _read_preparation_round(self):
         """读取两个当前准备阶段标签，绝不根据战斗次数推断。"""
@@ -6632,7 +9768,7 @@ class CurrencyWars(Executable):
             return self._preparation_round
         self._round_read_attempts += 1
         answers, texts = [], []
-        rois = ((0.105, 0.02, 0.18, 0.135), (0.205, 0.02, 0.285, 0.105))
+        rois = ((0.105, 0.02, 0.20, 0.135), (0.205, 0.02, 0.285, 0.105))
         for frame in range(2):
             candidates = set()
             for index, roi in enumerate(rois):
@@ -6643,7 +9779,10 @@ class CurrencyWars(Executable):
                 texts.append(raw)
                 # 分别认证每种布局中的标签；打开商店后被遮挡的
                 # 第二标题不能当成额外回合。
-                answer = parse_preparation_round(raw) if "备战阶段" in re.sub(r"\s", "", raw) else None
+                header = re.sub(r"[\s|]+", "", raw)
+                if header.startswith("首领节点"):
+                    header = "备战阶段" + header[len("首领节点"):]
+                answer = parse_preparation_round(header) if header.startswith("备战阶段") else None
                 if answer is not None:
                     candidates.add((index, answer))
             answers.append(candidates if len({value for _, value in candidates}) == 1 else set())
@@ -6656,13 +9795,20 @@ class CurrencyWars(Executable):
                 self._last_completed_battle_id, self._preparation_departure_confirmed)
             if self._session_context_tracking:
                 self._record_checkpoint(observed_round=self._preparation_round)
+        elif self._read_tea_preparation_pair() is not None:
+            logger.info(f"[备战关卡] 幕后茶歇 round={self._preparation_round} 等级={self._level_cache}")
         logger.info(f"[备战关卡] round={self._preparation_round} OCR={texts}")
         return self._preparation_round
+
+    def _is_final_round(self, round_label=...):
+        """使用配置中的终局回合规则，默认恢复为 S1 的 3-7。"""
+        return (collection_plan(self) is None
+                and is_final_round(self._preparation_round if round_label is ... else round_label))
 
     def _opening_action_allowed(self, action):
         """仅依据已确认的当前准备回合解锁出售或刷新。"""
         self._check_stop()
-        if self._preparation_round == (3, 7):
+        if self._is_final_round():
             return True
         config = self.opening_policy_config
         boundary = getattr(config, action + "_from_round", None)
@@ -6676,6 +9822,8 @@ class CurrencyWars(Executable):
         return allowed
 
     def _read_experience_progress(self, level, *, recognize_cap=False):
+        if recognize_cap and level == 4 and self._using_fullscreen_demo():
+            return self._read_enlarged_experience_progress(level)
         answers = []
         for frame in range(2):
             self._check_stop()
@@ -6693,6 +9841,45 @@ class CurrencyWars(Executable):
             if frame == 0:
                 self.operator.sleep(0.15)
         return answers[0] if answers[0] is not None and answers[0] == answers[1] else None
+
+    def _read_enlarged_experience_progress(self, level):
+        """在两张新鲜且已认证的商店截图上读取界面的原始分数形式。"""
+        from PIL import Image
+
+        context = self._partial_store_context()
+        answers, texts = [], []
+        previous = None
+        for attempt in range(2):
+            if attempt:
+                self.operator.sleep(0.15)
+            self._check_stop()
+            frame = self._capture_page_frame()
+            if (frame is None or frame is previous or self._coin_shop_open is not True
+                    or self._feature_demo.foreground(self, frame, shop=True)
+                    or context != self._partial_store_context()):
+                return None
+            previous = frame
+            crop = frame.crop(tuple(round(coordinate * dimension) for coordinate, dimension in
+                                    zip(FOCUSED_LEVEL_ROI, frame.size * 2))).convert("RGB")
+            crop = crop.resize((crop.width * 3, crop.height * 3), Image.Resampling.LANCZOS)
+            try:
+                rows = self._vision._engine_ocr(crop, minimum_confidence=0.9)
+            except (ThreadStoppedError, InterruptedError):
+                raise
+            except Exception as error:
+                self._check_stop()
+                logger.info(f"[经验读取] 放大双帧 L={level} 第 {attempt + 1} 帧 OCR={type(error).__name__}")
+                return None
+            raw = " | ".join(str(row[1]).strip() for row in rows or ())
+            texts.append(raw)
+            progress = parse_experience_progress(raw, level=level)
+            answers.append(progress if progress is not None and parse_experience_cap(raw, level=level) is False
+                           and progress[1] == VERIFIED_EXPERIENCE_REQUIREMENTS[level] else None)
+        if context != self._partial_store_context():
+            return None
+        confirmed = answers[0] if answers[0] == answers[1] else None
+        logger.info(f"[经验读取] 放大双帧 L={level} OCR={texts!r} xp={confirmed}")
+        return confirmed
 
     def _recheck_economy_evidence(self):
         """每个准备阶段只补读一次关卡和等级，未知历史不由回合反推。"""
@@ -6804,22 +9991,249 @@ class CurrencyWars(Executable):
             unmet[name] = stars
         return unmet, unknown and bool(unmet)
 
-    def _recheck_purchased_characters(self, names, *, allow_verified_absent=()):
+    def _fullscreen_purchase_baseline(self, offer):
+        if (not isinstance(offer, FullscreenShopOffer) or not self._layout_valid
+                or self._bench_dirty or self._dirty_slots or self._purchase_pending_names
+                or self._pending_move is not None or self._placement_pending or self._form_change_pending
+                or self._runtime_node_pending or self._selection_event_pending is not None
+                or self._equipment_choice_pending is not None):
+            return None
+        baseline = {area: tuple(slots) for area, slots in self._observations.items()}
+        if not all(observation_identity(obs) is not None for slots in baseline.values() for obs in slots):
+            return None
+        spaces = sum(obs.state == SlotState.EMPTY for obs in baseline["in_hand"])
+        return dict(baseline=(self._layout_revision, baseline), epoch=offer.context[-1],
+                    spaces=spaces, expected={}, reason=None)
+
+    def _recheck_fullscreen_purchase_batch(self, names, scope):
+        if scope is None:
+            return self._recheck_purchased_characters(names)
+        same_epoch = scope["epoch"] == getattr(self, "_reward_transaction_epoch", 0)
+        exact = same_epoch and names == scope["expected"].keys()
+        self._purchase_scan_baseline = scope["baseline"] if exact else (None, {})
+        try:
+            if exact:
+                return self._recheck_purchased_characters(names, expected_copies=scope["expected"])
+            if same_epoch:
+                from .fullscreen_board import transaction_enabled
+
+                if transaction_enabled(self):
+                    return self._recheck_purchased_characters(names, pair_baseline=scope["baseline"])
+            return self._recheck_purchased_characters(names)
+        finally:
+            self._purchase_scan_baseline = None
+
+    def _recheck_purchased_characters(self, names, *, allow_verified_absent=(), expected_copies=None,
+                                     pair_baseline=None):
+        previous = getattr(self, "_fullscreen_independent_inventory", False)
+        self._fullscreen_independent_inventory = True
+        try:
+            options = {} if pair_baseline is None else {"pair_baseline": pair_baseline}
+            confirmed = self._recheck_purchased_characters_independently(names,
+                allow_verified_absent=allow_verified_absent, expected_copies=expected_copies, **options)
+        finally:
+            self._fullscreen_independent_inventory = previous
+        if confirmed and getattr(getattr(self, "_feature_demo", None), "collection", None) is not None:
+            self._collect_verified_inventory_details(*(
+                (area, index, observation) for area in ("off_field", "on_field", "in_hand")
+                for index, observation in enumerate(self._observations[area])
+                if observation.character is not None and observation.character.name in names))
+        return confirmed
+
+    # Yukki/ssyb：批量棋盘观测只提交已核实的槽位，缺口由原逐槽读取补齐。
+    def _recheck_fullscreen_purchase_board(self, names, before, expected_copies, allow_verified_absent, *, handoff=False):
+        from .fullscreen_board import (publish_transaction_slot, read_transaction_slots,
+                                       transaction_enabled)
+
+        if not transaction_enabled(self):
+            return False
+        demo = self._feature_demo
+        started = time.monotonic()
+        slots, observed, supplemental = {}, {}, {}
+        reused_slots = 0
+        detail_requested_slots = 0
+
+        def finish(reason):
+            applied = reason in {"dual_frame_confirmed", "mixed_inventory_confirmed"}
+            demo.emit("fullscreen_purchase_board_recheck", context=demo.comparison_context(self),
+                run_id=demo.collection_run(self),
+                scope="post_purchase_handoff" if handoff else "post_purchase_inventory",
+                outcome="hit" if applied else "fallback", reason=reason,
+                units=sorted(names), requested_slots=len(slots), confirmed_slots=len(observed), reused_slots=reused_slots,
+                detail_requested_slots=detail_requested_slots, detail_confirmed_slots=len(supplemental),
+                elapsed_ms=round((time.monotonic() - started) * 1000, 2))
+            return applied
+
+        if (not names or not self._backend_identity_ready() or self._purchase_pending_names - names
+                or self._pending_move is not None or self._placement_pending or self._form_change_pending
+                or self._runtime_node_pending or self._selection_event_pending is not None
+                or self._equipment_choice_pending is not None or getattr(demo, "collection", None) is not None):
+            return finish("transaction_context_unconfirmed")
+
+        current = {(area, index): slot for area, units in self._observations.items()
+                   for index, slot in enumerate(units)}
+        baseline = ({(area, index): slot for area, units in before.items() for index, slot in enumerate(units)}
+                    if before is not None else current)
+        if (baseline.keys() != current.keys() or any(observation_identity(slot) is None for slot in baseline.values())
+                or any(old is not current[key] and getattr(old.character, "name", None) not in names
+                       for key, old in baseline.items())):
+            return finish("inventory_baseline_unconfirmed")
+
+        def equivalents(inventory):
+            counts = dict.fromkeys(names, 0)
+            for slot in inventory.values():
+                name = getattr(slot.character, "name", None)
+                if name in counts:
+                    if type(slot.stars) is not int or not 1 <= slot.stars <= 3:
+                        return None
+                    counts[name] += 3 ** (slot.stars - 1)
+            return counts
+
+        if expected_copies is not None:
+            allowed_counts = {name: {count} for name, count in expected_copies.items()}
+        elif before is not None and (counts := equivalents(baseline)) is not None:
+            # 这条路径也可为未确认的奖励回合采购独立读库存。实际变化仍由调用方归因。
+            allowed_counts = {name: ({count + 1} if name in self._confirmed_purchase_names
+                                     else {count, count + 1}) for name, count in counts.items()}
+        elif before is None and all(name in self._confirmed_purchase_names
+                and type(self._purchase_before_copies.get(name)) is int for name in names):
+            allowed_counts = {name: {self._purchase_before_copies[name] + 1} for name in names}
+        else:
+            return finish("purchase_count_unconfirmed")
+
+        supports = {("off_field", index) for index in self._backend_support_slots}
+        if any(key not in current or self._slot_needs_scan(*key) for key in supports):
+            return finish("support_observation_expired")
+
+        def needs_fresh_evidence(key, slot):
+            if (before is None or slot is not baseline[key] or key in self._dirty_slots
+                    or not self._complete_slot_observation(slot) or slot.state != SlotState.KNOWN
+                    or slot.character.name in names):
+                return True
+            # 原增量读取保留无关且证据齐全的备战角色。定向采购也保留与该交易无关、证据仍有效的场上角色。
+            return key[0] != "in_hand" and expected_copies is None and self._slot_needs_scan(*key)
+
+        slots = {key: slot for key, slot in current.items()
+                 if key not in supports and needs_fresh_evidence(key, slot)}
+        reused_slots = len(current) - len(slots)
+        pair_started = time.monotonic()
+        observed = read_transaction_slots(self, "purchase_handoff_inventory" if handoff else "purchase_inventory",
+            tuple(slots),
+            allowed_pending=("_shopping_active", "_purchase_pending_names", "_fullscreen_independent_inventory",
+                             "_reward_fast_active"))
+        if (not observed or observed.keys() - slots.keys()
+                or any(after.slot_index != index or not self._complete_slot_observation(after)
+                       or after.occupied is not (after.state in (SlotState.KNOWN, SlotState.ITEM))
+                       for (_, index), after in observed.items())):
+            return finish("dual_frame_incomplete")
+
+        def unrelated_changed(key, after):
+            old = baseline[key]
+            old_name, new_name = (getattr(slot.character, "name", None) for slot in (old, after))
+            return ((observation_identity(old) != observation_identity(after) or old.stars != after.stars)
+                    and (any(name is not None and name not in names for name in (old_name, new_name))
+                         or old.state in (SlotState.LOCKED, SlotState.ITEM)
+                         or after.state in (SlotState.LOCKED, SlotState.ITEM)))
+
+        if any(unrelated_changed(key, after) for key, after in observed.items()):
+            return finish("unrelated_inventory_changed")
+        missing = tuple(key for key in slots if key not in observed)
+        if missing:
+            # 没有已确认采购时，沿用原收据恢复流程。
+            if not names <= self._confirmed_purchase_names:
+                return finish("dual_frame_incomplete")
+            detail_requested_slots = len(missing)
+            for key, observation, observed_at in self._read_purchase_inventory_gaps(missing):
+                if unrelated_changed(key, observation):
+                    return finish("unrelated_inventory_changed")
+                supplemental[key] = (observation, observed_at)
+            if len(supplemental) != len(missing):
+                return finish("mixed_inventory_incomplete")
+            if time.monotonic() - pair_started >= self.preparation_budget["field_refresh_seconds"]:
+                return finish("mixed_inventory_expired")
+
+        inventory = {**current, **observed,
+                     **{key: result for key, (result, _) in supplemental.items()}}
+        actual = equivalents(inventory)
+        if actual is None or any(name not in allowed_counts or count not in allowed_counts[name]
+                or (count == 0 and name not in allow_verified_absent) for name, count in actual.items()):
+            return finish("copy_count_unconfirmed")
+        if supplemental and self._population_conflict(sum(
+                area != "in_hand" and slot.state == SlotState.KNOWN for (area, _), slot in inventory.items())):
+            return finish("inventory_population_conflict")
+
+        for (area, _), slot in observed.items():
+            publish_transaction_slot(self, area, slot, observed_at=pair_started)
+        for (area, _), (slot, observed_at) in supplemental.items():
+            publish_transaction_slot(self, area, slot, observed_at=observed_at)
+        self._last_scan_completed["in_hand"] = True
+        self._finish_in_hand_area()
+        self._reconcile_placed()
+        self._confirm_main_c_fielded()
+        self._complete_incremental_field_observation()
+        return finish("mixed_inventory_confirmed" if supplemental else "dual_frame_confirmed")
+
+    def _read_purchase_inventory_gaps(self, missing):
+        """已认证的采购棋盘保持一致时，暂存原有的逐槽读取结果。"""
+        areas = ("on_field", "off_field", "in_hand")
+
+        def context():
+            return (self._partial_store_context(), self._snapshot_revision, self._preparation_round,
+                    getattr(self, "_preparation_id", None),
+                    tuple(tuple(getattr(self, area + "_area")) for area in areas))
+
+        expected = context()
+        if getattr(self, "_fullscreen_detail_pending", False):
+            return
+        bench_indices = tuple(index for area, index in missing if area == "in_hand")
+        bench_at = time.monotonic()
+        bench = (self._read_bench_empty_observations(indices=bench_indices, record_evidence=False)
+                 if bench_indices else {})
+        for area, index in missing:
+            if (context() != expected or not self._backend_identity_ready() or self._coin_shop_open is not False
+                    or getattr(self, "_shop_close_receipt", None)
+                    or getattr(self, "_fullscreen_detail_pending", False)):
+                return
+            self._check_stop()
+            slot, observed_at = (bench.get(index), bench_at) if area == "in_hand" else (None, None)
+            if slot is None:
+                previous = self._observations[area][index]
+                if previous.state in {SlotState.LOCKED, SlotState.ITEM}:
+                    return
+                observed_at = time.monotonic()
+                slot = self._observe_slot(area, index, count_stars=True, use_backup_ocr=area == "off_field",
+                                          record_evidence=False)
+            if (context() != expected or not self._backend_identity_ready() or self._coin_shop_open is not False
+                    or getattr(self, "_shop_close_receipt", None)
+                    or getattr(self, "_fullscreen_detail_pending", False)
+                    or slot.slot_index != index or not self._complete_slot_observation(slot)
+                    or slot.evidence not in {"name_match", "empty_detector", "two_empty_frames",
+                                             "two_locked_frames", BENCH_ITEM_EVIDENCE}
+                    or slot.occupied is not (slot.state in (SlotState.KNOWN, SlotState.ITEM))):
+                return
+            yield (area, index), slot, observed_at
+
+    def _recheck_purchased_characters_independently(self, names, *, allow_verified_absent=(), expected_copies=None,
+                                                   pair_baseline=None):
         """重读已购角色及新落位，复用未受影响的身份。
         基线仅适用于普通购买交易。
-        事件、布局变化、移动、证据冲突或首轮失败，都会要求完整读取后，才允许布阵或出售使用结果。
+        事件、移动、交易基线冲突需要完整读取；单槽未知和过期仅补缺。
         """
-        baseline = getattr(self, "_purchase_scan_baseline", None)
+        legacy_baseline = getattr(self, "_purchase_scan_baseline", None)
+        baseline = legacy_baseline if pair_baseline is None else pair_baseline
         allow_verified_absent = set(allow_verified_absent)
         try:
             self._check_stop()
+            epoch = getattr(self, "_reward_transaction_epoch", 0)
             if not self._set_shop_open(False):
                 return False
             reusable = (isinstance(baseline, tuple) and len(baseline) == 2
-                and baseline is getattr(self, "_purchase_scan_baseline", None)
+                and (baseline is getattr(self, "_purchase_scan_baseline", None) or baseline is pair_baseline)
                 and baseline[0] == self._layout_revision and self._layout_valid
                 and self._pending_move is None and not self._runtime_node_pending
                 and not self._form_change_pending and isinstance(baseline[1], dict)
+                and (expected_copies is None or epoch == getattr(self, "_reward_transaction_epoch", 0)
+                     and self._selection_event_pending is None and self._equipment_choice_pending is None)
                 and all(area in baseline[1] and len(baseline[1][area]) == len(slots)
                     for area, slots in self._observations.items()))
             before = baseline[1] if reusable else None
@@ -6829,33 +10243,65 @@ class CurrencyWars(Executable):
                 reusable = all(old is current or old.character is not None and old.character.name in names
                     for area, slots in self._observations.items()
                     for old, current in zip(before[area], slots))
+            if (epoch == getattr(self, "_reward_transaction_epoch", 0) and (baseline is None or reusable)
+                    and self._recheck_fullscreen_purchase_board(names, before, expected_copies, allow_verified_absent)):
+                return True
+            if pair_baseline is not None:
+                # 完整的两张棋盘帧可用来证实合成。复核失败时继续走原有的完整库存恢复。
+                baseline, reusable, before = legacy_baseline, False, None
             self._complete_incremental_field_observation()
             missing_marker = self._field_observed_at is None
             full_scan = ((baseline is not None and not reusable) or not self._layout_valid
                          or bool(allow_verified_absent))
+            performed_full_scan = False
+            actual_conflict = False
             if missing_marker and not full_scan:
                 logger.info("[购后增量核实] 缺全场完成标记，按真实逐槽收据补缺；不作废未受影响观测")
             for attempt in range(2):
                 self._check_stop()
-                # 以本次扫描开始时判断旧证据是否过期；串行读取自身可能超过60秒。
-                # 保留逐槽真实时间、脏标记与交易检查，不续签旧观测。
-                scan_started = time.monotonic()
+                scoped = expected_copies is not None and reusable and not full_scan and attempt == 0
+                if not scoped and not full_scan and self._layout_valid:
+                    now = time.monotonic()
+                    expired_support = tuple(index for index in self._backend_support_slots
+                        if self._slot_needs_scan("off_field", index, now))
+                    if expired_support:
+                        # 单槽读取只返回支援缓存，不能刷新其双帧认证时间。
+                        # 沿用本次两轮补读额度，先从当前准备页重新认证后台。
+                        revision = self._layout_revision
+                        support_slots = frozenset(self._backend_support_slots)
+                        logger.info(f"[购后支援复核] 过期槽={expired_support}，重新认证后台双帧")
+                        self.refresh_backend_character(equip=False, recover_layout=True)
+                        if not self._layout_valid:
+                            self._purchase_pending_names.update(names)
+                            return False
+                        if (self._layout_revision != revision
+                                or frozenset(self._backend_support_slots) != support_slots
+                                or self._backend_unknown_slots):
+                            # 几何或支援身份发生变化时，旧交易基线不能授权复用。
+                            full_scan, reusable = True, False
                 incremental = reusable and not full_scan and attempt == 0
+                pass_before = {area: tuple(slots) for area, slots in self._observations.items()}
                 vacancies = self._read_bench_empty_observations()
                 if incremental and any(before["in_hand"][index].state == SlotState.KNOWN
                         and before["in_hand"][index].character.name not in names for index in vacancies):
                     # 购买不可能使无关的已占用槽位消失。
                     full_scan, incremental = True, False
+                    scoped = False
+                    actual_conflict = True
                 if full_scan:
                     # 不明来源变化不能只切换局部循环标志；撤销旧布局/身份，
                     # 重建真实后台坐标后再读取所有场上角色及备战席。
                     self._invalidate_roster_evidence("purchase_recheck_conflict")
                     self.refresh_character(equip=False, recover_layout=True)
+                    performed_full_scan = True
                     vacancies = self._read_bench_empty_observations()
+                elif not self._layout_valid:
+                    # 仅重建当前后台；前台和备战席的独立真实收据仍然保留。
+                    self.refresh_backend_character(equip=False, recover_layout=True)
                 # 完整身份扫描仍必须遵守当前锁定槽位；
                 # 点击它们不会出现角色面板。
-                # 完整恢复不能丢弃布局重建后刚读取的双帧空位证据。
-                overrides = dict(vacancies)
+                overrides = {index: obs for index, obs in vacancies.items()
+                             if not full_scan or obs.state in (SlotState.LOCKED, SlotState.ITEM)}
                 if incremental:
                     for index, old in enumerate(before["in_hand"]):
                         if (index not in overrides and old is self._observations["in_hand"][index]
@@ -6867,16 +10313,34 @@ class CurrencyWars(Executable):
                     reused = sum(obs.state == SlotState.KNOWN for obs in overrides.values())
                     logger.info(f"[购后增量核实] 复用未变化角色={reused}，批量确认空位={len(vacancies)}，"
                                 f"备战席需读身份星级={len(self.in_hand_area) - len(overrides)}")
+                elif attempt and not full_scan:
+                    # 上一次补读中已经确认的角色不因另一格 UNKNOWN 而重读。
+                    for index, old in enumerate(self._observations["in_hand"]):
+                        if (index not in overrides and self._complete_slot_observation(old)
+                                and not self._slot_needs_scan("in_hand", index)):
+                            overrides[index] = old
+                backend_indices = set()
                 for area in ("on_field", "off_field"):
                     for index, obs in enumerate(self._observations[area]):
                         historical = getattr(self, area + "_character")[index]
                         character = obs.character or historical
                         if (not full_scan and ((area, index) in self._dirty_slots
                                 or character is not None and character.name in names
-                                or self._slot_needs_scan(area, index, scan_started))):
+                                or not scoped and self._slot_needs_scan(area, index, time.monotonic()))):
+                            if area == "off_field":
+                                backend_indices.add(index)
+                                continue
                             observed = self._observe_slot(area, index, count_stars=True,
                                 use_backup_ocr=area == "off_field")
                             self._set_observation(area, observed)
+                if backend_indices:
+                    # 逐角色 OCR 前，用两张共用的新帧确认后台空槽。其他收据沿用原观测时间。
+                    revision = self._layout_revision
+                    self.get_off_field_area(force=True, equip=False, indices=backend_indices)
+                    if not self._layout_valid or self._layout_revision != revision:
+                        self._purchase_pending_names.update(names)
+                        logger.warning("[购后补读] 后台布局已变化，保留交易凭据，等待当前布局复核")
+                        return False
                 self._bench_scan_overrides = overrides
                 try:
                     self.get_in_hand_area(True)
@@ -6885,54 +10349,61 @@ class CurrencyWars(Executable):
                 self._check_stop()
                 self._reconcile_purchase_pending()
                 self._complete_incremental_field_observation()
-                unexpected = incremental and any(obs.state == SlotState.KNOWN
-                    and obs.character.name not in names and (old.character is None
-                        or old.character.name != obs.character.name)
+                # 局部重试仍与交易前的已知身份比较；UNKNOWN 恢复为原身份不是新变化。
+                comparison = before if reusable and not performed_full_scan else pass_before
+                unexpected = not full_scan and any(observation_identity(old) is not None
+                    and observation_identity(obs) is not None
+                    and observation_identity(old) != observation_identity(obs)
+                    and (old.character is not None and old.character.name not in names
+                         or obs.character is not None and obs.character.name not in names)
                     for area, slots in self._observations.items()
-                    for old, obs in zip(before[area], slots))
+                    for old, obs in zip(comparison[area], slots))
+                actual_conflict = bool(unexpected)
                 matches = {name: [obs for slots in self._observations.values() for obs in slots
                     if obs.character is not None and obs.character.name == name] for name in names}
-                if (not unexpected and not self._bench_dirty and all(observation_identity(obs) is not None
+                exact = expected_copies is None or all(self._held_purchase_copies(name) == count
+                    for name, count in expected_copies.items())
+                if (not unexpected and exact and not self._bench_dirty and all(observation_identity(obs) is not None
                         for obs in self._observations["in_hand"]) and all(
                         (all(obs.state == SlotState.KNOWN and observation_identity(obs) is not None
                              and type(obs.stars) is int for obs in matches[name]) if matches[name] else
-                         name in allow_verified_absent and full_scan and self._layout_valid
+                          name in allow_verified_absent and performed_full_scan and self._layout_valid
                          and self._backend_identity_ready()
                          and self._held_purchase_copies(name) == 0
                          and all(self._complete_slot_observation(obs) and (area, index) not in self._dirty_slots
                              for area, slots in self._observations.items()
                              for index, obs in enumerate(slots))) for name in names)
-                        and all(not self._slot_needs_scan(area, index, scan_started)
+                        and (scoped or all(not self._slot_needs_scan(area, index, time.monotonic())
                             for area in ("on_field", "off_field")
-                            for index, obs in enumerate(self._observations[area]))):
+                            for index in range(len(self._observations[area]))))):
+                    if scoped:
+                        logger.info(f"[购后库存] 局部独立确认={expected_copies}")
                     return True
-                full_scan = True
+                stale = [(area, index) for area in ("on_field", "off_field")
+                         for index in range(len(self._observations[area]))
+                         if self._slot_needs_scan(area, index)]
+                unknown = [(area, index) for area, slots in self._observations.items()
+                           for index, obs in enumerate(slots)
+                           if not self._complete_slot_observation(obs)]
+                logger.info(f"[购后补读] 尝试={attempt + 1}/2 身份冲突={actual_conflict} "
+                            f"布局确认={self._layout_valid} 缺身份星级={unknown} 失效或过期槽={stale}")
+                full_scan = actual_conflict or scoped
                 if attempt == 0:
-                    logger.info("[购后增量核实] 观察不完整或与交易前记录冲突，恢复完整识别")
+                    if scoped:
+                        logger.info(f"[购后库存] 局部复核未完成，恢复完整识别；份数相符={exact} 身份冲突={unexpected}")
+                    else:
+                        logger.info("[购后增量核实] " + ("发现无关角色身份冲突，恢复完整识别"
+                            if actual_conflict else "仅补读未确认或过期槽，保留其余真实观测"))
                     self._check_stop()
                     self.operator.sleep(0.3)
             # 让外层恢复路径仍能看到未解决的交易。
-            self._invalidate_roster_evidence("purchase_recheck_unresolved")
+            if actual_conflict:
+                self._invalidate_roster_evidence("purchase_recheck_unresolved_conflict")
             self._purchase_pending_names.update(names)
             return False
         finally:
             self._bench_scan_overrides = None
             self._purchase_scan_baseline = None
-
-    def _recover_full_shop_offer(self):
-        """考虑安全经验输入前，先关闭备战区满员遮罩。"""
-        if not self._set_shop_open(False):
-            return None
-        self.operator.sleep(0.3)
-        if not self._set_shop_open(True):
-            return None
-        for _ in range(2):
-            self._check_stop()
-            offer = self._scan_store()
-            if offer.state in (ShopState.READY, ShopState.EMPTY) and not offer.reason.startswith("partial"):
-                return offer
-            self.operator.sleep(0.3)
-        return None
 
     def _economy_upgrade_gate(self, level, unmet):
         """区分可采购补齐的业务缺口与缺失证据。"""
@@ -6997,36 +10468,31 @@ class CurrencyWars(Executable):
             return None
         return False
 
-    def _confirm_experience(self, before_level, before_coins):
-        before_progress = self._experience_before[1] if self._experience_before else None
-        expected_cost = getattr(self, "_experience_cost_before", self.SHOP_EXPERIENCE_COST)
-        for _ in range(2):
+    def _confirm_experience_batch(self, before_level, before_progress, before_coins, price, planned):
+        previous = None
+        for read in range(2):
             self._check_stop()
             level = self.get_level()
-            coins = self._read_coins_after_action(before_coins, expected_cost, "experience")
-            change = validate_coin_change(before_coins, coins,
-                expected_spend=expected_cost, allow_zero=True)
-            paid_confirmed = (change.accepted is True and change.delta is not None and change.delta < 0)
-            advanced = type(level) is int and level > before_level
-            if not paid_confirmed and level == before_level and before_progress is not None:
-                raw = getattr(self._last_level_read, "raw_text", "")
-                progress = parse_experience_progress(raw, level=level) if raw else None
-                if progress is None:
-                    progress = self._read_experience_progress(level, recognize_cap=True)
-                advanced = (progress is not None and progress[1] == before_progress[1]
-                    and progress[0] > before_progress[0])
-            if type(level) is int and type(coins) is int and level >= before_level:
-                if advanced or paid_confirmed:
-                    if change.reason != "expected_spend":
-                        logger.info(f"[金币校验] action=experience before={before_coins} after={coins} "
-                            f"reason={change.reason} progress={advanced}；按现场结果继续")
-                    self._coin_action_costs.pop("experience", None)
-                    return level, coins
-            self.operator.sleep(0.3)
-            self._invalidate_level()
-        self._coin_action_costs.pop("experience", None)
-        logger.warning(f"[金币校验] action=experience 未观察到经验进展，before={before_coins} "
-            f"after={coins}；结束本轮购物后继续任务")
+            progress = self._experience_progress_at_level(level) if type(level) is int else None
+            coins = self.get_coins()
+            accepted = None
+            if reliable_balance(self._last_coin_observation, coins):
+                accepted = confirmed_experience_presses(before_level=before_level,
+                    before_progress=before_progress, before_coins=before_coins, level=level,
+                    progress=progress, coins=coins, price=price, planned=planned)
+            receipt = (level, progress, coins, accepted)
+            # 完整收据需证明每一次按键。确认次数较少时，要待新观测一致后才允许补发。
+            if accepted is not None and (accepted == planned or receipt == previous):
+                logger.info(f"[经验连按] 已确认 {accepted}/{planned} 次，"
+                            f"等级={level} 经验={progress} 金币={coins}")
+                return receipt
+            previous = receipt
+            if read == 0:
+                self.operator.sleep(0.3)
+                self._invalidate_level()
+        logger.warning(f"[经验连按] 结果未能核对：发送={planned} "
+                       f"输入前={(before_level, before_progress, before_coins)} "
+                       f"读回={(level, progress, coins)} 单价={price}；结束本轮购物")
         return None
 
     def _read_coins_after_action(self, before, cost, action):
@@ -7097,65 +10563,6 @@ class CurrencyWars(Executable):
             return self._equipment_dirty or self._needs_equipment_check()
         return self._equipment_battles_since_check >= self.equipment_interval_battles
 
-    def _shopping_finish_after_recheck(self, offer, level, coins, context, *, action_costs=None):
-        """结合真实持有量、余额与最后一页有用商品判断是否结束。"""
-        if context is None or offer.state not in (ShopState.READY, ShopState.EMPTY) or offer.reason.startswith("partial"):
-            return None
-        _, target, reserve, searching_main = context
-        unmet, unknown = self._economy_unmet_goals()
-        if unknown:
-            return None
-        if any(card.character.name in unmet and (card.price is None or
-               can_afford_purchase(coins, card.price, reserve)) for card in offer.cards):
-            return None
-        allowed, actionable, needs_prepare, _ = self._economy_upgrade_gate(level, unmet)
-        all_in = self._all_in_decision is not None and self._all_in_decision.enabled
-        if all_in and level < target:
-            return None  # 保留主循环的终局冲刺升级策略。
-        decision = next_economy_action(level=level, coins=coins, target_level=target,
-            reserve_gold=reserve, purchase_reserve_gold=0 if all_in else self.economy_config.purchase_reserve_gold,
-            xp_cost=(self._read_action_cost("experience") if action_costs is None else action_costs["experience"]),
-            roll_cost=(self._read_action_cost("refresh") if action_costs is None else action_costs["refresh"]),
-            upgrade_allowed=allowed, has_purchase_targets=bool(unmet),
-            space_safe=self._economy_space_safe(unmet), needs_prepare=needs_prepare,
-            first_main_search=searching_main, gate_has_purchase_targets=actionable,
-            first_main_purchase_reserve_gold=self.main_c_search_purchase_reserve_gold)
-        if decision.action == "roll" and not self._opening_action_allowed("refresh"):
-            return "opening_round_unknown" if self._preparation_round is None else "opening_refresh_locked"
-        return decision.reason if decision.action in ("save", "prepare") else None
-
-    def _shopping_cleanup_state(self):
-        """购后扫描可更新星级；布局、移动、事件和经济条件变化则不可复用。"""
-        return (self._layout_revision, self._equipment_resource_revision,
-            self._preparation_attempts, self._preparation_moves, self._preparation_round,
-            self._economy_stage_index, self._level_cache, self.main_c_first_fielded_confirmed,
-            tuple(sorted(self._observed_prices.items())))
-
-    def _shopping_finish_before_reopen(self, offer, level, context, progress, snapshot):
-        """仅授权结束购物；任何消费仍须展开商店并重新读取。"""
-        self._check_stop()
-        before_coins, before_state, costs = snapshot
-        coins = progress.get("coins")
-        reading = self._last_coin_observation
-        if (offer is None or context is None or not progress.get("closed")
-                or progress.get("result") != ActionResult.CONFIRMED or progress.get("reason")
-                or progress.get("sale_attempts", 0) or self._coin_shop_open is not False
-                or type(level) is not int or self._level_cache != level
-                or type(coins) is not int or coins != before_coins
-                or reading is None or not reading.reliable or reading.value != coins
-                or not self._layout_valid or self._bench_dirty or self._dirty_slots
-                or self._placement_pending or self._pending_move is not None
-                or self._purchase_pending_names or self._form_change_pending or self._runtime_node_pending
-                or before_state != self._shopping_cleanup_state()
-                or any(type(costs.get(action)) is not int or costs[action] < 0
-                       for action in ("experience", "refresh"))
-                or any(observation_identity(obs) is None
-                       for slots in self._observations.values() for obs in slots)):
-            return None
-        reason = self._shopping_finish_after_recheck(offer, level, coins, context, action_costs=costs)
-        self._check_stop()
-        return reason
-
     def _credit_shopping_time(self):
         """购物期间暂停准备阶段限制；棋盘清理期间不暂停。"""
         started = getattr(self, "_shopping_clock_started", None)
@@ -7167,14 +10574,6 @@ class CurrencyWars(Executable):
         if self._formation_deadline is not None:
             self._formation_deadline += elapsed
         self._shopping_clock_started = None
-
-    @contextmanager
-    def _shopping_cleanup_window(self):
-        self._credit_shopping_time()
-        try:
-            yield
-        finally:
-            self._shopping_clock_started = time.monotonic()
 
     def _held_purchase_copies(self, name):
         """仅从真实且已核对的观测统计等价一星副本数。"""
@@ -7193,18 +10592,21 @@ class CurrencyWars(Executable):
         return {name: stars for name, stars in cycle.get("goals", {}).items()
                 if cycle["before"][name] + cycle["receipts"].get(name, 0) < 3 ** (stars - 1)}
 
-    # ssyb：采购数量只依据本周期已经结清的真实收据。
-    def _settle_demand_purchases(self, cycle, progress):
+    def _settle_demand_purchases(self, cycle, progress, *, replenished_name=None, partial_name=None):
         """将本轮购买用于布阵或经验门槛前，先观测这一轮购物结果。"""
         receipts = cycle.get("receipts", {})
         if not receipts:
             return
         self._check_stop()
+        exact_name = replenished_name or partial_name
         logger.info(f"[搜牌结算] 统一复核持有和合成：{receipts}")
         self._purchase_scan_baseline = cycle.get("baseline")
         try:
             if not self._recheck_purchased_characters(set(receipts)):
-                progress.update(result=ActionResult.INDETERMINATE, reason="purchase_recheck_unknown")
+                reason = ("purchase_not_confirmed" if exact_name
+                          else self._purchase_recheck_failure_reason())
+                self._purchase_pending_names.update(receipts)
+                progress.update(result=ActionResult.INDETERMINATE, reason=reason)
                 return
         finally:
             self._purchase_scan_baseline = None
@@ -7212,6 +10614,8 @@ class CurrencyWars(Executable):
         def holdings_match():
             for name, count in receipts.items():
                 actual = self._held_purchase_copies(name)
+                if name == exact_name and actual != cycle["before"][name] + count:
+                    return False
                 if actual is None or (name not in cycle["transformed"]
                         and actual < cycle["before"][name] + count):
                     return False
@@ -7226,78 +10630,72 @@ class CurrencyWars(Executable):
                 self._purchase_scan_baseline = None
             if not confirmed or not holdings_match():
                 self._purchase_pending_names.update(receipts)
-                progress.update(result=ActionResult.INDETERMINATE, reason="purchase_recheck_unknown")
+                reason = ("purchase_not_confirmed" if exact_name
+                          else self._purchase_recheck_failure_reason())
+                progress.update(result=ActionResult.INDETERMINATE, reason=reason)
                 return
+        if replenished_name:
+            logger.info(f"[商店恢复] {replenished_name} 已通过扣款、原槽补牌与库存复核")
         progress["purchases"] += sum(receipts.values())
-        if self._preparation_round == (3, 7):
-            # 库存确认和首次上场是两项独立事实。
-            # 这里只结清本周期已核实的购买收据。
+        if self._is_final_round():
+            # 库存确认和首次上场分别记账。此处只可结清本周期已经核实的收据。
             self._purchase_pending_names.difference_update(receipts)
             names = getattr(self, "_final_purchase_names", set())
             names.update(receipts)
             self._final_purchase_names = names
             self._post_purchase_placement_pending = True
-        roles = cycle["roles"]
-        handoff = cycle.get("handoff", "")
-        if not handoff and any(name in roles and name not in self._role_purchase_goals() for name in receipts):
-            handoff = "role_placement"
         cycle.clear()
         self._record_checkpoint(phase="preparation", pending_actions=[])
-        if handoff and self._preparation_round != (3, 7):
-            progress["reason"] = handoff
-            return
-        with self._shopping_cleanup_window():
-            self._check_stop()
-            if not self._preparation_budget_spent():
-                self.place_character()
-            elif self._preparation_round == (3, 7):
-                self._finish_final_purchases()
-            self._check_stop()
-            if self._placement_pending or self._pending_move is not None:
-                progress["reason"] = "candidate_needs_preparation"
-                return
-            sale = self.sell_character()
-            progress["sale_attempts"] = sale.attempted
-            if sale.attempted and sale.result != ActionResult.CONFIRMED:
-                progress.update(result=sale.result, reason="page_sale_not_confirmed")
-                return
-        self._check_stop()
-        progress["coins"] = self.get_coins()
-        if progress["coins"] is None:
-            progress.update(result=ActionResult.INDETERMINATE, reason="unknown_coins")
-        logger.info(f"[搜牌结算] 已确认购买={progress['purchases']} "
-                    f"已售余牌={sale.confirmed} 整理后实际金币={progress['coins']}")
 
     def _purchase_demand_page(self, offer, *, max_attempts, max_purchases,
                               skipped_slots, progress, cycle=None, defer=False,
                               spendable_coins=None, transaction_coins=None,
-                              verified_failed_cards=()):
+                              verified_failed_cards=(), partial_reserve=0):
         """跨页面保留临时购买账本，在真实边界确认。
         每页结束后读取一次金币。
         角色商品消失仅允许下一次购物输入；星级门槛、布阵与出售必须依赖真实库存证据，绝不能依赖预测合成或预测空位。
         """
-        progress.update(offer=offer, closed=False, coins=None, reset_offer=False, sale_attempts=0,
+        progress.update(offer=offer, closed=False, coins=None, reset_offer=False,
                         result=ActionResult.CONFIRMED, reason="", stall=None)
+        if getattr(offer, "external_vacancies", ()):
+            progress.update(result=ActionResult.INDETERMINATE, reason="shopping_evidence_deferred")
+            return
         cycle = {} if cycle is None else cycle
+        partial = offer.reason.startswith("partial")
+        demo = getattr(self, "_feature_demo", None)
+        guarded = (partial and isinstance(offer, _ReviewedShopObservation)
+                   and demo is not None and (demo.verified or demo.mode == "fullscreen"))
+        if guarded and cycle.get("receipts"):
+            self._settle_demand_purchases(cycle, progress)
+            if not progress["reason"]:
+                progress.update(result=ActionResult.INDETERMINATE, reason="partial_store")
+            return
         if not cycle.get("receipts"):
             cycle.clear()
             goals, unknown = self._economy_unmet_goals()
             if unknown:
                 progress.update(result=ActionResult.INDETERMINATE, reason="purchase_targets_unknown")
                 return
+            if (Characters.SilverWolfLV999.name in goals
+                    and (not self._layout_valid or self._bench_dirty or self._dirty_slots
+                         or self._purchase_pending_names)):
+                progress["reason"] = "purchase_baseline_unknown"
+                logger.info("[购前暂缓] 先复核库存，再为连续采购建立起始持有量")
+                return
             before = {name: self._held_purchase_copies(name) for name in goals}
             if any(value is None for value in before.values()):
                 progress.update(result=ActionResult.INDETERMINATE, reason="purchase_targets_unknown")
                 return
+            level = self.get_level()
             cycle.update(goals=goals, roles=self._role_purchase_goals(), before=before,
-                receipts={}, transformed=set(), handoff="",
+                receipts={}, transformed=set(),
                 spaces=sum(o.state == SlotState.EMPTY and observation_identity(o) is not None
                            for o in self._observations["in_hand"]),
-                gate=self._economy_upgrade_gate(self.get_level(), goals),
+                gate=self._economy_upgrade_gate(level, goals), level=level,
                 baseline=(self._layout_revision, {area: tuple(slots)
                           for area, slots in self._observations.items()})
                     if not self._bench_dirty and not self._dirty_slots else None)
-        if offer.reason.startswith("partial"):
+        if partial and not guarded:
             progress.update(result=ActionResult.INDETERMINATE, reason="partial_store")
             return
         unmet = self._demand_cycle_goals(cycle)
@@ -7305,19 +10703,58 @@ class CurrencyWars(Executable):
         targets = [c for c in offer.cards if c.character.name in unmet
                    and c.slot_index not in skipped_slots
                    and (c.slot_index, c.character.name, c.price) not in verified_failed_cards
-                   and not c.character.is_locked and not c.character.is_npc]
+                   and not c.character.is_locked and not c.character.is_npc and not getattr(c.character, "is_hidden", False)]
         targets.sort(key=lambda c: (
             not (c.character.name == self.main_c and not self.main_c_first_fielded_confirmed),
             c.character.name not in roles, -(c.character.priority or 0), c.slot_index))
+        if partial:
+            excluded = skipped_slots | {c.slot_index for c in offer.cards
+                if (c.slot_index, c.character.name, c.price) in verified_failed_cards}
+            guard_coins = (transaction_coins if transaction_coins is not None
+                           else getattr(self._last_coin_observation, "value", None))
+            if spendable_coins is not None and guard_coins != spendable_coins:
+                guard_coins = None
+            if demo.mode == "fullscreen" and guard_coins is not None and self.get_coins() != guard_coins:
+                guard_coins = None
+            chosen, guard = demo.purchase_target(self, offer, unmet, roles, excluded,
+                                                 guard_coins, partial_reserve)
+            if chosen not in targets:
+                demo.purchase_log(self, "withheld", guard, chosen, unresolved=offer.unresolved_slots)
+                progress.update(result=ActionResult.INDETERMINATE, reason="partial_store")
+                return
+            targets = [chosen]
         receipts = cycle["receipts"]
         starting_count = sum(receipts.values())
         settle_now = False
-        for card in targets:
+        reviewed_offer = isinstance(offer, (_ReviewedShopObservation, FullscreenShopOffer))
+        for planned in targets:
             self._check_stop()
+            card = planned
+            fullscreen_offer = isinstance(offer, FullscreenShopOffer)
+            if fullscreen_offer or isinstance(offer, _ReviewedShopObservation):
+                if self._partial_store_context() != offer.context:
+                    progress.update(offer=None, reset_offer=True)
+                    settle_now = True
+                    break
+                reviewed_offer = True
+            if reviewed_offer:
+                # 购后帧重新认证仍在本页目标的名称、槽位与费用。
+                card = next((current for current in offer.cards if current.slot_index == planned.slot_index
+                             and current.character.name == planned.character.name
+                             and (not fullscreen_offer or current.price == planned.price)), None)
+                if card is None:
+                    settle_now = True
+                    break
             name = card.character.name
+            if name not in self._demand_cycle_goals(cycle):
+                continue
             if spendable_coins is not None:
-                if card.price is not None and not can_afford_purchase(spendable_coins, card.price, 0):
-                    continue
+                if card.price is None:
+                    progress.update(result=ActionResult.INDETERMINATE, reason="unknown_purchase_cost")
+                    break
+                if not can_afford_purchase(spendable_coins, card.price, partial_reserve):
+                    progress["reason"] = "purchase_reserve_floor"
+                    break
             if progress["attempts"] >= max_attempts:
                 progress["reason"] = "action_budget"
                 break
@@ -7325,52 +10762,153 @@ class CurrencyWars(Executable):
                 progress["reason"] = "purchase_budget"
                 break
             if cycle["spaces"] <= 0:
-                if receipts:
-                    settle_now = True
-                    break
-                if self._economy_space_safe({name: unmet[name]}) is not True:
-                    # 同页另一商品可能立即合成，
-                    # 即使这个更高优先级角色需要空闲备战区槽位。
-                    continue
+                progress["reason"] = "purchase_space_blocked"
+                break
+            partial_evidence = demo.recheck_card(self, offer, card) if partial and cycle.get("baseline") is not None else None
+            if partial and partial_evidence is None:
+                demo.purchase_log(self, "withheld", "fresh_slot_or_price_unverified", card)
+                progress.update(result=ActionResult.INDETERMINATE, reason="partial_store")
+                return
+            guard_coins = (spendable_coins if spendable_coins is not None else transaction_coins
+                           if transaction_coins is not None
+                           else getattr(self._last_coin_observation, "value", None))
+            event_before_copies = None
+            event_slot_evidence = None
+            if name == Characters.SilverWolfLV999.name:
+                # 本批次已有的确认记录可以累加，不能沿用标脏的槽位缓存。
+                event_before_copies = cycle["before"][name] + receipts.get(name, 0)
+                if not partial and purchase_inventory_signature(card, offer, event_before_copies) is None:
+                    event_slot_evidence = self._mixed_silver_event_slot(offer, card, event_before_copies)
+                    if event_slot_evidence is None:
+                        progress["reason"] = "purchase_baseline_unknown"
+                        logger.info(f"[购前暂缓] 商店槽位 {card.slot_index} 缺少完整的购前证据")
+                        break
+            if not partial and not (check := self._shop_purchase_input_clear(offer, card, guard_coins)):
+                progress.update(result=ActionResult.INDETERMINATE, reason=check.reason)
+                return
             noop_state = capture_purchase_noop_state(self, card.character)
-            noop_before_copies = self._held_purchase_copies(name)
+            noop_before_copies = cycle["before"][name] + receipts.get(name, 0)
             noop_before_reading = self._last_coin_observation
-            noop_before_coins = (transaction_coins if transaction_coins is not None
+            noop_before_coins = (spendable_coins if spendable_coins is not None else transaction_coins
+                if transaction_coins is not None
                 else getattr(noop_before_reading, "value", None))
+            self._last_purchase_diagnostics = []
+            self._purchase_frame_before = self._last_store_frame
             progress["coins"] = None
-            self._record_checkpoint(phase="purchase_pending", pending_actions=[
-                f"搜牌购买复核：{name} 商店槽位{card.slot_index}"])
+            if not self._record_checkpoint(phase="purchase_pending", pending_actions=[
+                    f"搜牌购买复核：{name} 商店槽位{card.slot_index}"]):
+                progress.update(result=ActionResult.INDETERMINATE, reason="purchase_checkpoint_failed")
+                return
             self._purchase_pending_names.add(name)
+            was_confirmed = name in self._confirmed_purchase_names
+            self._confirmed_purchase_names.discard(name)
             progress["attempts"] += 1
             logger.info(f"[连续采购] 尝试购买 商店[{card.slot_index}] {name} 价格={card.price}")
+            if partial:
+                demo.purchase_log(self, "attempt", "two_live_slot_reads", card,
+                                  gold=noop_before_coins, reserve=partial_reserve,
+                                  unresolved=offer.unresolved_slots)
             self._bench_dirty = True
             self._invalidate_character_evidence(name, "purchase_input", level_changed=False)
+            epoch = getattr(self, "_reward_transaction_epoch", 0)
+            self._shop_visibility_revision += 1
             if not self.operator.click_point(*card.target, after_sleep=0.5):
                 progress.update(result=ActionResult.FAILED, reason="purchase_click_failed")
                 return
             self._coin_action_costs.clear()
             self._check_stop()
             self.operator.move_to(0.5, 0.5)
-            signature = {(c.slot_index, c.character.name) for c in offer.cards}
+            if partial:
+                silver_receipt = (self._silver_purchase_event_receipt(card, offer, event_before_copies,
+                    partial_evidence=partial_evidence) if name == Characters.SilverWolfLV999.name else None)
+                if silver_receipt is not None:
+                    _, coins = silver_receipt
+                    cycle["baseline"] = None  # 实际获得奖励后，观测上下文已经变化。
+                    self._invalidate_level()
+                    paid = True  # 已确认准确的新增库存，且所有非目标槽位的身份保持连续。
+                else:
+                    gone = demo.confirm_target_empty(self, card, epoch)
+                    coins = self._read_coins_after_action(noop_before_coins, card.price, "purchase") if gone else None
+                    paid = (gone and reliable_balance(noop_before_reading, noop_before_coins)
+                            and reliable_balance(self._last_coin_observation, coins)
+                            and noop_before_coins - coins == card.price
+                            and epoch == getattr(self, "_reward_transaction_epoch", 0))
+                if not paid:
+                    demo.purchase_log(self, "unconfirmed", "target_disappearance_or_debit_unverified", card)
+                    progress.update(result=ActionResult.INDETERMINATE, reason="purchase_not_confirmed")
+                    return
+                receipts[name] = 1
+                cycle["spaces"] -= 1
+                progress.update(offer=None, coins=coins, reset_offer=True)
+                self._settle_demand_purchases(cycle, progress, partial_name=name)
+                verified = progress["purchases"] == 1
+                if verified:
+                    self._confirmed_purchase_names.add(name)
+                demo.purchase_log(self, "confirmed" if verified else "unconfirmed",
+                    ("silver_event_slot_continuity_inventory" if silver_receipt is not None
+                     else "same_slot_debit_inventory") if verified else "inventory_delta_unverified", card,
+                    gold_before=noop_before_coins, gold_after=coins)
+                return
+            signature = set(shop_positions(offer))
             expected = signature - {(card.slot_index, name)}
             changed = unchanged = False
+            paid_before_event = False
             noop_frames = []
+            event_options = {"partial_evidence": event_slot_evidence} if event_slot_evidence is not None else {}
             for _ in range(2):
                 self._check_stop()
+                event_receipt = self._silver_purchase_event_receipt(card, offer, event_before_copies, **event_options)
+                if event_receipt is not None:
+                    after, progress["coins"] = event_receipt
+                    changed, unchanged = True, False
+                    break
                 after = self._scan_store()
                 noop_frames.append(after)
+                if self._vision.diagnostics_enabled:
+                    self._last_purchase_diagnostics = (self._last_purchase_diagnostics + [
+                        purchase_diagnostic(card, offer, after, noop_before_coins, None,
+                            noop_before_reading, None)])[-2:]
                 self._check_stop()
                 reliable = after.state in (ShopState.READY, ShopState.EMPTY) and not after.reason.startswith("partial")
-                current = {(c.slot_index, c.character.name) for c in after.cards}
+                if getattr(offer, "ignored_item_slots", ()):
+                    reliable = reliable and same_ignored_shop_items(offer, after)
+                current = set(shop_positions(after))
                 changed = reliable and current == expected
                 unchanged = reliable and current == signature
                 if changed:
+                    if (name == Characters.SilverWolfLV999.name and type(card.price) is int and card.price > 0
+                            and reliable_balance(noop_before_reading, noop_before_coins)):
+                        coins = self.get_coins()
+                        paid_before_event = (reliable_balance(self._last_coin_observation, coins)
+                                             and noop_before_coins - coins == card.price)
                     break
                 self.operator.sleep(0.3)
+            if name == Characters.SilverWolfLV999.name and event_receipt is None and not paid_before_event:
+                event_receipt = self._silver_purchase_event_receipt(card, offer, event_before_copies, **event_options)
+                if event_receipt is not None:
+                    after, progress["coins"] = event_receipt
+                    changed, unchanged = True, False
+            if not changed and purchase_slot_replenished(shop_signature(offer),
+                    shop_signature(after), card.slot_index, name):
+                coins = self.get_coins()
+                if (getattr(self, "_reward_transaction_epoch", 0) != epoch
+                        or not self._paid_slot_replenished(
+                            card, offer, after, noop_before_coins, noop_before_reading, coins)):
+                    progress.update(result=ActionResult.INDETERMINATE, reason="purchase_not_confirmed")
+                    return
+                receipts[name] = receipts.get(name, 0) + 1
+                cycle["spaces"] -= 1
+                progress.update(offer=None, coins=coins)
+                self._settle_demand_purchases(cycle, progress, replenished_name=name)
+                return
             if unchanged:
                 observations = []
                 for frame in noop_frames:
                     balance = self.get_coins()
+                    if self._vision.diagnostics_enabled:
+                        self._last_purchase_diagnostics = (self._last_purchase_diagnostics + [
+                            purchase_diagnostic(card, offer, frame, noop_before_coins, balance,
+                                noop_before_reading, self._last_coin_observation)])[-2:]
                     observations.append(purchase_noop_evidence(card, offer, frame,
                         noop_before_coins, balance, noop_before_reading, self._last_coin_observation,
                         allow_zero_unpriced=True))
@@ -7385,12 +10923,14 @@ class CurrencyWars(Executable):
                     progress.update(result=ActionResult.INDETERMINATE, reason="purchase_not_confirmed")
                     return
                 ticket["verified"] = True
+                if was_confirmed:
+                    self._confirmed_purchase_names.add(name)
                 progress["coins"] = balance
                 if ticket.get("closed"):
-                    # 免费或价格未知的输入已经通过真实库存核实，
-                    # 不得恢复旧阵容或再次点击原购买目标。
+                    # 免费或价格未读出的输入已用实际库存核实，旧阵容和点击目标均已作废。
                     progress["closed"] = True
                     if ticket.get("inventory_confirmed"):
+                        self._confirmed_purchase_names.add(name)
                         receipts[name] = receipts.get(name, 0) + 1
                         cycle["spaces"] = max(0, cycle["spaces"] - 1)
                         cycle["baseline"] = None
@@ -7411,41 +10951,46 @@ class CurrencyWars(Executable):
                 progress["offer"] = offer
                 logger.info(f"[连续采购] {name} 两帧完整牌面及可靠余额未变，已确认未成交，当前页跳过槽位{card.slot_index}")
                 continue
+            if changed and event_receipt is None:
+                coins = self._read_coins_after_action(noop_before_coins, card.price, "purchase")
+                charge = validate_coin_change(noop_before_coins, coins,
+                                              expected_spend=card.price, allow_zero=card.price == 0)
+                if charge.accepted is not True:
+                    progress.update(result=ActionResult.INDETERMINATE, reason="purchase_not_confirmed")
+                    return
+                progress["coins"] = coins
             receipts[name] = receipts.get(name, 0) + 1
+            if changed:
+                self._confirmed_purchase_names.add(name)
             if spendable_coins is not None:
-                if card.price is not None:
-                    spendable_coins -= card.price
-                else:
-                    # 未知价格只影响这次购前预算；继续输入前改用现场余额。
-                    spendable_coins = self.get_coins()
-                    if spendable_coins is None:
-                        progress.update(result=ActionResult.INDETERMINATE, reason="unknown_coins")
+                spendable_coins = progress["coins"]
             cycle["spaces"] -= 1
             offer = after
             progress["offer"] = offer if changed else None
             if progress["reason"]:
                 settle_now = True
                 break
-            if name == Characters.SilverWolfLV999.name and self.detect_silver_wolf_lv999():
+            if event_receipt is not None or (paid_before_event and self.detect_silver_wolf_lv999()):
                 if changed:
                     cycle["transformed"].add(name)
                 cycle["baseline"] = None
                 progress["reset_offer"] = True
                 self._invalidate_level()
-                progress["offer"] = self._scan_store()
+                progress["offer"] = after if event_receipt is not None else self._scan_store()
                 settle_now = True
                 break
-            if name == self.main_c and not self.main_c_first_fielded_confirmed:
-                cycle["handoff"] = "main_c_placement"
-                settle_now = True
-                break
-            if name in roles and cycle["before"][name] + receipts[name] >= 3 ** (roles[name] - 1):
+            if card.price == 0:
+                # 免费成交需要闭店以真实库存补证。
                 settle_now = True
                 break
             if not changed:
                 cycle["baseline"] = None
                 settle_now = True
                 break
+        if partial:
+            progress.update(result=ActionResult.INDETERMINATE, reason="partial_store")
+        if cycle["spaces"] <= 0 and not progress["reason"]:
+            progress["reason"] = "purchase_space_blocked"
         if receipts and (not defer or settle_now or progress["reason"] or cycle["spaces"] <= 0):
             self._settle_demand_purchases(cycle, progress)
         elif progress["attempts"]:
@@ -7461,29 +11006,35 @@ class CurrencyWars(Executable):
 
     def _read_shopping_offer(self, offer):
         """复用当前页；识别未知时按原间隔补读一次，恢复决策留给调用方。"""
+        demo = getattr(self, "_feature_demo", None)
+        options = {"planning": True} if demo is not None and demo.mode == "fullscreen" else {}
+        retry = {"collection_retry": True} if getattr(demo, "collection", None) is not None else {}
+        if isinstance(offer, (_ReviewedShopObservation, FullscreenShopOffer)) and (
+                self._partial_store_context() != offer.context):
+            offer = None
         if offer is None:
-            offer = self._scan_store()
+            offer = self._scan_store(**options)
         if offer.state == ShopState.UNKNOWN:
             self.operator.sleep(0.3)
-            offer = self._scan_store()
+            offer = self._scan_store(**retry)
+        if isinstance(offer, _ReviewedShopObservation) and offer.unresolved_slots and not offer.retried:
+            self.operator.sleep(0.3)
+            if self._partial_store_context() == offer.context:
+                expected = set(offer.unresolved_slots) | {card.slot_index for card in offer.cards}
+                vacancy_review = {"planning_previous": offer} if (
+                    options and external_shop_vacancy_allowed(self)) else {}
+                offer = self._scan_store(expected_slots=expected, **options, **retry, **vacancy_review)
+            else:
+                offer = self._scan_store(**retry)
         return offer
 
-    def _read_shopping_economy(self):
-        """商店重开后按顺序读取金币、等级，并采用经济阶段复核后的余额。"""
-        balance = self.get_coins()
-        level = self.get_level()
-        context = self._economy_context(level, balance) if level is not None else None
-        balance = self._economy_balance if context is not None else balance
-        return level, balance, context
-
+    # Yukki/ssyb：终局关店后只给已购角色一次有时限的上场收尾。
     def _finish_final_purchases(self):
-        """每个终局准备期只收尾一次，且仅处理已核实的新购角色。
-
-        此处独立的绝对截止时间不补偿购物耗时，也不因恢复而延长。
-        普通布阵和装备检查已消耗的额度保持不变。
+        """每次终局整备只给一次机会收尾刚买到且已核实的角色。此处使用独立的绝对时限，购物耗时不会返还，恢复也不会重授。
+        普通布阵和装备额度继续保持已消耗状态。
         """
         self._check_stop()
-        if self._preparation_round != (3, 7) or not self._preparation_budget_spent():
+        if not self._is_final_round() or not self._preparation_budget_spent():
             return False
         if (self._purchase_pending_names or self._pending_move is not None
                 or self._placement_pending or self._runtime_node_pending
@@ -7567,11 +11118,9 @@ class CurrencyWars(Executable):
             logger.info(f"[终局购后收尾] 尝试={context['attempts']}/3 主C已上场={self.main_c_first_fielded_confirmed}；不续预算")
 
     def _tracked_purchase_demand_page(self, offer, **kwargs):
-        """只保留尚未结清的收据，不改变副本计数算法。"""
+        """仅保留未结清收据，原先排除特定副本的算法照常使用。"""
         cycle = kwargs.setdefault("cycle", {})
-        # 价格未知的购买发生后，开店时记录的单个余额值即已过期。
-        # 每张收据改用对应的最新金币观测 CoinRead；该观测仍须可靠，
-        # 并与输入后两次独立读取的结果一致。
+        # 无价采购后，开店时记录的单个余额数可能已失效。每张收据使用最近的 CoinRead，且须可靠并与输入后两次独立读数一致。
         kwargs["transaction_coins"] = None
         self._active_demand_cycle = cycle
         try:
@@ -7601,11 +11150,10 @@ class CurrencyWars(Executable):
                        for name, count in receipts.items())):
             self._purchase_pending_names.update(receipts)
             return False
-        # 严格相等检查可防止把额外且不确定的输入误归到先前
-        # 已确认收据中，也防止误清除该输入的待确认状态。
+        # 严格比较可避免把未确认的额外输入归到先前已确认的收据，也可保留该输入的未决状态。
         self._preparation_shop_counts["purchases"] += sum(receipts.values())
         self._purchase_pending_names.difference_update(receipts)
-        if self._preparation_round == (3, 7):
+        if self._is_final_round():
             self._final_purchase_names.update(receipts)
         cycle.clear()
         self._deferred_purchase_cycle = None
@@ -7616,51 +11164,97 @@ class CurrencyWars(Executable):
         """应用攻略经济规则前，先花费最终准备阶段的金币。"""
         self._invalidate_level()
         self._shopping_active = True
+        self._shopping_review_partial = True
         self._shopping_clock_started = time.monotonic()
         prior = dict(self._preparation_shop_counts)
         attempted = purchased = refreshes = experiences = 0
         result, reason = ActionResult.CONFIRMED, "final_round_gold_exhausted"
         offer = None
         skipped_slots = set()
+        purchase_cycle = {}
         unchanged_refreshes = 0
-        logger.info(f"[终局运营] 3-7强制消费：逐级判断升级，否则零保留买牌搜牌，"
-                    f"搜牌累计上限={self.FINAL_ROUND_REFRESH_LIMIT}，覆盖所有配置经济限制")
+        shop_opened = False
+        page = dict(attempts=0, purchases=0)
+        logger.info(f"[终局运营] 零保留采购，搜牌累计上限={self.FINAL_ROUND_REFRESH_LIMIT}")
         try:
             if self._purchase_pending_names:
                 if not self._recheck_purchased_characters(set(self._purchase_pending_names)):
-                    result, reason = ActionResult.INDETERMINATE, "purchase_recheck_unknown"
+                    result, reason = ActionResult.INDETERMINATE, self._purchase_recheck_failure_reason()
             if result == ActionResult.CONFIRMED and not self._ensure_shopping_observations(force=True):
                 result, reason = ActionResult.INDETERMINATE, "shopping_evidence_deferred"
-            if result == ActionResult.CONFIRMED and getattr(self, "_final_purchase_names", None):
-                # 库存可能直到后续恢复时才确定；重新核实页面和阵容后，
-                # 仍使用同一个仅执行一次的收尾上下文。
-                with self._shopping_cleanup_window():
-                    self._finish_final_purchases()
-            while result == ActionResult.CONFIRMED:
-                self._check_stop()
-                # 终局经济只豁免普通优化超时，未确认交易、移动和页面
-                # 仍须沿用原收据复核；不能为消费重放它们或降级成就绪。
-                if self._pending_move is not None and not self._resolve_pending_move():
-                    result, reason = ActionResult.INDETERMINATE, "pending_move_unresolved"
-                    break
+            if result == ActionResult.CONFIRMED:
                 self._reconcile_form_change_pending()
-                if (self._placement_pending or self._purchase_pending_names
+                if (self._pending_move is not None and not self._resolve_pending_move()
+                        or self._placement_pending or self._purchase_pending_names
                         or self._form_change_pending or self._runtime_node_pending
                         or self._selection_event_pending is not None
                         or self._equipment_choice_pending is not None):
                     result, reason = ActionResult.INDETERMINATE, "shopping_evidence_deferred"
+                elif not any(obs.state == SlotState.EMPTY and observation_identity(obs) is not None
+                             for obs in self._observations["in_hand"]):
+                    reason = "purchase_space_blocked"
+                else:
+                    shop_opened = self._set_shop_open(True)
+                    if not shop_opened:
+                        result, reason = ActionResult.INDETERMINATE, "shop_not_open"
+            balance = None
+            external_balance_needed = False
+            while shop_opened and result == ActionResult.CONFIRMED:
+                self._check_stop()
+                if purchase_cycle.get("receipts") and purchase_cycle["spaces"] <= 0:
+                    reason = "purchase_space_blocked"
                     break
-                if not self._set_shop_open(True):
-                    result, reason = ActionResult.INDETERMINATE, "shop_not_open_after_recheck"
-                    break
-                self._invalidate_level()
-                coins = self.get_coins()
+                coins = self.get_coins() if balance is None else balance
+                if external_balance_needed and not reliable_balance(self._last_coin_observation, coins):
+                    coins = None
+                external_balance_needed = False
                 level = self.get_level()
                 if level is None or coins is None:
                     result, reason = ActionResult.INDETERMINATE, "unknown_level" if level is None else "unknown_coins"
                     break
-                xp_cost, roll_cost = self._read_action_cost("experience"), self._read_action_cost("refresh")
-                if xp_cost is None or roll_cost is None:
+                offer = self._read_shopping_offer(offer)
+                if getattr(offer, "external_vacancies", ()):
+                    recovery = reload_external_shop_inventory(self, offer)
+                    if recovery:
+                        reason = recovery
+                        if recovery != "purchase_space_blocked":
+                            result = ActionResult.INDETERMINATE
+                        break
+                    offer = balance = None
+                    external_balance_needed = True
+                    purchase_cycle.clear()
+                    skipped_slots.clear()
+                    continue
+                if offer.state == ShopState.FULL:
+                    self._bench_full = True
+                    reason = "purchase_space_blocked"
+                    break
+                if offer.state == ShopState.UNKNOWN:
+                    result = ActionResult.INDETERMINATE
+                    reason = "partial_store" if offer.reason == "partial_store" else "unknown"
+                    break
+                try:
+                    self._tracked_purchase_demand_page(offer, max_attempts=5, max_purchases=5,
+                        skipped_slots=skipped_slots, progress=page, cycle=purchase_cycle,
+                        defer=True, spendable_coins=coins, transaction_coins=coins)
+                finally:
+                    attempted += page["attempts"]
+                    purchased += page["purchases"]
+                    page["attempts"] = page["purchases"] = 0
+                if page["reason"]:
+                    result, reason = page["result"], page["reason"]
+                    break
+                if page["closed"]:
+                    reason = "purchase_inventory_settled"
+                    break
+                if purchase_cycle.get("receipts") and purchase_cycle["spaces"] <= 0:
+                    reason = "purchase_space_blocked"
+                    break
+                offer = page["offer"]
+                if page["coins"] is not None:
+                    coins = balance = page["coins"]
+                xp_cost = self._read_action_cost("experience")
+                if xp_cost is None:
                     result, reason = ActionResult.INDETERMINATE, "unknown_action_cost"
                     break
                 progress = (self._read_experience_progress(level, recognize_cap=True)
@@ -7672,103 +11266,30 @@ class CurrencyWars(Executable):
                     experience_required=progress[1] if progress else None,
                     level_capped=progress == (0, 0), xp_cost=xp_cost)
                 logger.info(f"[终局运营] L={level} gold={coins} xp={progress} "
-                    f"next_level={decision.target_level} upgrade_cost={decision.upgrade_cost} "
-                    f"action={decision.action} reason={decision.reason}")
-                if decision.action == "save" and coins == 0:
-                    # 即使没有足够的付费下一等级预算，
-                    # 也须检查当前免费角色与免费刷新。
-                    decision = replace(decision, action="shop")
-                if decision.action in ("recover", "save"):
+                            f"next_level={decision.target_level} upgrade_cost={decision.upgrade_cost} "
+                            f"action={decision.action} reason={decision.reason}")
+                if decision.action == "recover" or (decision.action == "save" and coins != 0):
                     result = ActionResult.INDETERMINATE if decision.action == "recover" else ActionResult.CONFIRMED
                     reason = decision.reason
                     break
+                if offer is None:
+                    continue
                 if decision.action == "buy_xp":
-                    # 仅承诺一次完全可负担的整级升级，并确认每次输入。
-                    for _ in range(decision.purchases):
-                        self._check_stop()
-                        current_cost = self._read_action_cost("experience")
-                        if (current_cost is None or current_cost != xp_cost
-                                or coins < current_cost):
-                            reason = "final_round_cost_changed"
-                            break
-                        current_progress, progress_receipt = progress_receipt, None
-                        if not self._buy_experience(level, final_round=True,
-                                                    confirmed_progress=current_progress):
-                            result, reason = ActionResult.FAILED, "experience_click_failed"
-                            break
-                        experiences += 1
-                        confirmed = self._confirm_experience(level, coins)
-                        if confirmed is None:
-                            result, reason = ActionResult.CONFIRMED, "experience_no_progress"
-                            break
-                        level, coins = confirmed
-                        if level >= decision.target_level:
-                            break
-                    if result != ActionResult.CONFIRMED:
+                    if not (check := self._fullscreen_shop_input_clear(offer, coins, "experience")):
+                        result, reason = ActionResult.INDETERMINATE, check.reason
                         break
-                    if reason == "experience_no_progress":
+                    observed_level, balance, count, xp_reason = self._buy_experience_batch(
+                        level, coins, target_level=decision.target_level, reserve=0,
+                        limit=decision.purchases, final_round=True,
+                        confirmed_progress=progress_receipt, expected_price=xp_cost)
+                    experiences += count
+                    if xp_reason:
+                        reason = xp_reason
                         break
-                    if reason == "final_round_cost_changed":
-                        # 下一整级的报价已失效；重新循环可能在初读低价、
-                        # 输入前高价之间永远往返，也可能买出不可负担的半级。
-                        # 保留已确认的经验结果，以明确无进展原因有限结束。
-                        break
-                    if level < decision.target_level:
-                        result, reason = ActionResult.INDETERMINATE, "final_round_upgrade_not_confirmed"
-                        break
-                    with self._shopping_cleanup_window():
-                        if not self._set_shop_open(False):
-                            self._fail_battle("final_round_preparation_not_confirmed")
-                        self.update_max_team_size()
-                        if not self._preparation_budget_spent():
-                            self.place_character()
-                    if not self._ensure_shopping_observations(force=True):
-                        result, reason = ActionResult.INDETERMINATE, "shopping_evidence_deferred"
-                        break
-                    offer = None
-                    skipped_slots.clear()
+                    if observed_level != level:
+                        offer = None
+                        skipped_slots.clear()
                     continue
-                offer = self._read_shopping_offer(offer)
-                if offer.state == ShopState.FULL:
-                    self._bench_full = True
-                    offer = self._recover_full_shop_offer()
-                if offer is None or offer.state == ShopState.UNKNOWN:
-                    result, reason = ActionResult.INDETERMINATE, "unknown"
-                    break
-                page = dict(attempts=0, purchases=0)
-                # 保留攻略的有用角色列表，但不保留金币。
-                try:
-                    self._tracked_purchase_demand_page(offer, max_attempts=5, max_purchases=5,
-                        skipped_slots=skipped_slots, progress=page, spendable_coins=coins,
-                        transaction_coins=coins)
-                finally:
-                    # 后续移动或截图异常不能清除已经确认的购买，
-                    # 也不能抹去已经尝试输入的事实。
-                    attempted += page["attempts"]
-                    purchased += page["purchases"]
-                offer = None if page["closed"] or page["reset_offer"] else page["offer"]
-                if page["reason"]:
-                    if (page["reason"] in {"main_c_placement", "role_placement", "candidate_needs_preparation"}
-                            and self._pending_move is None and not self._placement_pending):
-                        if not self._ensure_shopping_observations(force=True):
-                            result, reason = ActionResult.INDETERMINATE, "shopping_evidence_deferred"
-                            break
-                    else:
-                        result, reason = page["result"], page["reason"]
-                        break
-                if page["purchases"]:
-                    if not self._ensure_shopping_observations(force=True):
-                        result, reason = ActionResult.INDETERMINATE, "shopping_evidence_deferred"
-                        break
-                    continue  # 出售或合成可能已改变下一等级预算。
-                if page["closed"]:
-                    # 免费或价格未知的输入失败后，可能曾关闭商店以核验
-                    # 真实库存；判断是否还能按普通终局规则刷新前，
-                    # 须重新开店并读取当前费用。
-                    # 保留本页已跳过槽位和累计动作计数。
-                    continue
-                if page["coins"] is not None:
-                    coins = page["coins"]
                 roll_cost = self._read_action_cost("refresh")
                 if roll_cost is None:
                     result, reason = ActionResult.INDETERMINATE, "unknown_roll_cost"
@@ -7779,23 +11300,31 @@ class CurrencyWars(Executable):
                     break
                 if prior["refreshes"] + refreshes >= self.FINAL_ROUND_REFRESH_LIMIT:
                     reason = "final_round_refresh_limit"
-                    logger.info(f"[终局运营] 已达到3-7搜牌上限={self.FINAL_ROUND_REFRESH_LIMIT}，"
+                    logger.info(f"[终局运营] 已达到已确认终局搜牌上限={self.FINAL_ROUND_REFRESH_LIMIT}，"
                                 f"当前页需求牌已处理，剩余金币={coins}，停止刷新")
                     break
                 if offer is None:
                     continue
-                signature = tuple((card.slot_index, card.character.name) for card in offer.cards)
+                signature = shop_positions(offer)
+                if not (check := self._fullscreen_shop_input_clear(offer, coins, "refresh")):
+                    result, reason = ActionResult.INDETERMINATE, check.reason
+                    break
                 # 即使确认失败，也计算此次输入；恢复不能重新授予该额度。
+                if self._final_shop_state is not None:
+                    self._write_final_shop_state(replace(self._final_shop_state,
+                        refreshes=self._final_shop_state.refreshes + 1))
                 refreshes += 1
-                if not self.operator.press_key("d"):
+                if not self._refresh_shop(expected_cost=roll_cost):
                     result, reason = ActionResult.FAILED, "refresh_click_failed"
                     break
                 self._coin_action_costs.clear()
                 self.operator.sleep(0.5)
                 after = self._scan_store()
                 if after.state == ShopState.FULL:
-                    after = self._recover_full_shop_offer()
-                if after is None or after.state == ShopState.UNKNOWN:
+                    self._bench_full = True
+                    reason = "purchase_space_blocked"
+                    break
+                if after.state == ShopState.UNKNOWN:
                     result, reason = ActionResult.INDETERMINATE, "unknown"
                     break
                 after_coins = self._read_coins_after_action(coins, roll_cost, "refresh")
@@ -7803,7 +11332,7 @@ class CurrencyWars(Executable):
                 if after_coins is None:
                     result, reason = ActionResult.INDETERMINATE, "final_round_refresh_not_confirmed"
                     break
-                new_signature = tuple((card.slot_index, card.character.name) for card in after.cards)
+                new_signature = shop_positions(after)
                 logger.info(f"[终局运营] 搜牌={prior['refreshes'] + refreshes}/{self.FINAL_ROUND_REFRESH_LIMIT} "
                             f"金币={coins}->{after_coins} 牌面变化={signature != new_signature}")
                 if after_coins == coins:
@@ -7814,19 +11343,27 @@ class CurrencyWars(Executable):
                 else:
                     unchanged_refreshes = 0
                 # 刷新实际花费金币时，即使商品完全相同也算进展。
-                offer = after
+                offer, balance = after, after_coins
                 skipped_slots.clear()
         finally:
             self._invalidate_level()
             try:
-                if sys.exc_info()[0] is None and not self._set_shop_open(False):
-                    self._fail_battle("shopping_shop_not_closed")
+                if sys.exc_info()[0] is None:
+                    if purchase_cycle.get("receipts") and result == ActionResult.CONFIRMED:
+                        page.update(result=ActionResult.CONFIRMED, reason="", closed=False)
+                        self._settle_demand_purchases(purchase_cycle, page)
+                        purchased += page["purchases"]
+                        if page["reason"]:
+                            result, reason = page["result"], page["reason"]
+                    elif shop_opened and not self._set_shop_open(False):
+                        self._fail_battle("shopping_shop_not_closed")
             finally:
                 self._credit_shopping_time()
                 self._preparation_shop_counts = dict(attempts=prior["attempts"] + attempted,
                     purchases=prior["purchases"] + purchased, refreshes=prior["refreshes"] + refreshes,
                     experiences=prior["experiences"] + experiences)
                 self._shopping_active = False
+                self._shopping_review_partial = False
         self._last_shopping_result = ShoppingResult(result, attempted, purchased, refreshes, experiences, reason)
         logger.info(f"[终局运营] 本次结束：{self._last_shopping_result}")
         return self._last_shopping_result
@@ -7834,9 +11371,10 @@ class CurrencyWars(Executable):
     def shopping(self):
         """先应用强制最终回合规则，再应用攻略购物规则。"""
         self._check_stop()
+        collection = collection_preparation(self)
         if not self._recover_purchase_accounting():
             self._last_shopping_result = ShoppingResult(ActionResult.INDETERMINATE,
-                reason="purchase_recheck_unknown")
+                reason=self._purchase_recheck_failure_reason())
             return self._last_shopping_result
         budget_spent = self._preparation_budget_spent()
         if not self._set_shop_open(False):
@@ -7851,7 +11389,7 @@ class CurrencyWars(Executable):
                     self._preparation_departure_confirmed)):
             self._preparation_round = None
         current_round = self._read_preparation_round()
-        if budget_spent and current_round != (3, 7):
+        if budget_spent and not self._confirmed_final_shop_round():
             self._last_shopping_result = ShoppingResult(ActionResult.CONFIRMED,
                 reason="preparation_budget_finished")
             return self._last_shopping_result
@@ -7862,8 +11400,38 @@ class CurrencyWars(Executable):
                 self._last_shopping_result = ShoppingResult(ActionResult.INDETERMINATE,
                     reason="shopping_evidence_deferred")
                 return self._last_shopping_result
-        if current_round == (3, 7):
-            return self._shopping_final_round()
+        bench = self._observations["in_hand"]
+        if (bench and not self._bench_dirty and self._pending_move is None
+                and not self._placement_pending and not self._purchase_pending_names
+                and all(obs.state != SlotState.EMPTY and observation_identity(obs) is not None for obs in bench)):
+            # 容量已经没有余地时，不为不会发生的采购补扫其他位置。
+            logger.info("[购物批次] 已确认备战席无可用空位，交回整备")
+            self._last_shopping_result = ShoppingResult(ActionResult.CONFIRMED,
+                reason="purchase_space_blocked")
+            return self._last_shopping_result
+        if self._is_final_round(current_round):
+            return self._run_confirmed_final_shop_batch()
+        # 商店仍处于收起状态。结清上阵拖拽后，买入才可使用腾出的备战格。
+        if (self._pending_move is not None and not self._reconcile_pending_move_evidence()
+                and (self._preparation_budget_spent() or not self._resolve_pending_move())):
+            logger.info("[购物暂缓] 上阵拖拽尚未确认，交回整备复核")
+            self._last_shopping_result = ShoppingResult(ActionResult.CONFIRMED,
+                reason="pending_move_unresolved")
+            return self._last_shopping_result
+        if self._purchase_pending_names:
+            self._last_shopping_result = ShoppingResult(ActionResult.INDETERMINATE,
+                reason=self._purchase_recheck_failure_reason())
+            return self._last_shopping_result
+        if not self._ensure_shopping_observations(force=True):
+            self._last_shopping_result = ShoppingResult(ActionResult.INDETERMINATE,
+                reason="shopping_evidence_deferred")
+            return self._last_shopping_result
+        opening_batch = ShoppingBatch.from_observations(self._observations)
+        if opening_batch is None or not opening_batch.space_safe:
+            self._last_shopping_result = (
+                ShoppingResult(ActionResult.INDETERMINATE, reason="purchase_targets_unknown") if opening_batch is None
+                else ShoppingResult(ActionResult.CONFIRMED, reason="purchase_space_blocked"))
+            return self._last_shopping_result
         if (self.economy_config is not None
                 and (current_round is None or self._confirmed_battle_count is None)):
             if not self._recheck_economy_evidence():
@@ -7872,9 +11440,11 @@ class CurrencyWars(Executable):
                     reason="final_round_unknown" if current_round is None else "economy_evidence_not_confirmed")
                 return self._last_shopping_result
             current_round = self._preparation_round
-        if current_round == (3, 7):
-            return self._shopping_final_round()
+        if self._is_final_round(current_round):
+            return self._run_confirmed_final_shop_batch()
         if self._preparation_budget_spent():
+            if self._coin_shop_open is True and not self._set_shop_open(False):
+                self._fail_battle("shopping_shop_not_closed")
             self._last_shopping_result = ShoppingResult(ActionResult.CONFIRMED,
                 reason="preparation_budget_finished")
             return self._last_shopping_result
@@ -7886,9 +11456,7 @@ class CurrencyWars(Executable):
         attempted = purchased = refreshes = experiences = 0
         purchased_in_offer = False
         recheck_names = set(self._purchase_pending_names)
-        checked_purchase_names = set(self._purchase_pending_names)
         unchanged_refreshes = 0
-        purchase_rechecks = set()
         skipped_purchase_cards = set()
         verified_failed_cards = getattr(self, "_shop_stall_failed_cards", set())
         self._shop_stall_failed_cards = verified_failed_cards
@@ -7896,29 +11464,25 @@ class CurrencyWars(Executable):
         reason = "finished"
         self._shopping_clock_started = time.monotonic()
         self._shopping_active = True
+        self._shopping_review_partial = True
         prior = dict(self._preparation_shop_counts)
         shop_opened = False
         self._shopping_deadline = None
         limits = dict(self.shopping_budget)
         batch = None
         batch_goals = {}
-        batch_prices = {}
-        batch_level = None
+        role_goals = {}
         batch_upgrade_gate = None
-        batch_gate_goals = {}
-        batch_gate_names = set()
+        batch_gate_level = None
+        batch_gate_targets = {}
         normal_exit = False
         balance = None
         skipped_page_slots = set()
         page_progress = dict(attempts=0, purchases=0)
         purchase_cycle = {}
+        fullscreen_purchase_scope = None
         try:
-            if not self._purchase_pending_names and not self._ensure_shopping_observations():
-                self._last_shopping_result = ShoppingResult(ActionResult.INDETERMINATE,
-                    reason="shopping_evidence_deferred")
-                return self._last_shopping_result
-            # 商店关闭时读取标题，并在整个准备阶段复用，
-            # 包括购买后清理并重开商店的过程。
+            # 在采购输入前确认开局刷新限制。
             refresh_allowed = self._opening_action_allowed("refresh")
             shop_opened = self._set_shop_open(True)
             if not shop_opened:
@@ -7928,142 +11492,64 @@ class CurrencyWars(Executable):
                 return self._last_shopping_result
             # 读取与合成恢复各自拥有有限保护；
             # 动作预算仅统计购买、刷新和经验输入。
-            offer = None
+            offer = self._read_shopping_offer(None) if collection is not None else None
             offer_revision, evaluated_revision = 0, -1
             refreshed_offer = allow_mid_upgrade = False
             refresh_stalled = False
-            full_bench_recovered = False
             remaining_targets = []
             self._shopping_deadline = None
             passes = 0
+            external_balance_needed = False
             while passes < limits["actions"] * 4 + 10:
                 passes += 1
-                page_economy_decision = None
-                finish_snapshot = None
+                collection_refresh = False
                 self._check_stop()
-                self._confirm_main_c_fielded()
-                role_goals = {} if batch is not None else self._role_purchase_goals()
-                if batch is None and any(self._role_placement_unresolved(e) and not any(n in role_goals for n in e.bench_candidates)
-                       for e in self._role_evaluations().values() if e.state != "satisfied"):
-                    reason = "role_placement"
+                if not recheck_names and not purchase_cycle.get("receipts"):
+                    self._confirm_main_c_fielded()
+                if batch is not None and not batch.space_safe:
+                    reason = "purchase_space_blocked"
                     break
-                if self._main_c_in_hand() or (self.main_c and
-                        not self.main_c_first_fielded_confirmed and self.main_c in self._purchase_pending_names):
-                    reason = "main_c_placement"
+                if purchase_cycle.get("receipts") and purchase_cycle["spaces"] <= 0:
+                    reason = "purchase_space_blocked"
                     break
-                if self.economy_config is not None and recheck_names and (batch is None or not batch.space_safe):
-                    # 关闭商店前保存当前规划帧。
-                    # 事件处理器会丢弃较早的帧与余额。
-                    if offer is None:
-                        offer = self._scan_store()
-                    if balance is None:
-                        balance = self.get_coins()
-                    # 所有配置保留量共用同一收尾判断，不只适用于 R=0 的
-                    # 连续采购。费用须在商店仍展开时读取；旧费用只授权
-                    # 结束购物，绝不授权闭店状态下继续消费。
-                    recheck_level = self.get_level()
-                    recheck_context = (self._economy_context(recheck_level, balance)
-                        if recheck_level is not None else None)
-                    if recheck_context is not None:
-                        balance = self._economy_balance
-                    recheck_costs = {action: self._read_action_cost(action)
-                                     for action in ("experience", "refresh")}
-                    finish_snapshot = (balance, self._shopping_cleanup_state(),
-                        {action: cost for action, cost in recheck_costs.items()
-                         if self._coin_action_costs.get(action) == cost})
-                    # 下一批次前重新确认实际空间；
-                    # 预测合成绝不会生成虚拟的备战区空位。
-                    logger.info(f"[购物批次] 提前复核={sorted(recheck_names)} 原因=需要现场状态或备战空间")
-                    if not self._recheck_purchased_characters(recheck_names):
-                        result, reason = ActionResult.INDETERMINATE, "purchase_recheck_unknown"
-                        break
-                    checked_purchase_names.update(recheck_names)
-                    recheck_names.clear()
-                    batch = None
-                    shop_opened = False
-                    closed_balance = self.get_coins()
-                    finish_reason = self._shopping_finish_before_reopen(offer,
-                        recheck_level, recheck_context,
-                        {"closed": True, "result": ActionResult.CONFIRMED,
-                         "reason": "", "coins": closed_balance}, finish_snapshot)
-                    if finish_reason is not None:
-                        reason = finish_reason
-                        logger.info(f"[购物收尾] 购后复核无经济变化，保持收起直接结束，原因={reason} 金币={closed_balance}")
-                        break
-                    shop_opened = self._set_shop_open(True)
-                    if not shop_opened:
-                        result, reason = ActionResult.INDETERMINATE, "shop_not_open_after_recheck"
-                        break
-                    recheck_level, balance, recheck_context = self._read_shopping_economy()
-                    finish_reason = self._shopping_finish_after_recheck(offer, recheck_level, balance, recheck_context)
-                    if finish_reason is not None:
-                        reason = finish_reason
-                        logger.info(f"[购物收尾] 展开复读后无需继续消费，原因={reason}")
-                        break
-                    if recheck_context is None:
-                        result, reason = ActionResult.INDETERMINATE, "economy_gold_not_confirmed"
-                        break
-                    offer = None
-                    continue  # 根据新棋盘重新计算功能角色与主力需求。
                 offer = self._read_shopping_offer(offer)
+                if getattr(offer, "external_vacancies", ()):
+                    recovery = reload_external_shop_inventory(self, offer)
+                    if recovery:
+                        reason = recovery
+                        if recovery != "purchase_space_blocked":
+                            result = ActionResult.INDETERMINATE
+                        break
+                    opening_batch = ShoppingBatch.from_observations(self._observations)
+                    if opening_batch is None:
+                        result, reason = ActionResult.INDETERMINATE, "purchase_targets_unknown"
+                        break
+                    if not opening_batch.space_safe:
+                        reason = "purchase_space_blocked"
+                        break
+                    offer = batch = balance = fullscreen_purchase_scope = None
+                    external_balance_needed = True
+                    offer_revision += 1
+                    purchased_in_offer = refreshed_offer = False
+                    remaining_targets = []
+                    purchase_cycle.clear()
+                    skipped_page_slots.clear()
+                    continue
                 if offer.state == ShopState.FULL:
                     self._bench_full = True
-                    if self.economy_config is None:
-                        reason = "full"
-                        break
-                    offer = self._recover_full_shop_offer()
-                    if offer is None:
-                        result, reason = ActionResult.INDETERMINATE, "full_shop_recovery_unknown"
-                        break
-                    full_bench_recovered = True
-                    balance = None
-                if offer.state == ShopState.UNKNOWN:
-                    result, reason = ActionResult.INDETERMINATE, "unknown"
+                    reason = "purchase_space_blocked"
                     break
-                # 经验购买、重新开店及其他槽位购买不会清除本槽位的失败记录。
-                # 只有槽位身份变化或真实刷新输入才能清除此记录。
+                if offer.state == ShopState.UNKNOWN:
+                    result = ActionResult.INDETERMINATE
+                    reason = "partial_store" if offer.reason == "partial_store" else "unknown"
+                    break
+                # 失败槽位的标记在按 F 重新开店或购买其他槽位后仍有效。只有该槽位身份变化或实际按 D 刷新才清除。
                 current_signature = shop_signature(offer)
                 if offer.state == ShopState.EMPTY and not offer.reason.startswith("partial"):
                     current_signature = ()
                 if current_signature is not None:
                     verified_failed_cards.intersection_update(current_signature)
                     self._shop_stall_page_signature = current_signature
-                if batch is not None:
-                    held_names = {o.character.name for slots in self._observations.values() for o in slots
-                                  if o.character is not None}
-                    changed_prices = {name for name, price in batch_prices.items()
-                                      if self._observed_prices.get(name) != price
-                                      and name in held_names | recheck_names}
-                    if changed_prices:
-                        recheck_names.update(changed_prices)
-                        batch = None
-                        continue
-                offered_pending = ({c.character.name for c in offer.cards} & recheck_names
-                                   if batch is None else set())
-                if offered_pending:
-                    # 已确认交易可能在场上或备战区触发合成。
-                    # 再次购买同名角色前重读，然后在关闭角色面板后
-                    # 重建商店商品信息。
-                    for area in ("on_field", "off_field"):
-                        for i, o in enumerate(self._observations[area]):
-                            historical = getattr(self, area + "_character")[i]
-                            if (o.character or historical) is not None and (o.character or historical).name in offered_pending:
-                                self._dirty_slots.add((area, i))
-                    self._refresh_dirty_field()
-                    if self._bench_dirty or any(o.state == SlotState.UNKNOWN or o.stars is None
-                            and o.character is not None and o.character.name in offered_pending
-                            for o in self._observations["in_hand"]):
-                        self.get_in_hand_area(True)
-                    checked_purchase_names.update(offered_pending)
-                    recheck_names.difference_update(offered_pending)
-                    # 检查合成角色与购物前棋盘扫描一样，会关闭商店。
-                    # 下一次 OCR 前须恢复商店。
-                    if not self._set_shop_open(True):
-                        result, reason = ActionResult.INDETERMINATE, "shop_not_open_after_recheck"
-                        break
-                    balance = None
-                    offer = None
-                    continue
                 level = self.get_level()
                 if self.economy_config is not None and level is None:
                     # 阶段恢复与首个主力保留量都依赖等级；
@@ -8075,6 +11561,9 @@ class CurrencyWars(Executable):
                         result, reason = ActionResult.INDETERMINATE, "unknown_level"
                         break
                 coins = balance if balance is not None else self.get_coins()
+                if external_balance_needed and not reliable_balance(self._last_coin_observation, coins):
+                    coins = None
+                external_balance_needed = False
                 balance = coins
                 if coins is None:
                     result, reason = ActionResult.INDETERMINATE, "unknown_coins"
@@ -8092,42 +11581,34 @@ class CurrencyWars(Executable):
                            (0 if self.is_overclock else self.min_coins))
                 if economy_context is not None:
                     stage_selection, effective_target, reserve, searching_main = economy_context
-                    if batch is not None and level != batch_level:
-                        batch = None
-                        if recheck_names:
-                            continue  # 等级变化后先核实库存，再重算升级门槛。
-                    if (reserve != 0 and batch is None and not recheck_names and not role_goals
-                            and not self._purchase_pending_names and not self._bench_dirty
-                            and not self._placement_pending and not self._form_change_pending
-                            and not self._dirty_slots and all(observation_identity(o) is not None
-                                for slots in self._observations.values() for o in slots)):
-                        candidate = ShoppingBatch.from_observations(self._observations)
-                        if candidate is not None and candidate.space_safe:
-                            batch = candidate
-                            batch_goals = self._purchase_goals()
-                            batch_prices = dict(self._observed_prices)
-                            batch_level = level
-                            # 仅保存购物前真实棋盘的升级结论。副本账本用于
-                            # 限制重复买牌，不能据此放行买经验或预测合成空位。
-                            batch_upgrade_gate = self._economy_upgrade_gate(
-                                level, batch.missing_goals(batch_goals))
-                            gate = self.formation_config.upgrade_gate if self.formation_config else None
-                            batch_gate_goals, batch_gate_names = {}, set()
-                            if gate is not None and level >= gate.from_level:
-                                field = [o for area in ("on_field", "off_field")
-                                         for o in self._observations[area] if o.state == SlotState.KNOWN]
-                                batch_gate_goals = {name: stars for name, stars in gate.fielded.items()
-                                    if not any(o.character.name == name and o.stars >= stars for o in field)}
-                                batch_gate_names = {name for name, price in gate.prices.items()
-                                    if self._observed_prices.get(name, -1) < price
-                                    or not any(o.character.name == name for o in field)}
-                                counts = confirmed_trait_counts(self.formation_config, self._observations)
-                                batch_gate_names.update(name for name, traits in self.formation_config.traits.items()
-                                    if any(counts.get(trait, 0) < count and trait in traits
-                                           for trait, count in gate.traits.items()))
-                            logger.info(f"[购物批次] 按已确认持有量连续采购，待购目标={batch.missing_goals(batch_goals)}")
+                if batch is None and not purchase_cycle.get("receipts"):
+                    batch = opening_batch
+                    role_goals = self._role_purchase_goals()
+                    batch_goals = dict(self._purchase_goals())
+                    for name, stars in role_goals.items():
+                        batch_goals[name] = max(batch_goals.get(name, 0), stars)
+                    if self.economy_config is not None:
+                        batch_upgrade_gate = self._economy_upgrade_gate(level, batch.missing_goals(batch_goals))
+                        batch_gate_level = level
+                        gate = self.formation_config.upgrade_gate if self.formation_config else None
+                        if gate is not None:
+                            batch_gate_targets = {name: 1 for name in gate.prices if name in batch_goals}
+                            trait_counts = confirmed_trait_counts(self.formation_config, self._observations)
+                            for name, traits in self.formation_config.traits.items():
+                                if name in batch_goals and any(trait in traits and trait_counts.get(trait, 0) < count
+                                                               for trait, count in gate.traits.items()):
+                                    batch_gate_targets[name] = 1
+                            batch_gate_targets.update({name: stars for name, stars in gate.fielded.items()
+                                                       if name in batch_goals})
+                    logger.info(f"[购物批次] 待购目标={batch.missing_goals(batch_goals)}")
                 all_in = self._all_in_decision is not None and self._all_in_decision.enabled
                 final_push = all_in and level < self._all_in_decision.target_level
+                demo = getattr(self, "_feature_demo", None)
+                verified_partial = bool(demo is not None and offer.reason.startswith("partial")
+                    and (demo.verified or demo.mode == "fullscreen" and isinstance(offer, _ReviewedShopObservation)))
+                if offer.reason.startswith("partial") and not verified_partial:
+                    result, reason = ActionResult.INDETERMINATE, "partial_store"
+                    break
                 if all_in:
                     # 每个准备阶段只固定一次由余额推导的额度；
                     # 余额未变时，恢复不能重新授予额度。
@@ -8137,30 +11618,11 @@ class CurrencyWars(Executable):
                     for key in ("actions", "purchases", "refreshes", "experiences"):
                         limits[key] = max(limits[key], self._all_in_budget)
                 logger.info(f"[搜牌预算] 首次主C搜索={searching_main} 等级={level} 金币={coins} "
-                            f"有效保留={reserve} 刷新费用={self.SHOP_REFRESH_COST}")
-                if final_push:
-                    actions = prior["attempts"] + prior["refreshes"] + prior["experiences"] + attempted + refreshes + experiences
-                    if actions >= limits["actions"] or prior["experiences"] + experiences >= limits["experiences"]:
-                        reason = "experience_budget"
-                        break
-                    if not self._buy_experience(level, final_push=True):
-                        result, reason = ActionResult.FAILED, "experience_click_failed"
-                        break
-                    experiences += 1
-                    confirmed_experience = self._confirm_experience(level, coins)
-                    if confirmed_experience is None:
-                        result, reason = ActionResult.CONFIRMED, "experience_no_progress"
-                        break
-                    post_experience_level, balance = confirmed_experience
-                    if full_bench_recovered and type(post_experience_level) is int and post_experience_level > level:
-                        reason = "purchase_space_blocked"
-                        break
-                    if (post_experience_level != level or self._form_change_pending
-                            or self._runtime_node_pending is not None):
-                        offer = None
-                    refreshed_offer = False
-                    continue
-                page_mode = economy_context is not None and reserve == 0
+                            f"有效保留={reserve} 刷新费用=按当前按钮实价识别")
+                if verified_partial and recheck_names:
+                    result, reason = ActionResult.INDETERMINATE, "partial_store"
+                    break
+                page_mode = verified_partial
                 if page_mode:
                     batch = None
                     actions = prior["attempts"] + prior["refreshes"] + prior["experiences"] + attempted + refreshes + experiences
@@ -8172,46 +11634,13 @@ class CurrencyWars(Executable):
                         # 零保留只取消储备线，仍须逐张检查实际可支付余额。
                         cycle=purchase_cycle, defer=True, spendable_coins=coins,
                         transaction_coins=coins,
-                        verified_failed_cards=verified_failed_cards)
+                        verified_failed_cards=verified_failed_cards, partial_reserve=reserve)
                     page_attempts = page_progress["attempts"]
                     attempted += page_attempts
                     page_progress["attempts"] = 0
                     purchased_in_offer |= bool(page_attempts and purchase_cycle.get("receipts"))
                     if page_progress["coins"] is not None:
                         coins = balance = page_progress["coins"]
-                    if purchase_cycle.get("receipts") and not page_progress["reason"]:
-                        unmet = self._demand_cycle_goals(purchase_cycle)
-                        allowed, actionable, needs_prepare, _ = purchase_cycle["gate"]
-                        decision = next_economy_action(level=level, coins=coins, target_level=effective_target,
-                            reserve_gold=reserve,
-                            purchase_reserve_gold=0 if all_in else self.economy_config.purchase_reserve_gold,
-                            xp_cost=self._read_action_cost("experience"), roll_cost=self._read_action_cost("refresh"),
-                            upgrade_allowed=allowed, has_purchase_targets=bool(unmet),
-                            space_safe=purchase_cycle["spaces"] > 0 and not full_bench_recovered,
-                            needs_prepare=needs_prepare, first_main_search=searching_main,
-                            first_main_purchase_reserve_gold=self.main_c_search_purchase_reserve_gold,
-                            gate_has_purchase_targets=actionable)
-                        gate = self.formation_config.upgrade_gate if self.formation_config else None
-                        gate_ready = gate is not None and any(name in purchase_cycle["receipts"] and
-                            purchase_cycle["before"][name] + purchase_cycle["receipts"][name] >= 3 ** (stars - 1)
-                            for name, stars in gate.fielded.items())
-                        actions = prior["attempts"] + prior["refreshes"] + prior["experiences"] + attempted + refreshes + experiences
-                        budget_end = (prior["refreshes"] + refreshes >= limits["refreshes"]
-                            or actions + 1 >= limits["actions"]
-                            or prior["purchases"] + purchased + sum(purchase_cycle["receipts"].values()) >= limits["purchases"])
-                        if (decision.action != "roll" or not refresh_allowed
-                                or gate_ready or budget_end or refresh_stalled):
-                            logger.info(f"[搜牌结算] 边界={decision.reason} 金币={coins} "
-                                        f"目标可解锁={gate_ready} 预算用尽={budget_end}")
-                            # 费用缓存仅包含本次展开期间可靠识别的费用。
-                            # 复核期间无经济变化，才允许它们支持一次结束判断。
-                            finish_snapshot = (coins, self._shopping_cleanup_state(),
-                                               dict(self._coin_action_costs))
-                            self._settle_demand_purchases(purchase_cycle, page_progress)
-                        else:
-                            # 此边界判断与下方刷新判断之间
-                            # 没有任何输入或观测。
-                            page_economy_decision = decision
                     purchased += page_progress["purchases"]
                     purchased_in_offer |= page_progress["purchases"] > 0
                     page_progress["attempts"] = page_progress["purchases"] = 0
@@ -8225,128 +11654,32 @@ class CurrencyWars(Executable):
                         result, reason = page_progress["result"], page_progress["reason"]
                         break
                     if page_progress["closed"]:
-                        planning_offer = replace(offer, cards=tuple(c for c in offer.cards
-                            if c.slot_index not in skipped_page_slots)) if offer is not None else None
-                        finish_reason = (self._shopping_finish_before_reopen(planning_offer,
-                            level, economy_context, page_progress, finish_snapshot)
-                            if finish_snapshot is not None else None)
-                        if finish_reason:
-                            reason = finish_reason
-                            logger.info(f"[购物收尾] 购后复核无经济变化，保持收起直接结束，原因={reason} 金币={page_progress['coins']}")
-                            break
-                        # 提交经济阶段前，重新打开商店并读取；
-                        # 关闭面板状态下的余额不能为下一输入提供资金依据。
-                        shop_opened = self._set_shop_open(True)
-                        if not shop_opened:
-                            result, reason = ActionResult.INDETERMINATE, "shop_not_open_after_recheck"
-                            break
-                        level, balance, context = self._read_shopping_economy()
-                        finish_reason = self._shopping_finish_after_recheck(planning_offer,
-                            level, balance, context) if planning_offer is not None else None
-                        if finish_reason:
-                            reason = finish_reason
-                            break
-                        if offer is None:
-                            skipped_page_slots.clear()
-                        offer = None
-                        continue  # 出售或布阵后重新计算阶段与目标。
+                        reason = "purchase_inventory_settled"
+                        break
                     if page_progress.get("offer") is None:
                         continue
                 targets = []
-                restart_offer = False
-                role_goals = {} if batch is not None else self._role_purchase_goals()
                 for card in (() if page_mode else offer.cards):
                     char = card.character
                     card_key = (card.slot_index, char.name)
-                    if (card.slot_index, char.name, card.price) in verified_failed_cards:
+                    if ((card.slot_index, char.name, card.price) in verified_failed_cards
+                            or card_key in skipped_purchase_cards
+                            or char.is_locked or char.is_npc or getattr(char, "is_hidden", False)):
                         continue
-                    if card_key in skipped_purchase_cards:
-                        continue
-                    goal = max((batch_goals if batch is not None else self._purchase_goals()).get(char.name, 0),
-                               role_goals.get(char.name, 0))
-                    if goal <= 0:
-                        continue
-                    if batch is not None:
-                        if not batch.can_buy(char.name, goal):
-                            logger.info(f"买牌决策=batch_target_covered {char.name} 目标星级={goal}；持有及已确认购买份数已足够")
-                            continue
-                        decision = evaluate_purchase(card, target_stars=goal, coins=coins,
-                            slot_available=batch.space_safe, star_source="batch_purchase_count",
-                            protected=char.is_locked or char.is_npc, require_price=False)
-                        logger.info(f"买牌决策={decision.reason} {decision.details}")
-                        if decision.can_buy and (card.price is None or can_afford_purchase(coins, card.price, reserve)):
-                            targets.append(card)
-                        continue
-                    is_first_main = char.name == self.main_c and not self.main_c_first_fielded_confirmed
-                    fields = [o for area in ("on_field", "off_field")
-                              for o in self._observations[area]
-                              if o.state == SlotState.KNOWN and o.character.name == char.name]
-                    bench_copies = sum(o.state == SlotState.KNOWN and o.character.name == char.name
-                                       for o in self._observations["in_hand"])
-                    bench = [o for o in self._observations["in_hand"]
-                             if o.state == SlotState.KNOWN and o.character.name == char.name]
-                    if (self.economy_config is not None and not is_first_main
-                            and any(o.stars is None for o in fields + bench)):
-                        recheck_key = (offer_revision, card.slot_index, char.name, "stars")
-                        if recheck_key in purchase_rechecks:
-                            if char.name in self._purchase_pending_names:
-                                result, reason = ActionResult.INDETERMINATE, "purchase_evidence_unknown"
-                                break
-                            skipped_purchase_cards.add(card_key)
-                            logger.warning(f"[购前识别] 跳过商店[{card.slot_index}] {char.name}："
-                                           "持有星级补读后仍未知，继续评估其他牌")
-                            continue
-                        purchase_rechecks.add(recheck_key)
-                        for area in ("on_field", "off_field"):
-                            for i, o in enumerate(self._observations[area]):
-                                if o.state == SlotState.KNOWN and o.character.name == char.name:
-                                    self._dirty_slots.add((area, i))
-                        self._refresh_dirty_field()
-                        if bench:
-                            self.get_in_hand_area(True)
-                        if not self._set_shop_open(True):
-                            result, reason = ActionResult.INDETERMINATE, "shop_not_open_after_recheck"
-                            break
-                        self.operator.sleep(0.3)
-                        offer, balance = None, None
-                        restart_offer = True
-                        break
-                    if char.name in checked_purchase_names and (not fields and not bench or
-                            any(o.stars is None for o in fields + bench)):
-                        logger.info(f"[购买复核] {char.name} 合成或持有星级未知，暂停同名重复购买")
-                        continue
-                    decision = evaluate_purchase(
-                        card, target_stars=goal,
-                        confirmed_stars=0 if is_first_main else self._confirmed_field_stars(char.name),
-                        stars_fresh=not is_first_main and bool(fields) and all(o.stars is not None for o in fields),
-                        star_source="confirmed_field" if fields else "unobserved",
-                        star_revision=max((o.revision for o in fields), default=None),
-                        bench_copies=bench_copies,
-                        pending_purchase=(goal == 1 and not is_first_main and
-                            (char.name in self._purchase_pending_names or bench_copies > 0)),
-                        coins=coins, slot_available=False if self._bench_full else None,
-                        protected=char.is_locked or char.is_npc, require_price=False)
-                    if any(type(o.stars) is int and o.stars >= goal for o in bench):
-                        logger.info(f"买牌决策=target_reached_on_bench {char.name} 目标星级={goal}")
-                        continue
-                    logger.info(f"买牌决策={decision.reason} {decision.details}")
-                    if decision.can_buy:
-                        if self.economy_config is not None and self._economy_space_safe({char.name: goal}) is not True:
-                            logger.info(f"[经济决策] action=prepare reason=purchase_space_unconfirmed name={char.name}")
-                            continue
-                        if (self.economy_config is not None and card.price is not None
-                                and not can_afford_purchase(coins, card.price, reserve)):
-                            logger.info(f"[经济决策] action=save reason=purchase_reserve name={char.name} gold={coins} price={card.price} R={reserve}")
-                            continue
+                    goal = batch_goals.get(char.name, 0)
+                    if goal and batch.can_buy(char.name, goal):
                         targets.append(card)
-                if reason in ("purchase_evidence_unknown", "shop_not_open_after_recheck"):
-                    break
-                if restart_offer:
-                    continue
                 targets.sort(key=lambda card: (
                     not (card.character.name == self.main_c and not self.main_c_first_fielded_confirmed),
                     card.character.name not in role_goals,
                     -(card.character.priority or 0), card.slot_index))
+                collection_purchase = False
+                if collection is not None and not targets and not page_mode and not recheck_names:
+                    targets = collection.shop_targets(self, offer, coins, reserve,
+                                                        skipped_purchase_cards, verified_failed_cards)
+                    collection_purchase = bool(targets)
+                if collection is not None:
+                    collection.observe_refreshed_page(self, targets)
                 evaluated_revision = offer_revision
                 remaining_targets = [c.character.name for c in targets]
                 actions = prior["attempts"] + prior["refreshes"] + prior["experiences"] + attempted + refreshes + experiences
@@ -8360,47 +11693,78 @@ class CurrencyWars(Executable):
                     if actions >= limits["actions"]:
                         reason = "action_budget"
                         break
+                    if card.price is None:
+                        result, reason = ActionResult.INDETERMINATE, "unknown_purchase_cost"
+                        break
+                    if not can_afford_purchase(coins, card.price, reserve):
+                        reason = "purchase_reserve_floor"
+                        break
+                    prior_copies = batch.held_copies(card.character.name)
+                    if not recheck_names:
+                        fullscreen_purchase_scope = self._fullscreen_purchase_baseline(offer)
+                    if collection_purchase:
+                        if prior_copies != 0:
+                            skipped_purchase_cards.add((card.slot_index, card.character.name))
+                            continue
+                        if not isinstance(offer, FullscreenShopOffer):
+                            context = self._partial_store_context()
+                            reviewed = _ReviewedShopObservation(offer.state, offer.cards, offer.reason,
+                                offer.unresolved_slots, context, items=offer.items)
+                            if (demo.recheck_card(self, reviewed, card) is None or self.get_coins() != coins
+                                    or not reliable_balance(self._last_coin_observation, coins)
+                                    or context != self._partial_store_context()):
+                                skipped_purchase_cards.add((card.slot_index, card.character.name))
+                                continue
+                    event_slot_evidence = None
+                    if card.character.name == Characters.SilverWolfLV999.name:
+                        if purchase_inventory_signature(card, offer, prior_copies) is None:
+                            event_slot_evidence = self._mixed_silver_event_slot(offer, card, prior_copies)
+                            if event_slot_evidence is None:
+                                if offer.unresolved_slots:
+                                    result, reason = ActionResult.INDETERMINATE, "partial_store"
+                                else:
+                                    reason = "purchase_baseline_unknown"
+                                logger.info(f"[购前暂缓] {card.character.name} 需要补读库存和商店证据")
+                                break
+                    if not (check := self._shop_purchase_input_clear(offer, card, coins)):
+                        result, reason = ActionResult.INDETERMINATE, check.reason
+                        break
+                    if not self._record_checkpoint(phase="purchase_pending", pending_actions=[
+                            f"购买确认：{card.character.name} 商店槽位{card.slot_index}"]):
+                        result, reason = ActionResult.INDETERMINATE, "purchase_checkpoint_failed"
+                        break
                     logger.info(f"尝试购买商店[{card.slot_index}] {card.character.name}")
-                    self._record_checkpoint(phase="purchase_pending", pending_actions=[
-                        f"购买确认：{card.character.name} 商店槽位{card.slot_index}"])
-                    self._purchase_before_copies[card.character.name] = self._held_purchase_copies(card.character.name)
-                    was_bench_dirty = self._bench_dirty
+                    self._purchase_before_copies[card.character.name] = prior_copies
                     was_purchase_pending = card.character.name in self._purchase_pending_names
+                    was_confirmed = card.character.name in self._confirmed_purchase_names
                     self._bench_dirty = True
                     self._purchase_pending_names.add(card.character.name)
-                    if card.price is not None:
-                        self._invalidate_character_evidence(card.character.name, "purchase_attempt", level_changed=False)
-                    else:
-                        logger.info(f"[未知价格采购] {card.character.name} 已确认目标与槽位，"
-                                    f"直接尝试购买，购后读取实际余额；购前金币={coins}")
+                    self._confirmed_purchase_names.discard(card.character.name)
+                    self._invalidate_character_evidence(card.character.name, "purchase_attempt", level_changed=False)
                     self._purchase_confirmation_observations = []
                     self._purchase_offer_before = offer
+                    self._purchase_event_slot_before = event_slot_evidence
                     self._purchase_coin_read_before = self._last_coin_observation
+                    self._last_purchase_diagnostics = []
+                    self._purchase_frame_before = self._last_store_frame
                     attempted += 1
+                    if collection_purchase:
+                        collection.purchase_attempts.add(card.character.name)
+                    self._shop_visibility_revision += 1
                     if not self.operator.click_point(*card.target, after_sleep=0.5):
                         result, reason = ActionResult.FAILED, "purchase_click_failed"
                         break
                     self._coin_action_costs.clear()
                     self.operator.move_to(0.5, 0.5)
                     self._confirmed_purchase_snapshot = None
+                    self._confirmed_purchase_shop_closed = False
+                    epoch = getattr(self, "_reward_transaction_epoch", 0)
+                    self._purchase_epoch = epoch
                     confirmation = self._confirm_purchase(card, coins)
-                    unpriced_noop = (card.price is None and confirmation == ActionResult.FAILED
-                                     and self._confirmed_purchase_snapshot is not None)
                     if confirmation != ActionResult.CONFIRMED:
                         self.operator.sleep(0.3)
                         confirmation = self._confirm_purchase(card, coins)
-                    if (unpriced_noop and confirmation == ActionResult.FAILED
-                            and self._confirmed_purchase_snapshot is not None):
-                        skipped_purchase_cards.add((card.slot_index, card.character.name))
-                        self._bench_dirty = was_bench_dirty
-                        if not was_purchase_pending:
-                            self._purchase_pending_names.discard(card.character.name)
-                        offer, balance = self._confirmed_purchase_snapshot or (None, None)
-                        self._record_checkpoint(phase="preparation", pending_actions=[])
-                        logger.info(f"[未知价格采购] {card.character.name} 连续复核未成交，"
-                                    "当前页不重复点击，继续评估其他购买和经验")
-                        continue
-                    if confirmation != ActionResult.CONFIRMED and card.price is not None:
+                    if confirmation != ActionResult.CONFIRMED:
                         stall = prepare_stalled_shop_rebuild(self, card,
                             before_coins=coins,
                             before_copies=self._purchase_before_copies.get(card.character.name),
@@ -8411,73 +11775,61 @@ class CurrencyWars(Executable):
                             purchases=prior["purchases"] + purchased
                                 + sum(purchase_cycle.get("receipts", {}).values()),
                             refreshes=prior["refreshes"] + refreshes,
-                            limits=limits, reserve=reserve, opening_allowed=refresh_allowed)
+                            limits=limits, reserve=reserve, opening_allowed=refresh_allowed, reopen=False,
+                            confirmed_copies={name: batch.held_copies(name) for name in recheck_names})
                         if stall.status == "noop":
+                            if was_confirmed:
+                                self._confirmed_purchase_names.add(card.character.name)
                             verified_failed_cards.add((card.slot_index, card.character.name, card.price))
                             self._shop_stall_page_signature = shop_signature(stall.offer)
                             offer, balance = stall.offer, stall.coins
-                            # 库存复核已结清先前确认的收据。
-                            # 应依据真实库存重算需求，不使用旧预测。
-                            batch, batch_goals, batch_prices = None, {}, {}
-                            checked_purchase_names.update(recheck_names)
                             recheck_names.clear()
-                            self._coin_action_costs.clear()
-                            self._purchase_scan_baseline = None
-                            logger.warning("[商店恢复] 已确认本槽未成交，跳过该槽并继续原采购与经济判断")
-                            continue
+                            fullscreen_purchase_scope = None
+                            reason = "purchase_stall_deferred"
+                            break
                         if stall.reason != "purchase_not_confirmed":
                             result, reason = ActionResult.INDETERMINATE, stall.reason
                             break
                     if confirmation != ActionResult.CONFIRMED:
-                        if card.price is None:
-                            self._invalidate_character_evidence(card.character.name, "purchase_unconfirmed", level_changed=False)
                         result, reason = confirmation, "purchase_not_confirmed"
                         break
                     purchased += 1
-                    if batch is not None:
-                        batch.record_purchase(card.character.name)
+                    self._confirmed_purchase_names.add(card.character.name)
+                    batch.record_purchase(card.character.name)
                     remaining_targets.remove(card.character.name)
                     snapshot = self._confirmed_purchase_snapshot
                     offer, balance = snapshot if snapshot is not None else (None, None)
-                    recheck_names.add(card.character.name)
                     purchased_in_offer = True
-                    self._purchase_pending_names.add(card.character.name)
-                    self._bench_dirty = True
+                    form_inventory_confirmed = getattr(self, "_confirmed_purchase_form_inventory", None) is card
+                    if form_inventory_confirmed:
+                        name = card.character.name
+                        self._confirmed_purchase_form_inventory = None
+                        self._purchase_pending_names.discard(name)
+                        demo.emit("fullscreen_purchase_receipt_reuse", context=demo.comparison_context(self),
+                                  run_id=demo.collection_run(self), name=name, reason="confirmed_form_inventory")
+                    elif self._confirmed_purchase_shop_closed:
+                        recheck_names.discard(card.character.name)
+                        self._purchase_pending_names.discard(card.character.name)
+                    else:
+                        recheck_names.add(card.character.name)
+                        self._purchase_pending_names.add(card.character.name)
+                        self._bench_dirty = True
                     self._record_checkpoint(phase="preparation", pending_actions=[])
-                    self._invalidate_character_evidence(card.character.name, "purchase_or_merge", level_changed=False)
+                    if card.character.name in recheck_names:
+                        self._invalidate_character_evidence(card.character.name, "purchase_or_merge", level_changed=False)
                     self._equipment_dirty = True
                     logger.info(f"已确认购买 {card.character.name}")
+                    if fullscreen_purchase_scope is not None:
+                        fullscreen_purchase_scope["expected"][card.character.name] = batch.held_copies(card.character.name)
+                    if collection_purchase:
+                        collection.purchases.add(card.character.name)
+                    if self._confirmed_purchase_shop_closed:
+                        reason = "purchase_inventory_settled"
+                        break
                     if card.character.name == Characters.SilverWolfLV999.name:
-                        if self.detect_silver_wolf_lv999():
-                            # 只有真实事件才能改变形态、价格或奖励。
-                            batch = None
-                            offer, balance = None, None
-                            self._invalidate_level()
-                    if card.character.name == self.main_c and not self.main_c_first_fielded_confirmed:
-                        reason = "main_c_placement"
-                        break
-                    if card.character.name in role_goals:
-                        # 一星材料尚不能满足要求两星或三星的功能角色；
-                        # 确认合成，并继续保留当前购物批次，
-                        # 直到实际满足该功能要求。
-                        if role_goals[card.character.name] > 1:
-                            if self.economy_config is not None:
-                                if not self._recheck_purchased_characters({card.character.name}):
-                                    result, reason = ActionResult.INDETERMINATE, "purchase_recheck_unknown"
-                                    break
-                            else:
-                                self._refresh_dirty_field()
-                                self.get_in_hand_area(True)
-                            checked_purchase_names.add(card.character.name)
-                            recheck_names.discard(card.character.name)
-                            if card.character.name in self._role_purchase_goals():
-                                if not self._set_shop_open(True):
-                                    result, reason = ActionResult.INDETERMINATE, "shop_not_open_after_recheck"
-                                    break
-                                offer, balance = None, None
-                                continue
-                        reason = "role_placement"
-                        break
+                        if getattr(self, "_reward_transaction_epoch", 0) != epoch or self.detect_silver_wolf_lv999():
+                            reason = "purchase_followup_pending"
+                            break
                     continue  # 根据已确认的购买后页面规划。
                 if level is None:
                     result, reason = ActionResult.INDETERMINATE, "unknown_level"
@@ -8491,46 +11843,79 @@ class CurrencyWars(Executable):
                 if actions >= limits["actions"]:
                     reason = "action_budget"
                     break
+                if final_push:
+                    if verified_partial:
+                        demo.purchase_log(self, "withheld", "strategy_prioritizes_experience")
+                        result, reason = ActionResult.INDETERMINATE, "partial_store"
+                        break
+                    actions = prior["attempts"] + prior["refreshes"] + prior["experiences"] + attempted + refreshes + experiences
+                    if actions >= limits["actions"] or prior["experiences"] + experiences >= limits["experiences"]:
+                        reason = "experience_budget"
+                        break
+                    if not (check := self._fullscreen_shop_input_clear(offer, coins, "experience")):
+                        result, reason = ActionResult.INDETERMINATE, check.reason
+                        break
+                    post_experience_level, balance, charged, xp_stop = self._buy_experience_batch(level, coins,
+                        target_level=self._all_in_decision.target_level, reserve=reserve,
+                        limit=min(limits["actions"] - actions, limits["experiences"] - prior["experiences"] - experiences),
+                        final_push=True)
+                    experiences += charged
+                    if xp_stop:
+                        reason = xp_stop
+                        if reason in ("unknown_coins", "unknown_action_cost", "shop_not_open_after_recheck"):
+                            result = ActionResult.INDETERMINATE
+                        break
+                    if (post_experience_level != level or self._form_change_pending
+                            or self._runtime_node_pending is not None):
+                        offer = None
+                    refreshed_offer = False
+                    continue
                 economy_decision = None
                 xp_cost, roll_cost = self._read_action_cost("experience"), self._read_action_cost("refresh")
                 if self.economy_config is not None:
+                    gate = self.formation_config.upgrade_gate if self.formation_config else None
                     if purchase_cycle.get("receipts"):
+                        if (gate is not None and level < effective_target and type(purchase_cycle["level"]) is int
+                                and purchase_cycle["level"] < gate.from_level <= level):
+                            reason = "candidate_needs_preparation"
+                            break
                         unmet, demand_unknown = self._demand_cycle_goals(purchase_cycle), False
                         allowed, gate_actionable, needs_prepare, gate_reason = purchase_cycle["gate"]
                         space_safe = purchase_cycle["spaces"] > 0
                     elif batch is not None:
                         unmet, demand_unknown = batch.missing_goals(batch_goals), False
-                        if level < effective_target:
-                            allowed, gate_actionable, needs_prepare, gate_reason = batch_upgrade_gate
-                            gate_missing = batch.missing_goals(batch_gate_goals)
-                            gate_ready = (any(name in recheck_names and name not in gate_missing
-                                              for name in batch_gate_goals)
-                                          or bool(recheck_names & batch_gate_names))
-                            if recheck_names and ((allowed is not False and not searching_main)
-                                                  or needs_prepare or gate_ready):
-                                # 当前页已买完。买经验、布阵或可能满足升级门槛
-                                # 前统一复核；门槛仍明确缺牌时，可跨页继续搜牌。
-                                logger.info(f"[购物批次] 当前页采购完成，统一复核后重算升级门槛 "
-                                            f"等级={level} 目标={effective_target} 门槛={gate_reason}")
-                                batch = None
-                                continue
-                        else:
+                        if level >= effective_target:
                             allowed, gate_actionable, needs_prepare, gate_reason = True, False, False, "batch_target_level_reached"
+                        elif (gate is not None and batch_gate_level < gate.from_level <= level
+                              and recheck_names):
+                            reason = "candidate_needs_preparation"
+                            break
+                        else:
+                            if not recheck_names and level != batch_gate_level:
+                                batch_upgrade_gate = self._economy_upgrade_gate(level, unmet)
+                                batch_gate_level = level
+                            allowed, gate_actionable, needs_prepare, gate_reason = batch_upgrade_gate
+                            if gate is not None and allowed is False and level >= gate.from_level:
+                                # 买到材料后只有闭店实盘才能核对星级和羁绊。
+                                gate_missing = batch.missing_goals(batch_gate_targets)
+                                needs_prepare |= bool(recheck_names & (batch_gate_targets.keys() - gate_missing.keys()))
+                                gate_actionable = gate_actionable and bool(gate_missing.keys() & unmet.keys())
                         space_safe = batch.space_safe
                     else:
                         unmet, demand_unknown = self._economy_unmet_goals()
                         allowed, gate_actionable, needs_prepare, gate_reason = self._economy_upgrade_gate(level, unmet)
                         space_safe = self._economy_space_safe(unmet)
-                    economy_decision = page_economy_decision
-                    if economy_decision is None:
-                        economy_decision = next_economy_action(level=level, coins=coins,
-                            target_level=effective_target, reserve_gold=reserve,
-                            purchase_reserve_gold=0 if all_in else self.economy_config.purchase_reserve_gold,
-                            xp_cost=xp_cost, roll_cost=roll_cost,
-                            upgrade_allowed=allowed, has_purchase_targets=None if demand_unknown else bool(unmet),
-                            space_safe=False if full_bench_recovered else space_safe, needs_prepare=needs_prepare,
-                            first_main_search=searching_main, gate_has_purchase_targets=gate_actionable,
-                            first_main_purchase_reserve_gold=self.main_c_search_purchase_reserve_gold)
+                    collection_demand = (not unmet and collection is not None
+                                         and collection.refresh_useful(self, coins, reserve, roll_cost, level=level))
+                    economy_decision = next_economy_action(level=level, coins=coins,
+                        target_level=effective_target, reserve_gold=reserve,
+                        purchase_reserve_gold=0 if all_in else self.economy_config.purchase_reserve_gold,
+                        xp_cost=xp_cost, roll_cost=roll_cost,
+                        upgrade_allowed=allowed, has_purchase_targets=None if demand_unknown else bool(unmet) or collection_demand,
+                        space_safe=space_safe, needs_prepare=needs_prepare,
+                        first_main_search=searching_main, gate_has_purchase_targets=gate_actionable,
+                        first_main_purchase_reserve_gold=self.main_c_search_purchase_reserve_gold)
+                    collection_refresh = collection_demand and economy_decision.action == "roll"
                     logger.info(f"[经济决策] mode=stages stage={stage_selection.index} stage_reason={stage_selection.reason} "
                         f"battles={self._confirmed_battle_count} L={level} target={effective_target} gold={coins} R={reserve} "
                         f"P={0 if all_in else self.main_c_search_purchase_reserve_gold if searching_main else self.economy_config.purchase_reserve_gold} xp_cost={xp_cost} "
@@ -8543,7 +11928,7 @@ class CurrencyWars(Executable):
                 elif (xp_cost is None or roll_cost is None):
                     result, reason = ActionResult.INDETERMINATE, "unknown_action_cost"
                     break
-                elif coins < (roll_cost if searching_main else 0 if xp_cost == 0 or roll_cost == 0 else 4):
+                elif coins < (roll_cost if searching_main else min(xp_cost, roll_cost)):
                     reason = "low_coins"
                     break
                 if (economy_decision is not None and economy_decision.action == "buy_xp" or
@@ -8552,30 +11937,29 @@ class CurrencyWars(Executable):
                     if prior["experiences"] + experiences >= limits["experiences"]:
                         reason = "experience_budget"
                         break
-                    if not self._buy_experience(level):
-                        result, reason = ActionResult.FAILED, "experience_click_failed"
+                    if not (check := self._fullscreen_shop_input_clear(offer, coins, "experience")):
+                        result, reason = ActionResult.INDETERMINATE, check.reason
                         break
-                    experiences += 1
-                    balance = None
-                    post_experience_level = None
-                    confirmed_experience = self._confirm_experience(level, coins)
-                    if confirmed_experience is None:
-                        result, reason = ActionResult.CONFIRMED, "experience_no_progress"
-                        break
-                    post_experience_level, balance = confirmed_experience
-                    if full_bench_recovered and type(post_experience_level) is int and post_experience_level > level:
-                        # 新增人口槽位只有布阵后才有用；
-                        # 备战区仍满员时，不能继续刷新或购买。
-                        reason = "purchase_space_blocked"
+                    xp_target = (effective_target if economy_decision is not None
+                                 else self.min_level if level < self.min_level else self.mid_level)
+                    xp_reserve = reserve + (0 if all_in or economy_decision is None else self.economy_config.purchase_reserve_gold)
+                    post_experience_level, balance, charged, xp_stop = self._buy_experience_batch(level, coins,
+                        target_level=xp_target, reserve=xp_reserve,
+                        limit=min(limits["actions"] - actions, limits["experiences"] - prior["experiences"] - experiences),
+                        upgrade_confirmed=True)
+                    experiences += charged
+                    if xp_stop:
+                        reason = xp_stop
+                        if reason in ("unknown_coins", "unknown_action_cost", "shop_not_open_after_recheck"):
+                            result = ActionResult.INDETERMINATE
                         break
                     if (economy_decision is None or post_experience_level != level
                             or self._form_change_pending or self._runtime_node_pending is not None):
                         offer = None
                     refreshed_offer = False
                     continue
-                if economy_decision is None and roll_cost != 0 and ((searching_main and
-                        coins - roll_cost < reserve + self.main_c_search_purchase_reserve_gold)
-                        or (not searching_main and not self.is_overclock and coins < reserve)):
+                if (economy_decision is None and roll_cost != 0
+                        and coins - roll_cost < reserve + (self.main_c_search_purchase_reserve_gold if searching_main else 0)):
                     reason = "coin_reserve"
                     break
                 # 个别目标未成交或星级未知，不妨碍有独立可靠证据的经验购买；
@@ -8598,12 +11982,15 @@ class CurrencyWars(Executable):
                 if prior["purchases"] + purchased + sum(purchase_cycle.get("receipts", {}).values()) >= limits["purchases"]:
                     reason = "purchase_budget"
                     break
-                signature = tuple((c.slot_index, c.character.name) for c in offer.cards)
+                signature = shop_positions(offer)
                 if not refresh_allowed:
                     reason = "opening_round_unknown" if self._preparation_round is None else "opening_refresh_locked"
                     break
+                if not (check := self._fullscreen_shop_input_clear(offer, coins, "refresh")):
+                    result, reason = ActionResult.INDETERMINATE, check.reason
+                    break
                 if recovery_refresh:
-                    # 刷新输入仍由上方已有的经济、开局和输入门槛决定。
+                    # 按 D 仍受上方已有的经济、开局和输入门槛约束。
                     if not reliable_balance(self._last_coin_observation, coins):
                         reason = "purchase_stall_refresh_balance_unknown"
                         break
@@ -8614,7 +12001,7 @@ class CurrencyWars(Executable):
                             or refresh_reading.cost != roll_cost):
                         reason = "purchase_stall_refresh_cost_unknown"
                         break
-                    # 检查准备阶段的实际时限前，先补偿已用购物时间。
+                    # 在检查真正的整备时限前，先记入本次购物耗时补偿。
                     self._credit_shopping_time()
                     self._shopping_clock_started = time.monotonic()
                     self._check_stop()
@@ -8625,7 +12012,9 @@ class CurrencyWars(Executable):
                     self._observed_prices.clear()
                     self._purchase_scan_baseline = None
                     logger.warning("[商店恢复] 原经济规则允许刷新，使用本准备期唯一故障重建输入")
-                if not self.operator.press_key("d"):
+                if collection_refresh:
+                    collection.begin_refresh()
+                if not self._refresh_shop(expected_cost=roll_cost):
                     result, reason = ActionResult.FAILED, "refresh_click_failed"
                     break
                 verified_failed_cards.clear()
@@ -8635,7 +12024,7 @@ class CurrencyWars(Executable):
                 offer_revision += 1
                 skipped_page_slots.clear()
                 self.operator.sleep(0.5)
-                after = self._scan_store()
+                after = self._scan_store(planning=True) if demo is not None and demo.mode == "fullscreen" else self._scan_store()
                 if recovery_refresh and (after.state not in (ShopState.READY, ShopState.EMPTY)
                         or after.reason.startswith("partial")):
                     self._invalidate_roster_evidence("shop_stall_refresh_unconfirmed")
@@ -8643,18 +12032,12 @@ class CurrencyWars(Executable):
                     break
                 if after.state == ShopState.FULL:
                     self._bench_full = True
-                    if self.economy_config is None:
-                        reason = "full"
-                        break
-                    after = self._recover_full_shop_offer()
-                    if after is None:
-                        result, reason = ActionResult.INDETERMINATE, "full_shop_recovery_unknown"
-                        break
-                    full_bench_recovered = True
+                    reason = "purchase_space_blocked"
+                    break
                 if after.state == ShopState.UNKNOWN:
                     result, reason = ActionResult.INDETERMINATE, "unknown_after_refresh"
                     break
-                new_signature = tuple((c.slot_index, c.character.name) for c in after.cards)
+                new_signature = shop_positions(after)
                 coins_after = self._read_coins_after_action(coins, roll_cost, "refresh")
                 self._coin_action_costs.pop("refresh", None)
                 balance = coins_after
@@ -8702,11 +12085,17 @@ class CurrencyWars(Executable):
                         page_progress["purchases"] = 0
                         if page_progress["reason"]:
                             result, reason = page_progress["result"], page_progress["reason"]
-                    elif normal_exit and batch is not None and recheck_names and result == ActionResult.CONFIRMED:
+                    elif (normal_exit and recheck_names and recheck_names <= self._confirmed_purchase_names
+                          and not self._purchase_pending_names - recheck_names):
                         logger.info(f"[购物批次] 统一复核={sorted(recheck_names)} "
-                                    f"本批购买={batch.pending_count} 购物退出原因={reason}")
-                        if not self._recheck_purchased_characters(recheck_names):
-                            result, reason = ActionResult.INDETERMINATE, "purchase_recheck_unknown"
+                                    f"购物退出原因={reason}")
+                        if fullscreen_purchase_scope is None:
+                            expected = {name: batch.held_copies(name) for name in recheck_names} if batch else None
+                            verified = self._recheck_purchased_characters(recheck_names, expected_copies=expected)
+                        else:
+                            verified = self._recheck_fullscreen_purchase_batch(recheck_names, fullscreen_purchase_scope)
+                        if not verified:
+                            result, reason = ActionResult.INDETERMINATE, self._purchase_recheck_failure_reason()
                     elif not self._set_shop_open(False):
                         self._fail_battle("shopping_shop_not_closed")
             finally:
@@ -8716,6 +12105,7 @@ class CurrencyWars(Executable):
                     purchases=prior["purchases"] + purchased + page_progress["purchases"], refreshes=prior["refreshes"] + refreshes,
                     experiences=prior["experiences"] + experiences)
                 self._shopping_active = False
+                self._shopping_review_partial = False
         logger.info(f"[商店收尾] 当前版本={offer_revision} 已评估版本={evaluated_revision} "
                     f"当前页已评估={offer_revision == evaluated_revision} 尚未处理={remaining_targets} 退出原因={reason}")
         self._last_shopping_result = ShoppingResult(result, attempted, purchased, refreshes, experiences, reason)
@@ -8737,6 +12127,8 @@ class CurrencyWars(Executable):
         observation = self._vision.read_level(parse_shop_level)
         self._level_cache = observation.level
         self._last_level_read = observation
+        if observation.level is not None:
+            self._population_confirmed_level = observation.level
         if observation.level is not None and self._session_context_tracking:
             self._record_checkpoint(observed_level=observation.level)
         logger.info(f"商店等级={observation.level} 来源={observation.evidence} "
@@ -8751,14 +12143,22 @@ class CurrencyWars(Executable):
     def _population_observation_key(self):
         return (self._layout_revision, self._layout_valid, self._backend_identity_ready(),
             tuple(sorted(self._backend_unknown_slots)), tuple(sorted(self._backend_support_slots)),
-            self.max_team_size, tuple(
+            getattr(self, "_population_confirmed_level", None), self.max_team_size, tuple(
             (observation_identity(o), bool(getattr(o.character, "is_npc", False)),
              bool(getattr(o.character, "is_locked", False))) for area in ("on_field", "off_field")
             for o in self._observations[area]))
 
+    def _population_retry_context(self):
+        # 角色缓存替换不代表人口栏已经变化，不能反复绕过失败补读额度。
+        # 新准备期、真实布局或已读等级变化才允许新一轮初读。
+        return (self._preparation_id, self._layout_revision,
+                tuple(sorted(self._backend_support_slots)),
+                getattr(self, "_population_confirmed_level", None))
+
     def _record_population_issue(self, reason, raw_text=""):
         """识别不足是可恢复事件；日志持续留存，不改变任务运行状态。"""
         self._population_next_retry_at = time.monotonic() + 2.0
+        self._population_failed = True
         attempts = getattr(self._vision, "last_population_attempts", ())
         details = [{key: item.get(key) for key in ("frame_index", "text", "scores", "reason", "variants")}
                    for item in attempts[:2] if isinstance(item, dict)] if isinstance(attempts, (list, tuple)) else []
@@ -8775,10 +12175,17 @@ class CurrencyWars(Executable):
             # 总人口可能已含新支援，未知后台不能按零 NPC 解释。
             self._population_current = self._population_read_key = None
             return
+        retry_context = self._population_retry_context()
+        if getattr(self, "_population_retry_context_key", None) != retry_context:
+            self._population_retry_context_key = retry_context
+            self._population_failed = False
+            self._population_auto_retries = 0
+            self._population_next_retry_at = 0.0
         key = self._population_observation_key()
-        retrying = self._population_read_key == key
+        same_key = self._population_read_key == key
+        retrying = same_key or self._population_failed
         if retrying:
-            if self._population_current is not None:
+            if same_key and self._population_current is not None:
                 return
             if (self._preparation_deadline is not None
                     and time.monotonic() >= self._preparation_deadline):
@@ -8814,11 +12221,28 @@ class CurrencyWars(Executable):
                 logger.warning(f"[人口留证] 采样未完成：{type(sample_error).__name__} {sample_error}；继续扩展日志留存")
             self._record_population_issue("population_read_error:" + type(error).__name__, str(error))
             return
+        # 新上限必须先与可靠角色证据核对，不能先把 10/11 写成 0/1
+        # 再报告冲突，否则攻略阶段和后续恢复都会沿用损坏的容量。
+        known = sum(o.state == SlotState.KNOWN and observation_identity(o) is not None
+                    for area in ("on_field", "off_field") for o in self._observations[area])
+        if capacity is not None and (capacity < known or current is not None and current < known):
+            self._population_current = None
+            self._record_population_issue("population_roster_conflict", population.raw_text)
+            return
         self._population_current = current if capacity is not None else None
         if population.capacity is not None:
+            previous_capacity = self.max_team_size
             self.max_team_size = population.capacity
+            if previous_capacity != self.max_team_size:
+                self._placement_pending = True
+                self._effective_targets_key = None
+                logger.info(f"[人口更新] 总上限={previous_capacity}->{self.max_team_size}，重新计算角色名额并补位")
             if self._population_current is None:
                 self._record_population_issue(population.reason, population.raw_text)
+            else:
+                self._population_failed = False
+                self._population_auto_retries = 0
+                self._population_next_retry_at = 0.0
             self._population_read_key = self._population_observation_key()
             logger.info(f"[人口确认] 当前={population.current}/{population.capacity} "
                         f"来源={population.evidence}")
@@ -8860,9 +12284,34 @@ class CurrencyWars(Executable):
         self._population_read_key = self._population_observation_key()
 
     def load_strategy(self, name):
+        # 轮换会在同一新引擎中预校验多份攻略。只有加载仍处于规划阶段才沿用既有来源记录，并在 unload_strategy 清除观测或待办前完成检查。
+        initial_source = (
+            self._strategy_path is None and not self._placement_pending)
+        preserved_source = (
+            self._startup_strategy_placement_dirty and self._strategy_path is not None
+            and all(o.state == SlotState.UNKNOWN and o.evidence == "strategy_changed"
+                    for area in ("on_field", "off_field") for o in self._observations[area]))
+        startup_placement_dirty = bool((initial_source or preserved_source)
+            and self._session_store is None and not self._session_context_tracking
+            and self._preparation_id is None and self._pending_move is None
+            and not self._dirty_slots and self._observation_revision == 0
+            and self._snapshot_revision == 0 and self._layout_revision == 0
+            and not self._layout_valid and not self._backend_identity_confirmed
+            and self._preparation_moves == 0
+            and self._last_move_result.reason == "no_move_attempted"
+            and self._equipment_choice_pending is None
+            and self._selection_event_pending is None
+            and not self._purchase_pending_names and not self._confirmed_purchase_names
+            and self._pending_battle_id is None
+            and (self._reward_fast_page_ledger or {}).get("pending") is None
+            and not self._shopping_active and not self._form_change_pending
+            and self._runtime_node_pending is None
+            and getattr(self, "_season_event_receipt", None) is None)
+        self._startup_strategy_placement_dirty = False
         path = resolve_strategy_path(name)
         with open(path, "r", encoding="utf-8") as file:
             data = json.load(file)
+        validate_strategy_season(data)
         main_c, search_level = validate_main_c_config(data, self._lookup_known_character)
         # 改变当前攻略前，验证所有状态修改输入。
         normalized = {}
@@ -8875,8 +12324,7 @@ class CurrencyWars(Executable):
             for i, (name, goal) in enumerate(roster.items()):
                 char = self._lookup_known_character(name)
                 if char is None:
-                    logger.warning(f"攻略角色不存在，跳过：{name}")
-                    continue
+                    raise ValueError(f"攻略 {area} 的角色无法加载：{name}")
                 if type(goal) is not int or goal <= 0:
                     raise ValueError(f"攻略角色 {name} 的目标星级无效")
                 target = 3 if goal >= 9 else (2 if goal > 3 else goal)
@@ -8893,6 +12341,7 @@ class CurrencyWars(Executable):
             main_c_search_level=search_level if main_c else None)
         opening_policy = parse_opening_policy_config(data.get("opening_policy"))
         reward_fast_rounds = parse_reward_fast_rounds(data.get("reward_fast_rounds"))
+        manual_pause = self._parse_manual_pause_config(data.get("manual_pause"))
         equipment_interval = data.get("equipment_interval_battles")
         if "equipment_interval_battles" in data and (type(equipment_interval) is not int or equipment_interval <= 0):
             raise ValueError("equipment_interval_battles 必须为正整数")
@@ -8907,7 +12356,7 @@ class CurrencyWars(Executable):
         if health_roi is not None and (not isinstance(health_roi, list) or len(health_roi) != 4
                 or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in health_roi)
                 or health_roi[0] >= health_roi[2] or health_roi[1] >= health_roi[3]):
-            raise ValueError("health_roi must be a normalized rectangular region")
+            raise ValueError("health_roi 必须是归一化的有效矩形区域")
         if formation:
             formation_names = {n for stage in formation.stages
                                for n in stage.on_field + stage.off_field}
@@ -8930,12 +12379,23 @@ class CurrencyWars(Executable):
             groups = keyword.replace("＞", ">").split(">")
             if len(groups) > 1 and any(not group.strip() for group in groups):
                 raise ValueError("special_events 的优先级组不能为空，请用 > 分隔非空关键词组")
+        protagonist_priority = parse_protagonist_priority(
+            events.get("选择主角", ""), self._lookup_known_character)
+        protagonist_fallback = data.get("protagonist_frontline_fallback", DEFAULT_PROTAGONIST_FRONTLINE_FALLBACK)
+        if not isinstance(protagonist_fallback, bool):
+            raise ValueError("protagonist_frontline_fallback 必须是布尔值")
         self.unload_strategy()
         self.formation_config = formation
         self.preparation_budget = preparation_budget
         self._health_roi = tuple(health_roi) if health_roi is not None else None
         self._strategy_fingerprint = hashlib.sha256(json.dumps(data, ensure_ascii=False,
             sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        if ('protagonist_frontline_fallback' in data
+                and protagonist_fallback is DEFAULT_PROTAGONIST_FRONTLINE_FALLBACK):
+            implicit = data.copy()
+            del implicit['protagonist_frontline_fallback']
+            self._implicit_protagonist_fallback_fingerprint = hashlib.sha256(json.dumps(
+                implicit, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
         self.shopping_budget = budget
         self.economy_config = economy
         self.equipment_config = equipment
@@ -8951,15 +12411,19 @@ class CurrencyWars(Executable):
         self.mid_level = data.get("mid_level", 7)
         self.strategy_code = data.get("share_code", "")
         self.strategy_special_events = data.get("special_events", {})
+        self._protagonist_priority = protagonist_priority
+        self._protagonist_frontline_fallback = protagonist_fallback
         self.main_c = main_c
         self.opening_policy_config = opening_policy
         self.reward_fast_rounds = reward_fast_rounds
+        self.manual_pause_config = manual_pause
         self.main_c_search_level = search_level
         self.main_c_search_min_coins = data.get("main_c_search_min_coins", 0)
         self.main_c_search_purchase_reserve_gold = data.get("main_c_search_purchase_reserve_gold", 0)
         self.main_c_first_fielded_confirmed = False
         self._invalidate_level()
         self._equipment_dirty = True
+        self._startup_strategy_placement_dirty = startup_placement_dirty
         logger.info(f"[经济配置] mode={'stages' if economy else 'legacy'} stages={getattr(economy, 'stages', ())} "
                     f"purchase_reserve={getattr(economy, 'purchase_reserve_gold', 0)} "
                     f"main_search_purchase_reserve={self.main_c_search_purchase_reserve_gold} "
@@ -8975,6 +12439,7 @@ class CurrencyWars(Executable):
         self.economy_config = None
         self.opening_policy_config = None
         self.reward_fast_rounds = ()
+        self.manual_pause_config = None
         self._reward_fast_active = False
         self._reward_fast_page_ledger = None
         self._economy_stage_index = None
@@ -8988,6 +12453,8 @@ class CurrencyWars(Executable):
         self.strategy_characters.clear()
         self.strategy_code = ""
         self.strategy_special_events.clear()
+        self._protagonist_priority = ()
+        self._protagonist_frontline_fallback = DEFAULT_PROTAGONIST_FRONTLINE_FALLBACK
         self.formation_config = None
         self._effective_targets = None
         self._formation_plan = ()
@@ -8997,6 +12464,7 @@ class CurrencyWars(Executable):
         self.preparation_budget = validate_preparation_budget(None)
         self._health_roi = None
         self._strategy_fingerprint = "default"
+        self._implicit_protagonist_fallback_fingerprint = None
         self._strategy_path = None
         self._observed_prices.clear()
         self._form_change_pending.clear()
@@ -9007,6 +12475,7 @@ class CurrencyWars(Executable):
         self.main_c_search_purchase_reserve_gold = 0
         self.main_c_first_fielded_confirmed = False
         self._purchase_pending_names.clear()
+        self._confirmed_purchase_names.clear()
         self._invalidate_level()
         self._equipment_checked.clear()
         self._equipment_attempts.clear()
@@ -9028,14 +12497,20 @@ class CurrencyWars(Executable):
         if self._formation_deadline is None:
             self._formation_deadline = min(self._preparation_deadline,
                 time.monotonic() + self.preparation_budget["seconds"])
+        self._read_timed_deployment_slots()
+        collection = collection_preparation(self)
+        if collection is not None and not collection.sample_held(self):
+            return False
         if self.formation_config is not None:
-            return self._place_stage_formation()
+            placed = self._place_stage_formation()
+            return (collection is not None and collection.place(self)) or placed
         placed = False
 
         def deploy(index, preferred_area=None):
             obs = self._observations["in_hand"][index]
             char = self.in_hand_character[index]
-            if (obs.state != SlotState.KNOWN or char is None or char.is_locked or char.is_npc
+            if (index in self._timed_deployment_slots
+                    or obs.state != SlotState.KNOWN or char is None or char.is_locked or char.is_npc or getattr(char, "is_hidden", False)
                     or char.is_placed or self._lookup_known_character(char.name) is None):
                 return False
             for area, position in (("on_field", Positioning.OnField), ("off_field", Positioning.OffField)):
@@ -9062,7 +12537,7 @@ class CurrencyWars(Executable):
                 placed = deploy(index, area) or placed
         self.ensure_on_field_not_empty()
         self._confirm_main_c_fielded()
-        return placed
+        return (collection is not None and collection.place(self)) or placed
 
     def place_on_field_character(self, character_in_hand: int) -> bool:
         """将手中的角色放置到前台（前台角色专用，优先占位）"""
@@ -9096,7 +12571,7 @@ class CurrencyWars(Executable):
 
         for off_index, char in enumerate(self.off_field_character):
             obs = self._observations["off_field"][off_index]
-            if (char is None or char.is_locked or char.is_npc or obs.state != SlotState.KNOWN
+            if (char is None or char.is_locked or char.is_npc or getattr(char, "is_hidden", False) or obs.state != SlotState.KNOWN
                     or observation_identity(obs) is None):
                 continue
             logger.info(f"前台为空，提升后台角色 {char.name} (off_field[{off_index}]) 到前台 on_field[0]")
@@ -9115,7 +12590,7 @@ class CurrencyWars(Executable):
             return False
         obs = self._observations["in_hand"][character_in_hand]
         char = self.in_hand_character[character_in_hand]
-        if (obs.state != SlotState.KNOWN or char is None or char.is_locked or char.is_npc
+        if (obs.state != SlotState.KNOWN or char is None or char.is_locked or char.is_npc or getattr(char, "is_hidden", False)
                 or char.is_placed):
             return False
         area = "on_field" if area_type == "前台" else "off_field"
@@ -9127,7 +12602,7 @@ class CurrencyWars(Executable):
                 ("on_field",) if main.position == Positioning.OnField else ("off_field",))
             replaceable = any(
                 candidate.state == SlotState.KNOWN and not candidate.character.is_locked
-                and not candidate.character.is_npc and candidate.character.name != self.main_c
+                and not candidate.character.is_npc and not getattr(candidate.character, "is_hidden", False) and candidate.character.name != self.main_c
                 for main_area in allowed_areas for candidate in self._observations[main_area])
             # 若填满另一区域会使首个主力无处上场，则保留一个人口槽位。
             if area not in allowed_areas and not replaceable:
@@ -9141,7 +12616,7 @@ class CurrencyWars(Executable):
         allowed = [
             (i, target) for i, target in enumerate(target_characters)
             if target is not None and self._observations[area][i].state == SlotState.KNOWN
-            and not target.is_locked and not target.is_npc and target.name != char.name
+            and not target.is_locked and not target.is_npc and not getattr(target, "is_hidden", False) and target.name != char.name
             and (first_main or (target.priority or 0) < (char.priority or 0))
         ]
         if not allowed:
@@ -9156,6 +12631,15 @@ class CurrencyWars(Executable):
         conflict = self._population_conflict()
         if conflict:
             self._last_move_result = replace(self._last_move_result, reason=conflict)
+            return False
+        field_areas = ("on_field", "off_field")
+        bench_index = None
+        if source_area_type == "in_hand" and target_area_type in field_areas:
+            bench_index = source_index
+        elif target_area_type == "in_hand" and source_area_type in field_areas:
+            bench_index = target_index
+        if bench_index is not None and bench_index in self._read_timed_deployment_slots():
+            self._last_move_result = replace(self._last_move_result, reason="deployment_timer_locked")
             return False
         final_finish = getattr(self, "_final_finish_active", False)
         if final_finish:
@@ -9200,9 +12684,9 @@ class CurrencyWars(Executable):
             self._last_move_result = replace(self._last_move_result, reason="backend_slot_not_authenticated")
             return False
         if (source_obs.state != SlotState.KNOWN or source_char is None
-                or source_char.is_locked or source_char.is_npc
-                or target_obs.state in (SlotState.UNKNOWN, SlotState.LOCKED)
-                or (target_char is not None and (target_char.is_locked or target_char.is_npc))):
+                or source_char.is_locked or source_char.is_npc or getattr(source_char, "is_hidden", False)
+                or target_obs.state in (SlotState.UNKNOWN, SlotState.LOCKED, SlotState.ITEM)
+                or (target_char is not None and (target_char.is_locked or target_char.is_npc or getattr(target_char, "is_hidden", False)))):
             return False
         if self._pending_move is not None or observation_identity(source_obs) is None or observation_identity(target_obs) is None:
             return False
@@ -9237,10 +12721,11 @@ class CurrencyWars(Executable):
         self._equipment_dirty = True
         self._invalidate_level()
         self._placement_pending = True
-        self._pending_move = {
+        self._pending_move = pending = {
             "source": (source_area_type, source_index), "target": (target_area_type, target_index),
             "source_before": source_obs, "target_before": target_obs,
             "layout": self._layout_revision, "positions": (source, target),
+            "preparation_id": self._preparation_id,
         }
         self._record_checkpoint(phase="move_pending", pending_actions=[
             f"swap:{source_area_type}:{source_index}:{source_char.name}->{target_area_type}:{target_index}"])
@@ -9252,31 +12737,35 @@ class CurrencyWars(Executable):
             target_index, SlotState.UNKNOWN, evidence="pending_drag"))
         self._dirty_slots.update({(source_area_type, source_index), (target_area_type, target_index)})
         dragged = self._safe_drag_to(*source, *target, trace=False)
+        pending["drag_succeeded"] = bool(dragged)
         self.operator.sleep(0.5)
         fielding_rejected = bool(self.operator.locate(
             CWIMG.CANNOT_BE_FIELDED, from_x=0.25, from_y=0.25, to_x=0.75, to_y=0.75))
-        self._pending_move["fielding_rejected"] = bool(dragged and fielding_rejected)
+        pending["fielding_rejected"] = bool(dragged and fielding_rejected)
         if fielding_rejected:
             self.operator.click_point(0.5, 0.5, after_sleep=1)
+        first_capture = None
+        evidence_after = time.monotonic()
         if source_area_type == "in_hand" and target_area_type != "in_hand":
             if dragged and not fielding_rejected:
-                self.handle_special_event()
+                outcome = self.handle_special_event()
+                if isinstance(outcome, tuple):
+                    event_handled, frame, captured_at = outcome
+                    pending["event_handled"] = event_handled
+                    if not event_handled and frame is not None:
+                        first_capture = frame, captured_at
+                    else:
+                        evidence_after = time.monotonic()
+        # 只接受拖拽和随后的事件处理完成之后取得的端点，不继承拖拽前缓存。
+        pending["evidence_after"] = evidence_after
+        pending["endpoint_evidence"] = {}
         # 确认两个端点，包括返回备战区角色的星级。
         # 复用这些已打开的面板，避免后续强制全量扫描备战区。
-        verify_same_name_stars = (observation_identity(source_obs) == observation_identity(target_obs)
-                                  and source_obs.stars != target_obs.stars)
-        target_after = self._observe_slot(target_area_type, target_index,
-                                          count_stars=(verify_same_name_stars or target_area_type != "in_hand"
-                                                       or source_area_type != "in_hand"),
-                                          use_backup_ocr=target_area_type == "off_field")
-        self._set_observation(target_area_type, target_after)
-        source_after = self._observe_slot(source_area_type, source_index,
-                                          count_stars=(verify_same_name_stars or source_area_type != "in_hand"
-                                                       or target_area_type != "in_hand"),
-                                          use_backup_ocr=source_area_type == "off_field")
-        self._set_observation(source_area_type, source_after)
-        result = classify_move(source_obs, target_obs, source_after, target_after)
-        result = self._confirm_fielding_rejection(self._pending_move, result)
+        ends = self._read_pending_move_endpoints(pending, target_first=True, first_capture=first_capture)
+        if pending is not self._pending_move:
+            raise RuntimeError("拖拽确认期间待确认动作已变化，交由整备恢复")
+        source_after, target_after = self._handle_pending_move_selection_event(pending, ends)
+        result = self._classify_pending_move(pending, source_after, target_after)
         self._last_move_result = replace(result, source=(source_area_type, source_index),
                                         target=(target_area_type, target_index))
         if (target_after.state == SlotState.KNOWN and target_after.character.name == source_char.name
@@ -9294,7 +12783,10 @@ class CurrencyWars(Executable):
                 self._preparation_moves += 1
             self._confirm_main_c_fielded()
             self._reconcile_purchase_pending()
-            self._record_checkpoint(phase="preparation", pending_actions=[])
+            if self._record_checkpoint(phase="preparation", pending_actions=[]):
+                self._collect_verified_inventory_details(
+                    (target_area_type, target_index, target_after),
+                    (source_area_type, source_index, source_after))
         logger.info(f"[换人确认] 结果={result.status} 原因={result.reason} "
                     f"来源={source_area_type}[{source_index}]:{observation_identity(source_after)} "
                     f"目标={target_area_type}[{target_index}]:{observation_identity(target_after)} "
@@ -9334,7 +12826,7 @@ class CurrencyWars(Executable):
         char_info_list = []
         for i, char in enumerate(characters):
             if (self._observations[area_type][i].state == SlotState.LOCKED
-                    or char is not None and (char.is_locked or char.is_npc)
+                    or char is not None and (char.is_locked or char.is_npc or getattr(char, "is_hidden", False))
                     or area_type == "off_field" and i in self._backend_support_slots):
                 continue
             if char is not None:
@@ -9478,11 +12970,16 @@ class CurrencyWars(Executable):
         for name in list(self._purchase_pending_names):
             matches = [o for o in observations if o.state == SlotState.KNOWN
                        and o.character is not None and o.character.name == name]
+            main_purchase_on_bench = (name == self.main_c
+                and name in self._confirmed_purchase_names
+                and any(observation_identity(o) == ("known", name) and self._complete_slot_observation(o)
+                        for o in self._observations["in_hand"]))
             if not matches:
                 if complete:
                     self._purchase_pending_names.discard(name)
             elif (all(o.stars is not None and observation_identity(o) is not None for o in matches)
-                  and (name != self.main_c or self.main_c_first_fielded_confirmed)):
+                  and (name != self.main_c or self.main_c_first_fielded_confirmed or main_purchase_on_bench)):
+                # 交易获证实后，解除未知交易对就绪的阻塞。首次部署仍交由布阵规划。
                 self._purchase_pending_names.discard(name)
 
     def _invalidate_character_evidence(self, name, reason, *, level_changed=True):
@@ -9552,7 +13049,9 @@ class CurrencyWars(Executable):
                 # 成功重新建立目标后，关闭被中断的中间计划；
                 # 仅要求实际持有目标到位，尚未买到的角色不能永久保留旧计划标记。
                 # 全部区域身份仍须可靠，不能因未读到备战区目标就认为它已消失。
-                held = {o.character.name for slots in self._observations.values() for o in slots
+                held = {o.character.name for area, slots in self._observations.items()
+                        for index, o in enumerate(slots)
+                        if area != "in_hand" or index not in self._timed_deployment_slots
                         if o.state == SlotState.KNOWN and observation_identity(o) is not None}
                 if (all(observation_identity(o) is not None
                         for slots in self._observations.values() for o in slots)
@@ -9628,7 +13127,7 @@ class CurrencyWars(Executable):
                     f"稳定={self.STAGE_SETTLE_SECONDS} 战斗复核={self.BATTLE_TIMEOUT} "
                     f"战斗总上限={self.BATTLE_MAX_WAIT_SECONDS}")
         paths = [Path(__file__).resolve()]
-        for name in ("logic", "formation", "vision", "characters", "preparation", "layout", "session", "economy", "shop_overlay", "equipment_choice", "policy", "equipment_policy", "shopping_batch", "coins", "images", "paths", "stop_compat", "game_input"):
+        for name in ("logic", "formation", "vision", "characters", "preparation", "layout", "session", "economy", "shop_overlay", "equipment_choice", "policy", "equipment_policy", "shopping_batch", "coins", "images", "paths", "stop_compat"):
             module = sys.modules.get(f"{__package__}.{name}")
             location = getattr(module, "__file__", None)
             if location:
@@ -9648,6 +13147,6 @@ class CurrencyWars(Executable):
                     f"search_level={self.main_c_search_level} "
                     f"main_c_search_min_coins={self.main_c_search_min_coins} "
                     f"main_c_search_purchase_reserve_gold={self.main_c_search_purchase_reserve_gold} "
-                    f"refresh_cost={self.SHOP_REFRESH_COST} xp_cost={self.SHOP_EXPERIENCE_COST} "
+                    f"action_costs=observed_only "
                     f"economy={self.economy_config} equipment_interval={self.equipment_interval_battles} "
                     f"budgets={self.shopping_budget} shopping_total_seconds=unlimited")

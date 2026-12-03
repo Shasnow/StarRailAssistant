@@ -14,7 +14,65 @@ BACKEND_LAYOUT_ROI = (0.1, 0.52, 0.86, 0.7)
 # 每次观测还须按实际框宽、间距和完整行边界校验。
 MIN_BACKEND_SLOTS = 5
 MAX_BACKEND_SLOTS = 12
+MIN_BACKEND_PROBE_ANCHORS = 3  # 搜索起点；完整行认证仍至少五槽。
 BACKEND_STEP_RANGE = (0.058, 0.086)
+
+
+def backend_positions_match(previous, current):
+    """允许单框内外沿抖动；整行平移仍按原有阈值判定。"""
+    if not previous or len(previous) != len(current):
+        return False
+    for axis in (0, 1):
+        offsets = [new[axis] - old[axis] for old, new in zip(previous, current)]
+        common = median(offsets)
+        if abs(common) > 0.002 or any(abs(value - common) > 0.003 for value in offsets):
+            return False
+    return True
+
+
+def backend_frame_pair_state(first, second):
+    """缺证据不是变化；新布局也必须由连续两帧完整几何证明。"""
+    if (first is None or second is None or not first.valid or not second.valid
+            or not backend_positions_match(first.positions, second.positions)):
+        return "unreadable"
+    if first.changed and second.changed:
+        return "changed"
+    if not first.changed and not second.changed:
+        return "stable"
+    return "unreadable"
+
+
+def _unique_backend_rectangles(boxes, window_size, *, preferred_center=None):
+    """同一卡片的重叠光效轮廓只留同行最一致的真实边框。"""
+    if not boxes:
+        return []
+    width, height = window_size
+    row_y = median(box.top + box.height / 2 for box in boxes)
+    if preferred_center is None:
+        ordered = sorted(boxes, key=lambda box: (abs(box.top + box.height / 2 - row_y),
+                                                -box.width * box.height))
+    else:
+        # 单槽多组边线组合，优先保留接近当前实测候选中位中心的真实框。
+        # 只排序已有证据，绝不用中位坐标合成一个没有像素依据的新框。
+        px, py = preferred_center
+        ordered = sorted(boxes, key=lambda box: (
+            abs(box.left + box.width/2 - px) / width + abs(box.top + box.height/2 - py) / height,
+            -box.width * box.height, box.left, box.top))
+    unique = []
+    for box in ordered:
+        cx, cy = box.left + box.width / 2, box.top + box.height / 2
+        duplicate = False
+        for old in unique:
+            ox, oy = old.left + old.width / 2, old.top + old.height / 2
+            overlap = (max(0, min(box.left + box.width, old.left + old.width) - max(box.left, old.left))
+                       * max(0, min(box.top + box.height, old.top + old.height) - max(box.top, old.top)))
+            if (abs(cx - ox) <= 0.012 * width and abs(cy - oy) <= 0.025 * height
+                    and overlap >= 0.8 * min(box.width * box.height, old.width * old.height)):
+                duplicate = True
+                break
+        if not duplicate:
+            unique.append(box)
+    return unique
 
 
 @dataclass(frozen=True)
@@ -36,6 +94,13 @@ class LayoutObservation:
 
 def _finite(value):
     return type(value) in (int, float) and math.isfinite(value)
+
+
+def _consistent_backend_side_pair(lt, rt, lb, rb, scale):
+    """真卡的相对两侧具有相同的局部透视。遮挡切口可能产生一条明显但无关的竖边，与另一条斜边误配后会使卡片单端变窄。
+    1920 像素宽的复核样本中，真实边框收窄不超过 8 像素。该特征仅作为补充证据，缺边仍须实际测到。
+    """
+    return abs((rt - lt) - (rb - lb)) <= 8 * scale
 
 
 # ssyb：几何完整性与占用状态分开判定。
@@ -102,9 +167,7 @@ def validate_backend_layout(boxes: Sequence[Any], window_size, *,
             or any(not isinstance(p, (list, tuple)) or len(p) != 2
                    or not all(_finite(v) and 0 <= v <= 1 for v in p) for p in previous_positions)):
         return reject("invalid_previous_positions", rectangles)
-    changed = (len(previous_positions) != len(positions)
-               or any(abs(a - b) > 0.002 for old, new in zip(previous_positions, positions)
-                      for a, b in zip(old, new)))
+    changed = not backend_positions_match(previous_positions, positions)
     return LayoutObservation(True, positions, changed, "layout_changed" if changed else "layout_unchanged",
                              tuple(rectangles))
 
@@ -112,14 +175,19 @@ def validate_backend_layout(boxes: Sequence[Any], window_size, *,
 def layout_diagnostics(boxes, window_size, *, previous_positions=()):
     """有界的几何证据，包括被拒绝或缺槽的候选。"""
     raw = []
+    recovered = []
     for box in boxes if isinstance(boxes, (list, tuple)) else ():
         values = [getattr(box, key, None) for key in ("left", "top", "width", "height")]
         if all(_finite(value) for value in values):
             raw.append(values)
+            if getattr(box, "border_recovery", None) == "measured_segments" and len(recovered) < MAX_BACKEND_SLOTS:
+                recovered.append({"box": values, "method": "measured_segments",
+                                  "occluding_badge": getattr(box, "occluding_badge", None)})
     ordered = sorted(raw, key=lambda box: box[0] + box[2] / 2)
     centers = [[x + w / 2, y + h / 2] for x, y, w, h in ordered]
     gaps = [b[0] - a[0] for a, b in zip(centers, centers[1:])]
     return {"layout_boxes": raw[:24], "layout_centers": centers[:24],
+            "layout_recovered_borders": recovered,
             "layout_gaps": gaps[:23], "layout_median_gap": median(gaps) if gaps else None,
             "layout_candidate_count": len(boxes) if isinstance(boxes, (list, tuple)) else None,
             "previous_layout_positions": list(previous_positions) if isinstance(previous_positions, (list, tuple)) else [],
@@ -175,12 +243,13 @@ def revalidate_backend_layout(candidates, window_size, *, previous_positions):
                                    expected_count=len(previous_positions))
 
 
-def current_backend_extent_matches(image, positions, *, previous_positions=()):
+def current_backend_extent_matches(image, positions, *, previous_positions=(), deep_recheck=False):
     """缩行由当前像素证明，不由历史人数批准或否决。
     独立遍历整幅图和旧锚点，避免把漏检的居中子集误当作完整新行。
     调用者还必须在第二张新鲜帧上获得相同几何和支援证据。
     """
-    candidates = backend_rectangle_candidates(image, previous_positions=previous_positions)
+    candidates = backend_rectangle_candidates(image, previous_positions=previous_positions,
+                                              deep_recheck=deep_recheck)
     actual = validate_backend_layout(candidates, image.size, previous_positions=positions,
                                      expected_count=len(positions))
     return actual.valid and not actual.changed
@@ -213,7 +282,7 @@ def backend_probe_positions(boxes, window_size):
     for point in centers:
         if not any(max(abs(point[i] - old[i]) for i in (0, 1)) <= 0.002 for old in unique):
             unique.append(point)
-    if not 4 <= len(unique) <= MAX_BACKEND_SLOTS:
+    if not MIN_BACKEND_PROBE_ANCHORS <= len(unique) <= MAX_BACKEND_SLOTS:
         return ()
     if (max(y for _, y in unique) - min(y for _, y in unique) > 0.008
             or abs(median(y for _, y in unique) - 0.62) > 0.015):
@@ -375,8 +444,10 @@ def _occluded_backend_candidates(image, red, edges, boxes, origin):
     return result
 
 
-def supplement_backend_dark_borders(image, existing_boxes):
-    """失败三次后补读同一帧的深色内框，不重复灰度/Hough 检测。"""
+def _dark_backend_border_rectangles(image, existing_boxes, *, max_channel_value):
+    """读取实际闭合的暗色边框，行网格只提供搜索范围。严格的 S2 检测把已占用卡的黑框与紫色舞台分开。
+    旧的发光框恢复独立沿用阈值 180。两条路径都保留尺寸、面积、多边形及完整周边校验。
+    """
     import cv2
     import numpy as np
     width, height = image.size
@@ -387,7 +458,8 @@ def supplement_backend_dark_borders(image, existing_boxes):
     # 蓝紫动态光效会连接灰度轮廓，卡片的深色内框仍然完整。
     # 仅补充缺失的真实内框；既不缩小尺寸下限，也不按旧锚点合成矩形。
     # 同时要求轮廓面积、四/五边形和每段周长的像素支持。
-    dark = (np.max(rgb, axis=2) < 160).astype(np.uint8) * 255
+    # 发光叠层会把深色边框抬亮；仍要求封闭轮廓、面积及每条边的像素支持。
+    dark = (np.max(rgb, axis=2) < max_channel_value).astype(np.uint8) * 255
     dark_contours, _ = cv2.findContours(dark, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     # 与下面斜边恢复相同的三像素边缘邻域，容纳透视与抗锯齿。
     dark_radius = max(1, round(3 * width / 1920))
@@ -407,6 +479,17 @@ def supplement_backend_dark_borders(image, existing_boxes):
         polygon = cv2.approxPolyDP(hull, 0.015 * cv2.arcLength(hull, True), True).reshape(-1, 2)
         if len(polygon) not in (4, 5):
             continue
+        if max_channel_value <= 130:
+            # 严格读取要求四个真实角，切掉一部分的头像内部不能生成一个较窄的占用格。
+            if len(polygon) != 4:
+                continue
+        if len(polygon) == 4:
+            upper = sorted(polygon.tolist(), key=lambda point: point[1])[:2]
+            lower = sorted(polygon.tolist(), key=lambda point: point[1])[2:]
+            lt, rt = sorted(upper)
+            lb, rb = sorted(lower)
+            if not _consistent_backend_side_pair(lt[0], rt[0], lb[0], rb[0], width / 1920):
+                continue
         supported = True
         for start, end in zip(polygon, np.roll(polygon, -1, axis=0)):
             points = np.rint(np.linspace(start, end, 80)).astype(int)
@@ -416,11 +499,251 @@ def supplement_backend_dark_borders(image, existing_boxes):
                 break
         if supported:
             boxes.append(SimpleNamespace(left=left + x, top=top + y, width=w, height=h))
-    return boxes
+    return _unique_backend_rectangles(boxes, image.size)
 
 
-# ssyb：候选矩形仍需后续双帧认证才能用于实际槽位。
-def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=False):
+def supplement_backend_dark_borders(image, existing_boxes):
+    """有限的深度恢复沿用原来的宽松暗边检测。"""
+    return _dark_backend_border_rectangles(image, existing_boxes, max_channel_value=180)
+
+
+def _segmented_backend_borders(image, edges, boxes, origin, *, diagnostics=None):
+    """恢复与发光元素或小装备角标粘连的真实卡边。行锚点只限制搜索范围，两条侧边和上下横边都必须在当前帧测到。
+    底边只允许在独立认证、跨过该边的闭合角标内缺失。
+    """
+    import cv2
+    import numpy as np
+
+    width, height = image.size
+    sx, sy = width / 1920, height / 1080
+    left, top = origin
+    row = _unique_backend_rectangles(boxes, image.size)
+    trace = diagnostics if diagnostics is not None else {}
+    trace.update(anchors=len(row), probes=[])
+    if not MIN_BACKEND_PROBE_ANCHORS <= len(row) <= MAX_BACKEND_SLOTS:
+        trace['reason'] = 'insufficient_row_anchors'
+        return []
+    row_top = median(box.top for box in row)
+    row_bottom = median(box.top + box.height - 1 for box in row)
+    # 内外轮廓的高度偶有不同，单个框不能否决其余清晰框的搜索边界。
+    # 这里只取搜索带的同行共识；原候选全部保留并参加最终整行校验。
+    aligned = [box for box in row if abs(box.top - row_top) <= 6 * sy
+               and abs(box.top + box.height - 1 - row_bottom) <= 6 * sy]
+    if len(aligned) < MIN_BACKEND_PROBE_ANCHORS:
+        trace['reason'] = 'row_edges_not_aligned'
+        return []
+    row_top = median(box.top for box in aligned)
+    row_bottom = median(box.top + box.height - 1 for box in aligned)
+    probes = backend_probe_positions(row, image.size)
+    if not probes:
+        trace['reason'] = 'no_consistent_search_grid'
+        return []
+    radius = max(1, round(2 * sx))
+    support = cv2.dilate(edges, np.ones((2 * radius + 1, 2 * radius + 1), np.uint8))
+
+    def samples(a, b):
+        points = np.rint(np.linspace(a, b, 80)).astype(int)
+        if (np.any(points[:, 0] < 0) or np.any(points[:, 0] >= edges.shape[1])
+                or np.any(points[:, 1] < 0) or np.any(points[:, 1] >= edges.shape[0])):
+            return None, None
+        return points, support[points[:, 1], points[:, 0]] != 0
+
+    def witnessed(a, b):
+        _, hits = samples(a, b)
+        return (hits is not None and np.count_nonzero(hits) >= 72
+                and all(np.count_nonzero(hits[i:i+20]) >= 16 for i in range(0, 80, 20)))
+
+    # 此类角标比槽位小，并向测定的卡片行下方伸出。应检测它自己的闭合轮廓，避免把任意断边当成遮挡。
+    badge_y0 = max(0, round(row_bottom - 14 * sy))
+    badge_y1 = min(height, round(row_bottom + 64 * sy))
+    badge_rgb = np.asarray(image.convert("RGB"))[badge_y0:badge_y1, left:round(.86 * width)]
+    if not badge_rgb.size:
+        return []
+    badge_gray = cv2.cvtColor(badge_rgb, cv2.COLOR_RGB2GRAY)
+    badge_edges = cv2.Canny(badge_gray, 30, 90, apertureSize=3, L2gradient=True)
+    badge_dark = (np.max(badge_rgb, axis=2) < 130).astype(np.uint8) * 255
+    # 图标可能与卡片相接，灰度/深色轮廓无法单独闭合。
+    # 金红色外框提供独立的颜色轮廓，不把卡片下沿强行封口。
+    badge_hsv = cv2.cvtColor(badge_rgb, cv2.COLOR_RGB2HSV)
+    badge_colour = (cv2.inRange(badge_hsv, np.array([0, 90, 130]), np.array([40, 255, 255]))
+                    | cv2.inRange(badge_hsv, np.array([160, 90, 130]), np.array([179, 255, 255])))
+    badges = []
+    for mask in (badge_edges, badge_dark, badge_colour):
+        contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+        for contour in contours:
+            x, y, bw, bh = cv2.boundingRect(contour)
+            y += badge_y0
+            if not (26 * sx <= bw <= 52 * sx and 26 * sy <= bh <= 56 * sy
+                    and row_bottom - 12 * sy <= y <= row_bottom + 3 * sy
+                    and y + bh >= row_bottom + 20 * sy
+                    and cv2.contourArea(contour) >= .65 * bw * bh):
+                continue
+            hull = cv2.convexHull(contour)
+            polygon = cv2.approxPolyDP(hull, .015 * cv2.arcLength(hull, True), True)
+            if len(polygon) not in (4, 5):
+                continue
+            badge = (x, y - top, bw, bh)
+            if not any(abs(x + bw/2 - bx - old_w/2) <= 5 * sx
+                       and abs(y - top - by) <= 5 * sy for bx, by, old_w, _ in badges):
+                badges.append(badge)
+    if len(badges) > MAX_BACKEND_SLOTS:
+        badges = []
+    trace['badges'] = len(badges)
+
+    def bottom_evidence(lb, rb, by, horizontal):
+        if witnessed((lb, by), (rb, by)):
+            return True, None
+        points, hits = samples((lb, by), (rb, by))
+        if hits is None:
+            return False, None
+        for bx, badge_top, bw, bh in badges:
+            x0, x1 = bx - radius, bx + bw + radius
+            if not (badge_top - radius <= by <= badge_top + min(12 * sy, bh)
+                    and badge_top + bh >= by + 20 * sy
+                    and lb + 28 * sx <= x0 < x1 <= rb - 28 * sx
+                    and x1 - x0 <= .35 * (rb - lb)):
+                continue
+            visible = (points[:, 0] < x0) | (points[:, 0] > x1)
+            # 底边剩余两段都须有独立的霍夫线段证据。遮挡物不能替代整条底边。
+            spans = [(a, b) for a, b, y in horizontal if abs(y - by) <= 2 * sy]
+            if not (any(min(b, x0) - max(a, lb) >= 25 * sx for a, b in spans)
+                    and any(min(b, rb) - max(a, x1) >= 25 * sx for a, b in spans)):
+                continue
+            if (np.count_nonzero(visible) >= 52 and visible[:10].all() and visible[-10:].all()
+                    and np.count_nonzero(hits & visible) >= .9 * np.count_nonzero(visible)
+                    and all(np.count_nonzero((hits & visible)[i:i+20])
+                            >= .8 * np.count_nonzero(visible[i:i+20]) for i in range(0, 80, 20))):
+                return True, (bx + left, badge_top + top, bw, bh)
+        return False, None
+
+    recovered = []
+    for px, py in probes:
+        if any(abs((box.left + box.width/2)/width - px) <= .006
+               and abs((box.top + box.height/2)/height - py) <= .006 for box in boxes):
+            continue
+        cx, cy = px * width - left, py * height - top
+        probe_trace = dict(center=[round(px * width, 1), round(py * height, 1)],
+                           reason='no_horizontal_levels', sides=0, geometry=0, upper=0, lower=0)
+        trace['probes'].append(probe_trace)
+        x0, x1 = max(0, round(cx - 85 * sx)), min(edges.shape[1], round(cx + 85 * sx))
+        y0, y1 = max(0, round(row_top - top - 8 * sy)), min(edges.shape[0], round(row_bottom - top + 9 * sy))
+        local = edges[y0:y1, x0:x1]
+        if not local.size:
+            continue
+        lines = cv2.HoughLinesP(local, 1, np.pi / 180, threshold=max(15, round(20 * sx)),
+            minLineLength=max(1, round(25 * sx)), maxLineGap=max(1, round(4 * sx)))
+        horizontal, sides = [], []
+        for ax, ay, bx, by in lines[:, 0] if lines is not None else ():
+            ax, ay, bx, by = int(ax)+x0, int(ay)+y0, int(bx)+x0, int(by)+y0
+            if abs(by-ay) <= max(1, round(2 * sy)):
+                horizontal.append((min(ax, bx), max(ax, bx), (ay+by)/2))
+            elif abs(by-ay) >= 25 * sy and abs(bx-ax) <= .25 * abs(by-ay):
+                sides.append((ax, ay, bx, by))
+        # Hough 对同一条细侧边可能只返回多个短段。拟合共线片段以减小
+        # 角度量化抖动，随后仍逐点验证整条侧边，短段本身不授予边框。
+        side_groups = []
+        for segment in sorted(sides, key=lambda s: -abs(s[3]-s[1])):
+            ax, ay, bx, by = segment
+            projection = tuple(ax + (y-ay)*(bx-ax)/(by-ay)
+                               for y in (row_top-top, row_bottom-top))
+            for reference, members in side_groups:
+                if max(abs(a-b) for a, b in zip(reference, projection)) <= 3*sx:
+                    members.append(segment)
+                    break
+            else:
+                side_groups.append((projection, [segment]))
+        fitted = []
+        for _, members in side_groups:
+            if len(members) < 2:
+                continue
+            points = np.array([(x, y) for ax, ay, bx, by in members
+                               for x, y in ((ax, ay), (bx, by))], dtype=float)
+            y0_fit, y1_fit = float(points[:, 1].min()), float(points[:, 1].max())
+            if y1_fit-y0_fit < 80*sy:
+                continue
+            slope, intercept = np.linalg.lstsq(
+                np.column_stack((points[:, 1], np.ones(len(points)))), points[:, 0], rcond=None)[0]
+            fitted.append((float(slope*y0_fit+intercept), y0_fit,
+                           float(slope*y1_fit+intercept), y1_fit))
+        sides = fitted + sides
+        probe_trace['side_fragments'] = len(sides)
+        upper = sorted({y for _, _, y in horizontal if abs(y+top-row_top) <= 5*sy},
+                       key=lambda y: abs(y+top-row_top))[:6]
+        lower = sorted({y for _, _, y in horizontal if abs(y+top-row_bottom) <= 5*sy},
+                       key=lambda y: abs(y+top-row_bottom))[:6]
+        candidates = []
+        if upper and lower:
+            probe_trace['reason'] = 'side_edges_unconfirmed'
+        for ty in upper:
+            for by in lower:
+                bh = by-ty+1
+                if not 130*sy <= bh <= 150*sy:
+                    continue
+                pairs = [[], []]
+                for ax, ay, bx, end_y in sorted(sides, key=lambda s: -abs(s[3]-s[1])):
+                    xt = ax+(ty-ay)*(bx-ax)/(end_y-ay)
+                    xb = ax+(by-ay)*(bx-ax)/(end_y-ay)
+                    middle = (xt+xb)/2
+                    if not 45*sx <= abs(middle-cx) <= 80*sx:
+                        continue
+                    group = pairs[0 if middle < cx else 1]
+                    if len(group) >= 8 or any(max(abs(xt-a), abs(xb-b)) <= 2*sx for a, b in group):
+                        continue
+                    if witnessed((xt, ty), (xb, by)):
+                        group.append((xt, xb))
+                for lt, lb in pairs[0]:
+                    for rt, rb in pairs[1]:
+                        probe_trace['sides'] += 1
+                        bw = max(rt, rb)-min(lt, lb)+1
+                        center_x, center_y = (min(lt, lb)+max(rt, rb))/2, (ty+by)/2
+                        if not (120*sx <= bw <= 150*sx and 105*sx <= rt-lt <= 150*sx
+                                and 105*sx <= rb-lb <= 150*sx
+                                and abs(center_x-cx) <= .006*width and abs(center_y-cy) <= .006*height
+                                and _consistent_backend_side_pair(lt, rt, lb, rb, sx)):
+                            continue
+                        probe_trace['geometry'] += 1
+                        if not witnessed((lt, ty), (rt, ty)):
+                            continue
+                        probe_trace['upper'] += 1
+                        confirmed, badge = bottom_evidence(lb, rb, by, horizontal)
+                        if confirmed:
+                            probe_trace['lower'] += 1
+                            candidates.append(SimpleNamespace(left=min(lt, lb)+left, top=ty+top,
+                                width=bw, height=bh, border_recovery="measured_segments",
+                                occluding_badge=badge))
+        if probe_trace['sides']:
+            probe_trace['reason'] = ('geometry_rejected' if not probe_trace['geometry'] else
+                                     'upper_edge_unconfirmed' if not probe_trace['upper'] else
+                                     'lower_edge_unconfirmed')
+        if candidates:
+            # 一张卡片可产生数百组通过四边证据的组合。完整包含并不是
+            # 同一框的必要条件：抗锯齿/斜边组合会交叉。先按与整行完全
+            # 相同的重叠标准去重，再判断是否存在互相竞争的物理边框。
+            raw_centers = [(box.left+box.width/2, box.top+box.height/2) for box in candidates]
+            preferred = tuple(median(point[axis] for point in raw_centers) for axis in (0, 1))
+            probe_trace['hypothesis_count'] = len(candidates)
+            probe_trace['raw_center_bounds'] = [
+                [round(min(point[axis] for point in raw_centers), 2) for axis in (0, 1)],
+                [round(max(point[axis] for point in raw_centers), 2) for axis in (0, 1)]]
+            candidates = _unique_backend_rectangles(candidates, image.size, preferred_center=preferred)
+            probe_trace['distinct_border_count'] = len(candidates)
+            probe_trace['distinct_boxes'] = [[round(getattr(box, key), 2)
+                for key in ('left', 'top', 'width', 'height')] for box in candidates[:4]]
+            centers = [(box.left+box.width/2, box.top+box.height/2) for box in candidates]
+            if any(max(point[axis] for point in centers)-min(point[axis] for point in centers)
+                   > 6*(sx if axis == 0 else sy) for axis in (0, 1)):
+                probe_trace['reason'] = 'ambiguous_boundaries'
+                continue  # 多个卡片边界存在冲突时保持未知。
+            probe_trace['reason'] = 'recovered'
+            selected = min(candidates, key=lambda box:
+                abs(box.left+box.width/2-preferred[0])+abs(box.top+box.height/2-preferred[1]))
+            probe_trace['selected_box'] = [round(getattr(selected, key), 2)
+                for key in ('left', 'top', 'width', 'height')]
+            recovered.append(selected)
+    return recovered
+
+
+def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=False, diagnostics=None):
     """在一张真实的完整窗口截图上使用另一种轮廓提取方式。
     RETR_LIST 保留嵌套在相连外层轮廓内的角色边框。
     这仅生成证据；revalidate_backend_layout 仍拒绝缺失锚点或不连续行。
@@ -428,6 +751,8 @@ def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=F
     """
     import cv2
     import numpy as np
+    trace = diagnostics if diagnostics is not None else {}
+    trace.update(revision='deduplicated-hypotheses-v4', deep=bool(deep_recheck), stages={})
     width, height = image.size
     left, top, right, bottom = (int(BACKEND_LAYOUT_ROI[i] * (width if i % 2 == 0 else height))
                                for i in range(4))
@@ -471,9 +796,11 @@ def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=F
                 break
         if supported:
             boxes.append(SimpleNamespace(left=left + x, top=top + y, width=w, height=h))
+    boxes = _unique_backend_rectangles(boxes, image.size)
     boxes.extend(_occluded_backend_candidates(image, red, edges, boxes, (left, top)))
-    if deep_recheck:
-        boxes = supplement_backend_dark_borders(image, boxes)
+    # S2 的已占用卡在 Canny 轮廓中可能与装备角标粘连，卡片内侧黑框仍闭合可见。更严格的色彩掩膜可分离真实黑框，同时保留槽位外框和行校验规则。
+    boxes = _dark_backend_border_rectangles(image, boxes, max_channel_value=130)
+    trace['stages']['strict'] = len(boxes)
     # 装备图标可能将已占用角色连接到外层轮廓，
     # 即使使用 RETR_LIST 也可能隐藏其外接矩形。旧锚点缺失时，
     # 须有真实的上下边线，以及两侧边缘的连续证据。
@@ -523,7 +850,8 @@ def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=F
                 center_x, center_y = (min(tx1, bx1) + max(tx2, bx2)) / 2, (ty + by) / 2
                 if abs(center_x - cx) > 0.006 * width or abs(center_y - cy) > 0.006 * height:
                     continue
-                if side_supported(tx1, ty, bx1, by) and side_supported(tx2, ty, bx2, by):
+                if (_consistent_backend_side_pair(tx1, tx2, bx1, bx2, width / 1920)
+                        and side_supported(tx1, ty, bx1, by) and side_supported(tx2, ty, bx2, by)):
                     candidates.append(SimpleNamespace(left=min(tx1, bx1) + left, top=ty + top,
                                                       width=bw, height=bh))
         if not candidates:
@@ -569,6 +897,8 @@ def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=F
                             supported_sides.append((xt, xb))
                     for lt, lb in supported_sides:
                         for rt, rb in supported_sides:
+                            if not _consistent_backend_side_pair(lt, rt, lb, rb, width / 1920):
+                                continue
                             if not (105 * width / 1920 <= rt - lt <= 150 * width / 1920
                                     and 105 * width / 1920 <= rb - lb <= 150 * width / 1920):
                                 continue
@@ -592,13 +922,30 @@ def backend_rectangle_candidates(image, *, previous_positions=(), deep_recheck=F
                              + abs((box.top + box.height / 2) / height - py)))
     # RETR_LIST 会返回同一边框的两侧；只保留真实轮廓。
     # 整行校验仍拒绝确实缺失或偏移的槽位。
-    unique = []
-    for box in sorted(boxes, key=lambda b: b.width * b.height, reverse=True):
-        center = ((box.left + box.width / 2) / width, (box.top + box.height / 2) / height)
-        if not any(max(abs(center[i] - old[i]) for i in (0, 1)) <= 0.002
-                   or (outer.left <= box.left and outer.top <= box.top
-                       and box.left + box.width <= outer.left + outer.width
-                       and box.top + box.height <= outer.top + outer.height)
-                   for outer, old in unique):
-            unique.append((box, center))
-    return [box for box, _ in unique]
+    boxes = _unique_backend_rectangles(boxes, image.size)
+    trace['stages']['long_lines'] = len(boxes)
+    if not validate_backend_layout(boxes, image.size, previous_positions=previous_positions).valid:
+        # 灰度权重会压低蓝紫舞台上的暗边，5x5 平滑还会抹掉细框。
+        # 保留原灰度边缘，再读取每个颜色通道的实际梯度；阈值与周长证据不变。
+        colour_edges = edges.copy()
+        for channel in cv2.split(rgb):
+            colour_edges |= cv2.Canny(channel, 30, 90, apertureSize=3, L2gradient=True)
+        segment_trace = {}
+        boxes.extend(_segmented_backend_borders(image, colour_edges, boxes, (left, top),
+                                                 diagnostics=segment_trace))
+        trace['segments'] = segment_trace
+    boxes = _unique_backend_rectangles(boxes, image.size)
+    if deep_recheck and not validate_backend_layout(boxes, image.size, previous_positions=previous_positions).valid:
+        boxes = supplement_backend_dark_borders(image, boxes)
+        trace['deep_used'] = True
+        trace['stages']['deep'] = len(boxes)
+        # 深色补读产生的新锚点必须继续用于缺槽恢复，不能到此直接返回失败。
+        if not validate_backend_layout(boxes, image.size, previous_positions=previous_positions).valid:
+            segment_trace = {}
+            boxes.extend(_segmented_backend_borders(image, colour_edges, boxes, (left, top),
+                                                     diagnostics=segment_trace))
+            trace['segments'] = segment_trace
+            boxes = _unique_backend_rectangles(boxes, image.size)
+    trace['stages']['complete'] = len(boxes)
+    trace['reason'] = validate_backend_layout(boxes, image.size, previous_positions=previous_positions).reason
+    return boxes

@@ -10,6 +10,47 @@
              x:Class="SRAFrontend.Desktop.Views.ExtensionConfigDialogView"
              x:DataType="viewModels:ExtensionConfigDialogViewModel">
     <UserControl.DataTemplates>
+        <DataTemplate DataType="viewModels:OrderedSelectionFieldViewModel">
+            <StackPanel Spacing="6" Margin="0,6">
+                <Label Content="{Binding Label}" FontSize="14"/>
+                <TextBlock Text="{Binding Description}" FontSize="12" Opacity="0.6" TextWrapping="Wrap"/>
+                <Border BorderBrush="#50808080" BorderThickness="1" CornerRadius="4" Padding="6">
+                    <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Options}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="viewModels:OrderedSelectionOptionViewModel">
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Label}" Margin="0,3">
+                                        <StackPanel MaxWidth="430" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Value}" FontSize="10" Opacity="0.6" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+                <TextBlock Text="轮换顺序：按勾选顺序加入，可上移或下移" FontSize="12" Opacity="0.7" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding SelectedOptions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:OrderedSelectionOptionViewModel">
+                            <Grid ColumnDefinitions="26,*,Auto,Auto" Margin="0,3">
+                                <TextBlock Grid.Column="0" Text="{Binding Order}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <Button Grid.Column="2" Content="↑" Command="{Binding MoveUpCommand}" ToolTip.Tip="上移" Padding="8,3" Margin="0,0,4,0"/>
+                                <Button Grid.Column="3" Content="↓" Command="{Binding MoveDownCommand}" ToolTip.Tip="下移" Padding="8,3"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding OptionsStatus}" FontSize="12" Opacity="0.6" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Refreshable}">
+                    <Button Content="{Binding RefreshLabel}" Command="{Binding RefreshOptionsCommand}"/>
+                    <TextBlock Text="正在扫描…" IsVisible="{Binding IsRefreshing}" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+                <TextBlock Text="{Binding RefreshError}" Foreground="#D94343" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasRefreshError}"/>
+            </StackPanel>
+        </DataTemplate>
         <!-- ssyb：枚举字段共用下拉选项与自定义输入。 -->
         <DataTemplate DataType="viewModels:EnumFieldViewModel">
             <StackPanel Spacing="4" Margin="0,6" ToolTip.Tip="{Binding Description}">
@@ -31,6 +72,13 @@
                     <TextBox Text="{Binding RawText, Mode=TwoWay}"
                              PlaceholderText="{x:Static lang:Resources.StrategyFullPathText}"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Refreshable}">
+                    <Button Content="{Binding RefreshLabel}" Command="{Binding RefreshOptionsCommand}"/>
+                    <TextBlock Text="正在扫描…" IsVisible="{Binding IsRefreshing}" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+                <TextBlock Text="{Binding OptionsStatus}" FontSize="12" Opacity="0.6" IsVisible="{Binding Refreshable}"/>
+                <TextBlock Text="{Binding RefreshError}" FontSize="12" Foreground="#D94343"
+                           TextWrapping="Wrap" IsVisible="{Binding HasRefreshError}"/>
             </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="viewModels:StringFieldViewModel">

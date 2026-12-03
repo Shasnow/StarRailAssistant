@@ -1,9 +1,9 @@
 """货币战争优化版专用图片路径。"""
 
-# 基础页面模板来自 Shasnow/StarRailAssistant，扩展按独立目录解析。
 from .paths import RESOURCE_ROOT
 
 
+# Yukki/ssyb：基础模板来自 Shasnow/StarRailAssistant，本拓展通过独立模板目录解析 S2 页面。
 class CWIMG:
     # Yukki：模板根目录归属本扩展，避免覆盖宿主图片常量。
     BASE = str(RESOURCE_ROOT)
@@ -18,21 +18,16 @@ class CWIMG:
     COLLECTION = f"{BASE}/collection.png"
     CONTINUE = f"{BASE}/continue.png"
     CONTINUE_PROGRESS = f"{BASE}/continue_progress.png"
-    CONFIRM_SELECTION = f"{BASE}/confirm_selection.png"
     START_CURRENCY_WARS = f"{BASE}/start_currency_wars.png"
     DOWN_ARROW = f"{BASE}/down_arrow.png"
     ENCOUNTER_NODE = f"{BASE}/encounter_node.png"
     ENTER_GAME = f"{BASE}/enter_game.png"
     ENTER_STRATEGY_CODE = f"{BASE}/enter_strategy_code.png"
-    STRATEGY_CODE_TITLE = f"{BASE}/strategy_code_title.png"
-    STRATEGY_CODE_PASTE = f"{BASE}/strategy_code_paste.png"
-    STRATEGY_CODE_PLACEHOLDER = f"{BASE}/strategy_code_placeholder.png"
     EQUIP = f"{BASE}/equip.png"
     EQUIPMENT_RECOMMEND = f"{BASE}/equipment_recommend.png"
     EQUIPMENT_TRACKING_TITLE = f"{BASE}/equipment_tracking_title.png"
     EQUIPMENT_TRACKING_CLOSE = f"{BASE}/equipment_tracking_close.png"
     FOLD = f"{BASE}/fold.png"
-    FORTUNE_TELLER = f"{BASE}/FortuneTeller.png"
     HOT_STRATEGIES = f"{BASE}/hot_strategies.png"
     INVEST_ENVIRONMENT = f"{BASE}/invest_environment.png"
     INVEST_ENV_REFRESH = f"{BASE}/invest_env_refresh.png"
@@ -41,6 +36,7 @@ class CWIMG:
     LOGO = f"{BASE}/logo.png"
     NEXT_PAGE = f"{BASE}/next_page.png"
     NEXT_STEP = f"{BASE}/next_step.png"
+    BOSS_LINEUP_TITLE = f"{BASE}/boss_lineup_title.png"
     BOSS_PREVIEW = f"{BASE}/boss_preview.png"
     OPEN = f"{BASE}/open.png"
     PREPARATION_STAGE = f"{BASE}/preparation_stage.png"
@@ -52,6 +48,7 @@ class CWIMG:
     SELECT_INVEST_STRATEGY = f"{BASE}/select_invest_strategy.png"
     SETTLE = f"{BASE}/settle.png"
     STAR = f"{BASE}/star.png"
+    STORE = f"{BASE}/store.png"
     START_GAME = f"{BASE}/start_game.png"
     STRATEGY = f"{BASE}/strategy.png"
     SYNTHESIS = f"{BASE}/synthesis.png"
@@ -59,3 +56,5 @@ class CWIMG:
     SELECT_SIMPLE_EQUIPMENT = f"{BASE}/select_simple_equipment.png"
     THE_PLANET_OF_FESTIVITIES = f"{BASE}/ThePlanetOfFestivities.png"
     WITHDRAW_AND_SETTLE = f"{BASE}/withdraw_and_settle.png"
+
+    SELECT_EQUIPMENT = f"{BASE}/select_equipment.png"

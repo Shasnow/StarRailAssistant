@@ -16,13 +16,16 @@ import tempfile
 from typing import Sequence
 import uuid
 
-CHECKPOINT_VERSION = 5
+CHECKPOINT_VERSION = 6
+GAME_VERSION = "4.7"
+SEASON_ID = "2"
 DEFAULT_MAX_BYTES = 64 * 1024
 MAX_FILE_BYTES = 1024 * 1024
 MAX_EVENTS = 64
 MAX_PENDING_ACTIONS = 16
 MAX_SUMMARY_CHARS = 256
 MAX_CYCLES = 2**31 - 1
+FINAL_SHOP_EVENT_PREFIX = "final_shop:"
 _UNSET = object()
 _V2_FIELDS = {"last_battle_outcome", "terminal_outcome", "terminal_evidence",
               "terminal_confirmed_at", "execution_status", "terminal_navigation_step"}
@@ -31,6 +34,7 @@ _V3_FIELDS = {"confirmed_battle_count", "active_economy_stage_index", "pending_b
               "last_equipment_check_battle_id", "equipment_batch_state"}
 _V4_FIELDS = {"session_mode", "observed_round", "observed_level"}
 _V5_FIELDS = {"confirmed_battle_lower_bound"}
+_V6_FIELDS = {"game_version", "season_id", "season_event_receipt"}
 
 
 def _timestamp() -> str:
@@ -80,6 +84,34 @@ def _unique_object(pairs):
     return result
 
 
+def _event_receipt(value):
+    """持久化事件输入曾被尝试的证据，恢复时据此观察结果。"""
+    if value is None:
+        return None
+    keys = {"event", "step", "target", "input_attempted", "confirmed"}
+    optional = {"choices", "rejected", "confirm_attempts", "effect_restoration_attempted"}
+    if not isinstance(value, dict) or not keys <= set(value) or set(value) - keys - optional:
+        raise ValueError("Invalid season event receipt fields")
+    for key in ("event", "step"):
+        _text(value[key], "season event " + key, MAX_SUMMARY_CHARS)
+    target = value["target"]
+    if (not isinstance(target, str) or len(target) > MAX_SUMMARY_CHARS
+            or any(ord(char) < 32 for char in target)):
+        raise ValueError("Invalid season event target")
+    if any(type(value[key]) is not bool for key in ("input_attempted", "confirmed")):
+        raise ValueError("Invalid season event confirmation flag")
+    for key, maximum in (("choices", 2), ("rejected", 12)):
+        if key in value:
+            _summaries(value[key], "season event " + key, maximum)
+    if "confirm_attempts" in value and (type(value["confirm_attempts"]) is not int
+            or not 0 <= value["confirm_attempts"] <= 3):
+        raise ValueError("Invalid event confirmation attempts")
+    if "effect_restoration_attempted" in value and (value["event"] != "选择主角"
+            or value["step"] != "drag" or value["effect_restoration_attempted"] is not True):
+        raise ValueError("Invalid protagonist effect restoration receipt")
+    return dict(value)
+
+
 def _context(mode, observed_round, level):
     if mode not in (None, "standard", "overclock"):
         raise ValueError("Invalid session mode")
@@ -111,6 +143,39 @@ def _association_issue(old, mode, observed_round, level):
     if level < old.observed_level:
         return "session_level_regressed"
     return None
+
+
+def tea_entry_attempted(receipt):
+    return (isinstance(receipt, dict) and receipt.get("input_attempted") is True
+            and receipt.get("confirmed") is False
+            and receipt == dict(event="幕后茶歇", step="entry", target="幕后茶歇",
+                                input_attempted=True, confirmed=False))
+
+
+def pending_tea_entry(checkpoint, fingerprint, mode):
+    return (checkpoint is not None and not checkpoint.finalized
+            and checkpoint.terminal_outcome == "unknown"
+            and (checkpoint.game_version, checkpoint.season_id) == (GAME_VERSION, SEASON_ID)
+            and checkpoint.strategy_fingerprint == fingerprint
+            and checkpoint.session_mode == mode and mode in ("standard", "overclock")
+            and checkpoint.observed_round is not None and checkpoint.observed_level is not None
+            and checkpoint.pending_battle_id is None
+            and checkpoint.pending_actions == ("season_event:幕后茶歇:entry",)
+            and tea_entry_attempted(checkpoint.season_event_receipt))
+
+
+def pending_garden_confirmation(checkpoint, fingerprint, mode):
+    receipt = checkpoint.season_event_receipt if checkpoint is not None else None
+    return bool(receipt and not checkpoint.finalized and checkpoint.terminal_outcome == 'unknown'
+        and (checkpoint.game_version, checkpoint.season_id) == (GAME_VERSION, SEASON_ID)
+        and checkpoint.strategy_fingerprint == fingerprint and checkpoint.session_mode == mode
+        and mode in ('standard', 'overclock') and checkpoint.pending_battle_id is None
+        and checkpoint.equipment_batch_state != 'in_progress'
+        and checkpoint.observed_round is not None and checkpoint.observed_level is not None
+        and checkpoint.pending_actions == ('season_event:奇兽花园:confirm',)
+        and receipt['event'] == '奇兽花园' and receipt['step'] == 'confirm'
+        and receipt['input_attempted'] and not receipt['confirmed'] and receipt['target']
+        and receipt.get('confirm_attempts', 0) >= 1)
 
 
 @dataclass(frozen=True)
@@ -150,6 +215,9 @@ class SessionCheckpoint:
     session_mode: str | None = None
     observed_round: tuple[int, int] | None = None
     observed_level: int | None = None
+    game_version: str = GAME_VERSION
+    season_id: str = SEASON_ID
+    season_event_receipt: dict | None = None
 
 
 def _validated(checkpoint: SessionCheckpoint) -> SessionCheckpoint:
@@ -157,6 +225,9 @@ def _validated(checkpoint: SessionCheckpoint) -> SessionCheckpoint:
         raise ValueError("Unsupported checkpoint version")
     _uuid(checkpoint.run_id, "run_id")
     _fingerprint(checkpoint.strategy_fingerprint)
+    _text(checkpoint.game_version, "game_version", 32)
+    _text(checkpoint.season_id, "season_id", 32)
+    event_receipt = _event_receipt(checkpoint.season_event_receipt)
     if type(checkpoint.completed_cycles) is not int or not 0 <= checkpoint.completed_cycles <= MAX_CYCLES:
         raise ValueError("Invalid completed_cycles")
     for label in ("confirmed_battle_count", "confirmed_battle_lower_bound",
@@ -211,12 +282,14 @@ def _validated(checkpoint: SessionCheckpoint) -> SessionCheckpoint:
             raise ValueError(f"Invalid {label}") from exc
         if parsed.tzinfo is None:
             raise ValueError(f"Invalid {label}")
-    if checkpoint.finalized and (checkpoint.pending_actions or checkpoint.pending_battle_id is not None):
+    if checkpoint.finalized and (checkpoint.pending_actions or checkpoint.pending_battle_id is not None
+                                 or event_receipt is not None):
         raise ValueError("Finalized sessions cannot retain pending actions")
     mode, observed_round, level = _context(checkpoint.session_mode,
                                          checkpoint.observed_round, checkpoint.observed_level)
     return replace(checkpoint, confirmed_events=events, pending_actions=pending,
-                   session_mode=mode, observed_round=observed_round, observed_level=level)
+                   session_mode=mode, observed_round=observed_round, observed_level=level,
+                   season_event_receipt=event_receipt)
 
 
 # Yukki：攻略内容指纹用于隔离不同策略的会话提示。
@@ -264,11 +337,11 @@ class SessionStore:
             data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
             if not isinstance(data, dict):
                 raise ValueError("Checkpoint must be an object")
-            if type(data.get("version")) is not int or data["version"] not in (1, 2, 3, 4, CHECKPOINT_VERSION):
+            if type(data.get("version")) is not int or data["version"] not in (1, 2, 3, 4, 5, CHECKPOINT_VERSION):
                 return None, "checkpoint_version_unsupported", "Unsupported or missing version"
             legacy_version = data["version"]
-            if legacy_version in (1, 2, 3, 4):
-                missing = _V5_FIELDS | (_V4_FIELDS if legacy_version < 4 else set()) | (
+            if legacy_version in (1, 2, 3, 4, 5):
+                missing = _V6_FIELDS | (_V5_FIELDS if legacy_version < 5 else set()) | (_V4_FIELDS if legacy_version < 4 else set()) | (
                     _V3_FIELDS if legacy_version < 3 else set()) | (
                     _V2_FIELDS if legacy_version == 1 else set())
                 if set(data) != {item.name for item in fields(SessionCheckpoint)} - missing:
@@ -294,6 +367,10 @@ class SessionStore:
                 data.update(version=CHECKPOINT_VERSION,
                             confirmed_battle_lower_bound=data["confirmed_battle_count"]
                             if type(data["confirmed_battle_count"]) is int else 0)
+            if legacy_version in (1, 2, 3, 4, 5):
+                # 旧赛季存档仍可读取用于诊断，不能重新标记成当前赛季的运行证据。
+                data.update(version=CHECKPOINT_VERSION, game_version="legacy",
+                            season_id="legacy", season_event_receipt=None)
             if set(data) != {item.name for item in fields(SessionCheckpoint)}:
                 raise ValueError("Unexpected or missing checkpoint fields")
             snapshot = _validated(SessionCheckpoint(**data))
@@ -301,15 +378,18 @@ class SessionStore:
             return None, "checkpoint_invalid", str(exc)
         return snapshot, "loaded", ""
 
-    def _save(self) -> bool:
+    @staticmethod
+    def _checkpoint_contents(checkpoint: SessionCheckpoint) -> bytes:
+        return json.dumps(asdict(_validated(checkpoint)), ensure_ascii=False, sort_keys=True,
+                          separators=(",", ":")).encode("utf-8")
+
+    def _save(self, *, expected_contents: bytes | None = None) -> bool:
         temporary: Path | None = None
         self.last_error = None
         try:
             if self.checkpoint is None:
                 raise ValueError("Session has not started")
-            snapshot = _validated(self.checkpoint)
-            payload = json.dumps(asdict(snapshot), ensure_ascii=False, sort_keys=True,
-                                 separators=(",", ":")).encode("utf-8")
+            payload = self._checkpoint_contents(self.checkpoint)
             if len(payload) > self.max_bytes:
                 raise ValueError("Checkpoint size limit exceeded")
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -320,6 +400,10 @@ class SessionStore:
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
+            if expected_contents is not None:
+                with self.path.open('rb') as handle:
+                    if handle.read(self.max_bytes + 1) != expected_contents:
+                        raise ValueError('原存档在写入前已变化')
             os.replace(temporary, self.path)
             temporary = None
             return True
@@ -333,9 +417,36 @@ class SessionStore:
                 except OSError:
                     pass
 
+    def resume_terminal(self, fingerprint: str, *, expected_run_id: str,
+                        observed_step: str, session_mode: str) -> SessionRecovery:
+        """核对实机画面后，恢复已识别轮换的结算导航。调用方须验证两张结束页截图并排除结果冲突。
+        此路径只处理终局导航，不承接整备、战斗或新局，也不会重放待确认动作。
+        """
+        fingerprint = _fingerprint(fingerprint)
+        _uuid(expected_run_id, "expected_run_id")
+        order = {"final_settle": 0, "final_summary": 1,
+                 "final_next_page": 2, "final_return": 3}
+        old, reason, detail = self._read()
+        if old is not None and (old.game_version, old.season_id) != (GAME_VERSION, SEASON_ID):
+            raise ValueError("存档属于旧版或其他赛季，禁止按 4.7 恢复；原文件已保留")
+        old_step = old.terminal_navigation_step.removesuffix("_pending") if old else None
+        if (old is None or old.finalized or old.run_id != expected_run_id
+                or old.strategy_fingerprint != fingerprint
+                or old.session_mode != session_mode or session_mode not in ("standard", "overclock")
+                or old.terminal_outcome not in ("won", "lost")
+                or observed_step not in order or old_step not in order
+                or order[observed_step] < order[old_step]):
+            raise ValueError("已确认的终局记录与实时终局页面不一致，停止恢复以保留原记录")
+        self._finalization_pending = False
+        self.checkpoint = replace(old, updated_at=_timestamp(), phase="terminal_navigation",
+            execution_status="running", terminal_navigation_step=observed_step)
+        persisted = self._save()
+        return SessionRecovery(self.checkpoint, "resumed_rotation_terminal", True, persisted, detail)
+
     def begin(self, fingerprint: str, *, resume: bool = False, verify_context: bool = False,
               session_mode: str | None = None, observed_round=None,
-              observed_level: int | None = None) -> SessionRecovery:
+              observed_level: int | None = None, verified_tea_entry=None,
+              expected_investment=None, verified_investment_departure=False) -> SessionRecovery:
         """恢复匹配的提示或安全地重新开始，绝不重放待处理动作。
         攻略不匹配时建立新的跟踪 ID。
         previous_run_id 仅保留不确定的关联；旧事件和动作计划会丢弃。
@@ -350,7 +461,46 @@ class SessionStore:
         session_mode, observed_round, observed_level = _context(
             session_mode, observed_round, observed_level)
         self._finalization_pending = False
-        old, reason, detail = self._read() if resume else (None, "new_game", "")
+        existing, existing_reason, detail = self._read()
+        if existing is not None and (existing.game_version, existing.season_id) != (GAME_VERSION, SEASON_ID):
+            raise ValueError("存档属于旧版或其他赛季，禁止按 4.7 恢复；原文件已保留")
+        if existing is None and existing_reason != "checkpoint_missing":
+            raise ValueError(f"存档无法核验，禁止覆盖原文件：{existing_reason}")
+        if not resume and existing is not None and existing.season_event_receipt is not None:
+            raise ValueError("存在待确认的新赛季事件输入，禁止重新开局覆盖；请先恢复并核实现场")
+        old, reason = (existing, existing_reason) if resume else (None, "new_game")
+        if expected_investment is not None or verified_investment_departure:
+            from .investment_node import (InvestmentNodeStalled, checkpoint_preparation_departure,
+                                          checkpoint_receipt)
+
+            if (not verify_context or old is None or old != expected_investment or old.finalized
+                    or old.strategy_fingerprint != fingerprint or verified_tea_entry is not None
+                    or checkpoint_receipt(old) is None):
+                raise InvestmentNodeStalled("投资节点有待确认输入，原对局无法核对，已保留存档")
+            issue = _association_issue(old, session_mode, observed_round, observed_level)
+            if verified_investment_departure:
+                if (issue not in (None, "session_round_changed") or observed_level is None
+                        or old.observed_level is None or observed_level < old.observed_level
+                        or not checkpoint_preparation_departure(old, observed_round)):
+                    raise InvestmentNodeStalled("无法把当前备战页关联到原投资节点，已保留存档")
+                old = replace(old, observed_round=observed_round, phase="preparation", pending_actions=())
+            elif issue is not None:
+                raise InvestmentNodeStalled("投资节点有待确认输入，当前页面无法核对原对局，已保留存档")
+        if verified_tea_entry is not None:
+            # 调用方已经两次观测茶歇入口棋盘或它的可逆预览。进入收据中可能仍是上一整备回合。
+            if (not verify_context or old != verified_tea_entry
+                    or not pending_tea_entry(old, fingerprint, session_mode)
+                    or observed_level is None or observed_level < old.observed_level
+                    or observed_round not in (old.observed_round,
+                        (old.observed_round[0], old.observed_round[1] + 1))):
+                raise ValueError("茶歇入口现场与原存档不匹配，保留未提交的收据")
+            # 这里仅对齐回合。原 begin 保留运行身份、收据和计数，并只发布一次经核实的上下文。
+            old = replace(old, observed_round=observed_round)
+        if (old is not None and old.season_event_receipt is not None
+                and (old.strategy_fingerprint != fingerprint
+                     or (verify_context and _association_issue(
+                         old, session_mode, observed_round, observed_level) is not None))):
+            raise ValueError("待确认的新赛季事件与现场上下文不一致，停止以保留输入收据")
         resumed = False
         association = "new" if not resume else "uncertain"
         previous = None
@@ -369,6 +519,10 @@ class SessionStore:
             if verify_context and observed_level == old.observed_level:
                 # 上面的核验已确认模式、回合及等级；明确记录接受的同局规则。
                 reason = "resumed_same_context"
+            if verified_tea_entry is not None and observed_round != existing.observed_round:
+                reason = "resumed_tea_entry_next_round"
+            if verified_investment_departure:
+                reason = "resumed_investment_preparation"
             self.checkpoint = replace(old, association=("uncertain" if old.association == "uncertain"
                                                         else "resumed"), updated_at=_timestamp(),
                                       equipment_batch_state="interrupted"
@@ -385,8 +539,183 @@ class SessionStore:
                 confirmed_battle_count=None if resume else 0,
                 session_mode=session_mode, observed_round=observed_round, observed_level=observed_level,
                 created_at=stamp, updated_at=stamp)
-        persisted = self._save()
+        persisted = self._save(expected_contents=self._checkpoint_contents(existing)) if (
+            expected_investment is not None) else self._save()
         return SessionRecovery(self.checkpoint, reason, resumed, persisted, detail)
+
+    def reconcile_garden_departure(self, fingerprint: str, *, expected, session_mode,
+                                   observed_round, observed_level, check_boundary):
+        """归档已提交的奇兽花园收据后，开始跟踪已验证的普通棋盘。"""
+        self.checkpoint = None
+        fingerprint = _fingerprint(fingerprint)
+        mode, stage, level = _context(session_mode, observed_round, observed_level)
+        old, _, _ = self._read()
+        if old != expected or not pending_garden_confirmation(old, fingerprint, mode):
+            raise ValueError('奇兽花园待确认存档已变化或与当前配置不符')
+        chapter, node = old.observed_round
+        allowed = stage == (chapter, node + 1) or (
+            stage == (chapter, node + 2) and old.last_counted_battle_id is not None
+            and f'cycle:{old.completed_cycles}:page:replenish_stage.png' in old.confirmed_events)
+        if not allowed or level != old.observed_level:
+            raise ValueError('奇兽花园退场后的回合或等级与原存档不符，保留原收据')
+        check_boundary()
+        with self.path.open('rb') as handle:
+            original = handle.read(self.max_bytes + 1)
+        if len(original) > self.max_bytes or self._read()[0] != old:
+            raise ValueError('奇兽花园原存档已变化，停止归档')
+        archive = self.path.parent / 'garden_departure_archives' / uuid.uuid4().hex
+        archive.mkdir(parents=True, exist_ok=False)
+        self._archive_write(archive / 'source_current_run.json', original)
+        stamp = _timestamp()
+        candidate = SessionCheckpoint(run_id=str(uuid.uuid4()), strategy_fingerprint=fingerprint,
+            association='uncertain', previous_run_id=old.run_id, confirmed_battle_count=None,
+            session_mode=mode, observed_round=stage, observed_level=level, created_at=stamp, updated_at=stamp)
+        check_boundary()
+        self.checkpoint = candidate
+        if not self._save(expected_contents=original):
+            self.checkpoint = None
+            raise OSError('奇兽花园续跑存档写入失败：' + str(self.last_error))
+        return SessionRecovery(candidate, 'garden_departed_association_uncertain', False, True, str(archive))
+
+    # Yukki/ssyb：先固定已提交的茶歇收据，再替换已核实的新整备存档。
+    def reconcile_submitted_tea_successor(self, fingerprint: str, *, expected,
+                                         session_mode, observed_round, observed_level,
+                                         evidence, frame_pngs, check_boundary,
+                                         boss_notice_advanced=False):
+        """先归档已离开的茶歇收据，再跟踪经两张新帧确认的普通整备后续页。奖励领取和同局归属仍待独立确认。
+        begin 沿用原待确认收据及上下文检查，其普通异上下文路径只操作独立的归档工作文件。
+        完整归档持久化后仅替换一次原存档，替换前中断可继续使用原存档。
+        """
+        self.checkpoint = None  # 外层处理错误时，不能把过期状态刷回磁盘。
+        fingerprint = _fingerprint(fingerprint)
+        mode, round_value, level = _context(session_mode, observed_round, observed_level)
+        receipt = dict(event='幕后茶歇', step='tea_submit', target='美餐时间/确认',
+            choices=['享用茶歇/摇一摇', '美餐时间/回复20小队生命值'],
+            confirm_attempts=1, input_attempted=True, confirmed=False)
+        old, reason, _ = self._read()
+        previous_round = old.observed_round if old is not None else None
+        next_round = (previous_round[0], previous_round[1] + 1) if previous_round is not None else None
+        allowed_successor = round_value is not None and round_value == next_round and (
+            previous_round == (1, 8) or boss_notice_advanced is True)
+        if (old is None or old != expected or old.finalized or old.terminal_outcome != 'unknown'
+                or old.strategy_fingerprint != fingerprint
+                or (old.game_version, old.season_id) != (GAME_VERSION, SEASON_ID)
+                or old.session_mode != mode or mode is None
+                or not allowed_successor
+                or old.observed_level is None or level != old.observed_level
+                or old.season_event_receipt != receipt
+                or tuple(old.pending_actions) != ('season_event:幕后茶歇:tea_submit',)
+                or old.pending_battle_id is not None
+                or old.equipment_batch_state == 'in_progress'):
+            raise ValueError('茶歇后继归档上下文不符，原收据保留：' + reason)
+        if (not isinstance(frame_pngs, (tuple, list)) or len(frame_pngs) != 2
+                or any(not isinstance(p, bytes) or not p.startswith(b'\x89PNG\r\n\x1a\n')
+                       or len(p) > 8 * MAX_FILE_BYTES for p in frame_pngs)):
+            raise ValueError('Two bounded preparation PNGs are required')
+        observations = evidence.get('observations') if isinstance(evidence, dict) else None
+        if (not isinstance(observations, list) or len(observations) != 2
+                or any(not isinstance(o, dict) or o.get('round') != list(round_value)
+                       or o.get('level') != level or o.get('action') not in ('出战', '跳过', '选择主角')
+                       or not o.get('ocr') for o in observations)
+                or evidence.get('association') != 'uncertain'
+                or evidence.get('same_game_proven') is not False
+                or evidence.get('reward_collection_proven') is not False
+                or evidence.get('receipt') != receipt
+                or evidence.get('session_mode') != mode
+                or evidence.get('strategy_fingerprint') != fingerprint):
+            raise ValueError('Missing authenticated tea successor observations')
+        # 写入状态文件前先拒绝无法表达为 JSON 或体积超限的元数据。
+        evidence_payload = json.dumps(evidence, ensure_ascii=False, allow_nan=False).encode('utf-8')
+        if len(evidence_payload) > self.max_bytes:
+            raise ValueError('Tea successor evidence exceeds size limit')
+        with self.path.open('rb') as handle:
+            original = handle.read(self.max_bytes + 1)
+        if len(original) > self.max_bytes or self._read()[0] != old:
+            raise ValueError('茶歇原存档已变化，停止归档')
+
+        def boundary():
+            check_boundary()
+            with self.path.open('rb') as handle:
+                actual = handle.read(self.max_bytes + 1)
+            if actual != original:
+                raise ValueError('茶歇归档期间存档漂移，禁止覆盖')
+
+        boundary()
+        archive = self.path.parent / 'tea_successor_archives' / str(uuid.uuid4())
+        archive.mkdir(parents=True, exist_ok=False)
+        # 每个文件发布前先执行 fsync，所有被引用的文件都已落盘后，才发布 archive.json 作为归档提交标记。
+        files = {'source_current_run.json': original, 'evidence.json': evidence_payload,
+                 'previous_preparation.png': frame_pngs[0], 'current_preparation.png': frame_pngs[1]}
+        for name, payload in files.items():
+            boundary()
+            self._archive_write(archive / name, payload)
+        work = SessionStore(archive / 'candidate_current_run.json', max_bytes=self.max_bytes)
+        work.checkpoint = replace(old, season_event_receipt=None, pending_actions=())
+        if not work._save():
+            raise OSError('Cannot save detached tea archive work file: ' + str(work.last_error))
+        boundary()
+        recovery = work.begin(fingerprint, resume=True, verify_context=True,
+            session_mode=mode, observed_round=round_value, observed_level=level)
+        if (not recovery.persisted or recovery.resumed
+                or recovery.reason != 'session_round_changed'):
+            raise OSError('Normal different-context begin did not persist an uncertain observation')
+        candidate = work.path.read_bytes()
+        if json.loads(candidate) != json.loads(json.dumps(asdict(recovery.checkpoint))):
+            raise ValueError('Detached tea successor checkpoint drifted')
+        files[work.path.name] = candidate
+        manifest = dict(schema=1, kind='submitted_tea_successor_reconciliation',
+            transaction_phase='archive_prepared', archive_is_not_current_commit_proof=True,
+            current_commit_identity_run_id=recovery.checkpoint.run_id,
+            reason='submitted_tea_left_for_verified_ordinary_preparation',
+            association='uncertain', same_game_proven=False, reward_collection_proven=False,
+            old_input_replay_allowed=False, battle_history_inherited=False,
+            source_checkpoint=asdict(old), successor_checkpoint=asdict(recovery.checkpoint),
+            normal_begin_reason=recovery.reason, created_at=_timestamp(),
+            files={name: dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+                   for name, data in files.items()})
+        boundary()
+        manifest_payload = json.dumps(manifest,
+            ensure_ascii=False, sort_keys=True, allow_nan=False).encode('utf-8')
+        self._archive_write(archive / 'archive.json', manifest_payload)
+        # 归档残缺或损坏时保留原收据，不能授权替换。
+        for name, expected_payload in {**files, 'archive.json': manifest_payload}.items():
+            boundary()
+            with (archive / name).open('rb') as handle:
+                if handle.read(len(expected_payload) + 1) != expected_payload:
+                    raise OSError('Tea successor archive verification failed: ' + name)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode='wb', dir=self.path.parent,
+                    prefix=self.path.name + '.tea-successor-', suffix='.tmp', delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(candidate)
+                handle.flush()
+                os.fsync(handle.fileno())
+            boundary()  # 提交前立即复核停止状态、时限和原文件字节。
+            os.replace(temporary, self.path)
+            temporary = None
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        # 原子替换后崩溃时，从新的普通整备存档启动。旧收据完整保存在固定归档中，恢复不会重发。
+        check_boundary()
+        if self._read()[0] != recovery.checkpoint:
+            raise ValueError('茶歇后继提交后存档漂移，停止继续')
+        self.checkpoint = recovery.checkpoint
+        return SessionRecovery(recovery.checkpoint,
+            'submitted_tea_departed_association_uncertain', False, True, str(archive))
+
+    @staticmethod
+    def _archive_write(path, payload):
+        temporary = path.with_name(path.name + '.tmp')
+        try:
+            with temporary.open('xb') as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def record(self, *, phase: str | None = None, completed_cycles: int | None = None,
                last_outcome: str | None = None, confirmed_event: str | None = None,
@@ -402,7 +731,9 @@ class SessionStore:
                equipment_battles_since_check: int | None = None,
                last_equipment_check_battle_id: str | None | object = _UNSET,
                equipment_batch_state: str | None = None,
-               observed_round=None, observed_level: int | None = None) -> bool:
+               observed_round=None, observed_level: int | None = None,
+               season_event_receipt: dict | None | object = _UNSET,
+               require_current: bool = False, final_shop_event: str | None = None) -> bool:
         """记录已确认的历史与摘要；数据无效或 I/O 失败时返回 False。
         次数不得倒退。
         本模块不提供也不执行任何改变游戏状态的操作。
@@ -464,13 +795,26 @@ class SessionStore:
                     "last_equipment_check_battle_id": last_equipment_check_battle_id,
                 }.items() if value is not _UNSET
             }
+            if season_event_receipt is not _UNSET:
+                history_changes["season_event_receipt"] = _event_receipt(season_event_receipt)
             events = current.confirmed_events
             if confirmed_event is not None:
                 event = _text(confirmed_event, "confirmed_event", MAX_SUMMARY_CHARS)
                 # 长局中也只保留数量有界的近期已确认历史。
                 # 重新确认会更新最近使用顺序，而不会重复记录事件。
                 events = tuple(item for item in events if item != event) + (event,)
+            if final_shop_event is not None:
+                marker = _text(final_shop_event, "final_shop_event", MAX_SUMMARY_CHARS)
+                if not marker.startswith(f"{FINAL_SHOP_EVENT_PREFIX}{count}:"):
+                    raise ValueError("Final shopping checkpoint does not match the current preparation")
+                events = tuple(item for item in events if not item.startswith(FINAL_SHOP_EVENT_PREFIX)) + (marker,)
+            if len(events) > MAX_EVENTS:
+                # 详细采集诊断的交易仍沿用本次整备预算，后续回合使用正常窗口。
+                prefix = f"{FINAL_SHOP_EVENT_PREFIX}{count}:"
+                marker = next((item for item in events if item.startswith(prefix)), None)
                 events = events[-MAX_EVENTS:]
+                if marker is not None and marker not in events:
+                    events = (marker,) + events[1:]
             pending = current.pending_actions if pending_actions is None else pending_actions
             candidate = _validated(replace(
                 current, phase=current.phase if phase is None else phase,
@@ -490,6 +834,8 @@ class SessionStore:
         if self.last_error is None and replace(candidate, updated_at=current.updated_at) == current:
             return True
         self.checkpoint = candidate
+        if require_current:
+            return self._save(expected_contents=self._checkpoint_contents(current))
         return self._save()
 
     def confirm_battle(self, battle_id: str) -> bool:
@@ -516,6 +862,7 @@ class SessionStore:
         return self.record(
             confirmed_battle_count=None if count is None else count + 1,
             confirmed_battle_lower_bound=current.confirmed_battle_lower_bound + 1,
+            pending_actions=[action for action in current.pending_actions if action != "确认出战后实际页面"],
             pending_battle_id=None, last_counted_battle_id=battle_id,
             equipment_battles_since_check=current.equipment_battles_since_check + 1,
             equipment_batch_state="idle" if current.equipment_batch_state == "completed"
@@ -537,6 +884,20 @@ class SessionStore:
         return self.record(equipment_battles_since_check=0, equipment_batch_state="completed",
                            last_equipment_check_battle_id=self.checkpoint.last_counted_battle_id)
 
+    def has_terminal_evidence(self) -> bool:
+        """仅看到菜单或运行循环停止，无法证明整局结算。"""
+        checkpoint = self.checkpoint
+        if checkpoint is None:
+            return False
+        step = checkpoint.terminal_navigation_step.removesuffix("_pending")
+        if step not in {"final_settle", "final_summary", "final_next_page", "final_return"}:
+            return False
+        if checkpoint.terminal_evidence == "none":
+            return False
+        return ("terminal_page:" + step in checkpoint.confirmed_events
+                or (checkpoint.terminal_outcome in {"won", "lost"}
+                    and any(event.startswith("terminal:") for event in checkpoint.confirmed_events)))
+
     def finalize(self, outcome: str) -> bool:
         """标记已确认的游戏结束；用户停止或错误必须改用 record。"""
         if self.checkpoint is None or (self.checkpoint.finalized
@@ -544,6 +905,9 @@ class SessionStore:
             self.last_error = "No active session"
             return False
         if not self.checkpoint.finalized:
+            if not self.has_terminal_evidence():
+                self.last_error = "缺少已认证的整局结算页面证据；单独返回主菜单不能结束或推进轮换"
+                return False
             try:
                 if self.checkpoint.terminal_outcome in ("won", "lost"):
                     outcome = "game_won" if self.checkpoint.terminal_outcome == "won" else "game_lost"

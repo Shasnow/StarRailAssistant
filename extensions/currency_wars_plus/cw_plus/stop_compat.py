@@ -45,7 +45,7 @@ def normalise_stop_statement(cli, statement):
 
 
 def install_stop_compat(cli_class=None, *, host_version=None) -> bool:
-    """仅为旧宿主安装一次兼容层，新宿主直接使用官方停止命令。"""
+    """仅为已知旧宿主安装兼容层，v2.25 使用原生定向停止。"""
     if host_version is None:
         from SRACore.util.const import VERSION
 

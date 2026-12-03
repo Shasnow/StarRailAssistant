@@ -1,6 +1,6 @@
-"""使用一张客户区截图认证商店概率对话框。
+"""使用一张客户区截图识别阻挡商店输入的浮层。
 本模块不截图、不运行 OCR，也不发送输入。
-调用方必须对同一帧的 SHOP_PROBABILITY_TITLE_ROI 执行 OCR，并在点击返回点后重新观测页面。
+概率对话框的调用方须对同一帧的 SHOP_PROBABILITY_TITLE_ROI 执行 OCR，并在点击返回点后重新观测页面。
 坐标不包含窗口边框。
 猜测标题、任意关闭符号或仅文本匹配均不能授权点击。
 """
@@ -10,8 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 import re
-
-import numpy as np
 
 
 SHOP_PROBABILITY_TITLE_ROI = (0.195, 0.220, 0.455, 0.278)
@@ -45,10 +43,30 @@ def _pixels(image):
 
 def _fraction(image, roi, predicate):
     patch = image.crop(_bounds(image.size, roi))
-    # 全部原始像素参与原判据；有符号通道避免颜色差值回绕。
-    pixels = np.asarray(patch, dtype=np.int16)
-    return np.count_nonzero(predicate(pixels[..., 0], pixels[..., 1], pixels[..., 2])) / (
-        patch.width * patch.height)
+    return sum(predicate(*pixel) for pixel in _pixels(patch)) / (patch.width * patch.height)
+
+
+def shop_character_detail_present(frame) -> bool:
+    """通过右侧角色面板的左边框和底边框识别它。"""
+    size = getattr(frame, "size", None)
+    if not isinstance(size, tuple) or len(size) != 2:
+        return False
+    width, height = size
+    if width < 640 or height < 360 or abs(width / height - 16 / 9) > .02:
+        return False
+
+    import numpy as np
+
+    def border(roi, direction):
+        patch = frame.crop(_bounds(size, roi)).convert("RGB")
+        red, green, blue = np.asarray(patch, dtype=np.int16).transpose(2, 0, 1)
+        # UI 缩放时，通道差异仍能保留较细的边框特征。
+        blue = (blue >= 134) & (blue - red >= 80) & (blue - green >= 70) & (green - red >= 5)
+        return bool(np.any(np.mean(blue, axis=direction) >= .80))
+
+    # 装备栏空着时，装备和合成按钮模板可能均匹配失败，细直角边线仍然存在。
+    return (border((.720, .410, .729, .803), 0)
+            and border((.739, .877, .958, .891), 1))
 
 
 def _exact_title(results, size):
@@ -130,8 +148,8 @@ def observe_shop_probability_panel(image) -> ShopProbabilityPanelObservation:
         if width < 640 or height < 360 or abs(width / height - 16 / 9) > 0.02:
             return ShopProbabilityPanelObservation(image, frame, False)
         frame = image.convert("RGB")
-        blue = lambda r, g, b: (b > 140) & (b - r > 50) & (b - g > 40)
-        dark = lambda r, g, b: (r <= 70) & (g <= 70) & (b <= 70)
+        blue = lambda r, g, b: b > 140 and b - r > 50 and b - g > 40
+        dark = lambda r, g, b: max(r, g, b) <= 70
         present = (_fraction(frame, (0.45, 0.222, 0.745, 0.273), blue) >= 0.88
                 and _fraction(frame, (0.195, 0.258, 0.38, 0.276), blue) >= 0.70
                 and _fraction(frame, (0.205, 0.301, 0.795, 0.759), dark) >= 0.78)
@@ -145,7 +163,7 @@ def detect_shop_probability_overlay(image, title_results, *, panel_observation=N
     """仅为已认证的概率表返回关闭点。
     image 是完整的 PIL 客户区截图，游戏视口为 16:9。
     title_results 使用 RapidOCR 的四边形、文本、置信度格式，坐标相对于由 SHOP_PROBABILITY_TITLE_ROI 取整得到的裁剪区域。
-    OCR 由调用方提供；本辅助函数只计算传入截图的像素。
+    OCR 由调用方提供；本辅助函数只使用截图已有的 PIL 方法。
     """
     def rejected(reason):
         return ShopProbabilityOverlayObservation(False, None, reason)
@@ -161,8 +179,7 @@ def detect_shop_probability_overlay(image, title_results, *, panel_observation=N
         if not isinstance(panel, ShopProbabilityPanelObservation) or panel.image is not image:
             panel = observe_shop_probability_panel(image)
         frame = panel.frame if panel.frame is not None else image.convert("RGB")
-        white = lambda r, g, b: (np.minimum(np.minimum(r, g), b) >= 190) & (
-            np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b) <= 45)
+        white = lambda r, g, b: min(r, g, b) >= 190 and max(r, g, b) - min(r, g, b) <= 45
         if not 0.015 <= _fraction(frame, SHOP_PROBABILITY_TITLE_ROI, white) <= 0.35:
             return rejected("probability_title_pixels_missing")
         # 两条独立标题带及完整的黑色十级概率表共同校验，
@@ -171,10 +188,10 @@ def detect_shop_probability_overlay(image, title_results, *, panel_observation=N
             return rejected("probability_panel_structure_missing")
         # 绿、蓝、紫、金色列标题是该概率表的特征。
         columns = (
-            ((0.433, 0.308, 0.477, 0.336), lambda r, g, b: (g > 110) & (r < g * 0.85) & (b < g * 0.95)),
-            ((0.533, 0.308, 0.577, 0.336), lambda r, g, b: (b > 130) & (b > r * 1.3) & (b > g * 1.1)),
-            ((0.633, 0.308, 0.677, 0.336), lambda r, g, b: (r > 90) & (b > 130) & (b > g * 1.2) & (r > g * 1.1)),
-            ((0.731, 0.308, 0.774, 0.336), lambda r, g, b: (r > 150) & (g > 80) & (r > g) & (b < g * 0.8)),
+            ((0.433, 0.308, 0.477, 0.336), lambda r, g, b: g > 110 and r < g * 0.85 and b < g * 0.95),
+            ((0.533, 0.308, 0.577, 0.336), lambda r, g, b: b > 130 and b > r * 1.3 and b > g * 1.1),
+            ((0.633, 0.308, 0.677, 0.336), lambda r, g, b: r > 90 and b > 130 and b > g * 1.2 and r > g * 1.1),
+            ((0.731, 0.308, 0.774, 0.336), lambda r, g, b: r > 150 and g > 80 and r > g and b < g * 0.8),
         )
         if any(_fraction(frame, roi, predicate) < 0.04 for roi, predicate in columns):
             return rejected("probability_columns_missing")

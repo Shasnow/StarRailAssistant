@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SRAFrontend.Desktop.ViewModels"
+             x:Class="SRAFrontend.Desktop.Views.CurrencyWarsRotationPicker"
+             x:DataType="vm:OrderedSelectionFieldViewModel">
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="fieldName" Text="{Binding Label}"/>
+                <TextBlock Classes="help" Text="{Binding OptionsStatus}"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="{Binding RefreshLabel}" Command="{Binding RefreshOptionsCommand}"
+                    IsVisible="{Binding Refreshable}" VerticalAlignment="Center"/>
+        </Grid>
+        <TextBlock Classes="help" Text="正在扫描…" IsVisible="{Binding IsRefreshing}"/>
+        <TextBlock Classes="error" Text="{Binding RefreshError}" IsVisible="{Binding HasRefreshError}"/>
+
+        <Grid x:Name="Lists" Classes="pickerLists" ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto">
+            <Border Classes="panel pickerCatalog" VerticalAlignment="Top">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="fieldName" Text="可选攻略"/>
+                    <TextBlock Classes="help" Text="攻略文件夹中还没有可选攻略。" IsVisible="{Binding !Options.Count}"/>
+                    <ItemsControl ItemsSource="{Binding Options}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:OrderedSelectionOptionViewModel">
+                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,2"
+                                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                          ToolTip.Tip="{Binding Value}" AutomationProperties.Name="{Binding Label}"
+                                          AutomationProperties.HelpText="{Binding Value}">
+                                    <TextBlock Classes="optionTitle" Text="{Binding Label}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Classes="panel pickerOrder" VerticalAlignment="Top">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="fieldName" Text="执行顺序"/>
+                    <TextBlock Classes="help" Text="勾选攻略后，可在这里调整先后顺序。" IsVisible="{Binding !SelectedOptions.Count}"/>
+                    <ItemsControl ItemsSource="{Binding SelectedOptions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:OrderedSelectionOptionViewModel">
+                                <Grid ColumnDefinitions="22,*,Auto,Auto" ColumnSpacing="4" Margin="0,3">
+                                    <Border VerticalAlignment="Center" Background="{DynamicResource AccentSurface}" CornerRadius="4" Padding="2">
+                                        <TextBlock Text="{Binding Order}" HorizontalAlignment="Center" Foreground="{DynamicResource PageAccent}"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               ToolTip.Tip="{Binding Value}"/>
+                                    <Button Grid.Column="2" Content="↑" Command="{Binding MoveUpCommand}"
+                                            Padding="7,3" ToolTip.Tip="上移" AutomationProperties.Name="上移"/>
+                                    <Button Grid.Column="3" Content="↓" Command="{Binding MoveDownCommand}"
+                                            Padding="7,3" ToolTip.Tip="下移" AutomationProperties.Name="下移"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

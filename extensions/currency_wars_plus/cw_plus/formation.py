@@ -191,7 +191,9 @@ def _name(observation: Any) -> str | None:
 
 
 def _movable(observation: Any) -> bool:
-    return _name(observation) is not None and not getattr(observation.character, "is_locked", False)
+    return (_name(observation) is not None
+            and not getattr(observation.character, "is_locked", False)
+            and not getattr(observation.character, "is_hidden", False))
 
 
 def _empty(observation: Any) -> bool:
@@ -253,7 +255,8 @@ def validate_formation_config(strategy: Mapping[str, Any],
         if not isinstance(value, str) or not value.strip():
             raise ValueError("formation 角色名称必须为非空字符串")
         character = lookup("".join(value.split()))
-        if character is None or getattr(character, "is_npc", False) or getattr(character, "is_locked", False):
+        if (character is None or getattr(character, "is_npc", False)
+                or getattr(character, "is_locked", False) or getattr(character, "is_hidden", False)):
             raise ValueError(f"formation 未知或不可操作角色：{value}")
         return character.name
 

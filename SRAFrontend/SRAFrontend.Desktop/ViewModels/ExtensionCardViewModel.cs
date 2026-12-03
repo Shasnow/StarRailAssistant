@@ -1,3 +1,5 @@
+using System;
+using Avalonia.Controls.ApplicationLifetimes;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -115,20 +117,45 @@ public partial class ExtensionCardViewModel : ObservableObject
     [RelayCommand]
     private async Task ConfigureAsync()
     {
+        // 专用窗口仍使用当前宿主的同一后端、Schema 和配置模型。
+        if (Id == CurrencyWarsConfigViewModel.ExtensionId &&
+            Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+        {
+            var window = new CurrencyWarsConfigWindow { DataContext = new CurrencyWarsConfigViewModel(_backendService) };
+            await window.ShowForOwnerAsync(owner);
+            return;
+        }
+
         var viewModel = new ExtensionConfigDialogViewModel(Id, _backendService);
         var view = new ExtensionConfigDialogView
         {
             DataContext = viewModel
         };
         _ = viewModel.LoadAsync();
-        var result = await SukiMessageBox.ShowDialog(new SukiMessageBoxHost
+        while (true)
         {
-            Header = string.Format(Resources.Culture, Resources.ConfigurationTitleFormat, Name),
-            Content = view,
-            ActionButtonsPreset = SukiMessageBoxButtons.OKCancel
-        });
-        if (result is SukiMessageBoxResult.OK)
-            await viewModel.SaveAsync();
+            var result = await SukiMessageBox.ShowDialog(new SukiMessageBoxHost
+            {
+                Header = string.Format(Resources.Culture, Resources.ConfigurationTitleFormat, Name),
+                Content = view,
+                ActionButtonsPreset = SukiMessageBoxButtons.OKCancel
+            });
+            if (result is not SukiMessageBoxResult.OK) return;
+            try
+            {
+                await viewModel.SaveAsync();
+                return;
+            }
+            catch (Exception error)
+            {
+                await SukiMessageBox.ShowDialog(new SukiMessageBoxHost
+                {
+                    Header = "配置保存失败",
+                    Content = new TextBlock { Text = error.Message + "\n本次编辑已保留。", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    ActionButtonsSource = [SukiMessageBoxButtonsFactory.CreateButton("返回修改", SukiMessageBoxResult.Cancel)]
+                });
+            }
+        }
     }
 
     [RelayCommand]

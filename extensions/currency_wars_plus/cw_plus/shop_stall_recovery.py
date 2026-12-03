@@ -1,16 +1,68 @@
-"""仅恢复经独立证据确认未生效的购买，不处理状态不确定的交易。
-
-普通购买路径提供已有观测；本模块的额外界面读写，仅允许出现在
-连续两次确认失败的恢复路径。
+"""只恢复经独立证据确认未生效的采购。正常路径提供已有观测，只有两次确认失败时本模块才额外读取。
 """
 from dataclasses import dataclass
+
+
+_ITEM_PREFIX = "item:"
+
+
+class PurchaseConfirmationRequired(RuntimeError):
+    """已发送输入但交易结果未确定，导航不能重放它。"""
+
+
+class PurchaseRosterConfirmationRequired(PurchaseConfirmationRequired):
+    """交易已成功但阵容证据不完整，继续补核阵容，避免再发购买。"""
+
+
+def purchase_diagnostic(card, before_offer, after_offer, before_coins, coins,
+                        before_reading, after_reading):
+    def offer_summary(offer):
+        return dict(state=getattr(getattr(offer, 'state', None), 'value', None),
+            reason=str(getattr(offer, 'reason', ''))[:160],
+            cards=[dict(slot=c.slot_index, name=c.character.name, price=c.price)
+                   for c in getattr(offer, 'cards', ())[:5]])
+
+    def wallet_summary(reading, value):
+        return dict(value=value, reliable=getattr(reading, 'reliable', False) is True,
+            source=str(getattr(reading, 'source', ''))[:160],
+            reason=str(getattr(reading, 'reason', ''))[:160],
+            candidates=repr(getattr(reading, 'candidates', ()))[:600])
+
+    return dict(slot=card.slot_index, name=card.character.name, price=card.price,
+        target=list(card.target), before=offer_summary(before_offer), after=offer_summary(after_offer),
+        before_wallet=wallet_summary(before_reading, before_coins),
+        after_wallet=wallet_summary(after_reading, coins))
+
+
+def _shop_occupants(offer):
+    return tuple((card.slot_index, card.character.name, card.price) for card in offer.cards) + tuple(
+        (item.slot_index, _ITEM_PREFIX + item.name, item.price) for item in getattr(offer, "items", ()))
+
+
+def shop_positions(offer):
+    ignored = getattr(offer, "ignored_item_slots", frozenset())
+    positions = tuple((slot, name) for slot, name, _ in _shop_occupants(offer) if slot not in ignored)
+    return positions + tuple((slot, _ITEM_PREFIX) for slot in sorted(ignored))
 
 
 def shop_signature(offer):
     state = getattr(getattr(offer, "state", None), "value", None)
     if state != "ready" or getattr(offer, "reason", "").startswith("partial"):
         return None
-    return tuple((card.slot_index, card.character.name, card.price) for card in offer.cards)
+    ignored = getattr(offer, "ignored_item_slots", frozenset())
+    if ignored - {item.slot_index for item in getattr(offer, "items", ())}:
+        return None  # 只有商品类别一致无法证实同一笔交易的收据未变。
+    return _shop_occupants(offer)
+
+
+def purchase_inventory_signature(card, offer, before_copies):
+    """验证事件后确认所需的输入前库存和商品快照。"""
+    if type(before_copies) is not int or before_copies < 0:
+        return None
+    signature = shop_signature(offer)
+    if signature is None or (card.slot_index, card.character.name, card.price) not in signature:
+        return None
+    return signature
 
 
 def reliable_balance(reading, coins):
@@ -19,13 +71,29 @@ def reliable_balance(reading, coins):
             and type(getattr(reading, "value", None)) is int and reading.value == coins)
 
 
+def purchase_slot_replenished(before, after, slot, name):
+    """只允许被点击的槽位出现新识别且不同的商品。"""
+    if before is None or after is None:
+        return False
+    old = {index: (character, price) for index, character, price in before}
+    new = {index: (character, price) for index, character, price in after}
+    if len(old) != len(before) or len(new) != len(after) or old.keys() != new.keys():
+        return False
+    if slot not in old or old[slot][0] != name:
+        return False
+    replacement = new[slot][0]
+    if not isinstance(replacement, str) or replacement == name or replacement.startswith(_ITEM_PREFIX):
+        return False
+    return all(old[index] == new[index] for index in old if index != slot)
+
+
 def confirmed_noop_receipts(observations, before_coins):
     return (len(observations) == 2 and observations[0] is not None
             and observations[0] == observations[1] and observations[0][1] == before_coins)
 
 
 def capture_purchase_noop_state(engine, character):
-    """仅保存本次输入即将失效的证据，不执行界面读写。"""
+    """仅保存即将被此输入作废的证据，当前不进行 I/O。"""
     name = character.name
     slots = {(area, index): observation
              for area, observations in engine._observations.items()
@@ -39,15 +107,10 @@ def capture_purchase_noop_state(engine, character):
         pending=name in engine._purchase_pending_names)
 
 
-# ssyb：价格未知的失败必须核实库存，不能只比余额。
 def resolve_page_purchase_noop(engine, ticket):
-    """使用与卡片价格相符的证据，结清停滞的本页购买输入。
-
-    正价格购买须由两张新鲜且未变化的完整商店截图，以及独立、可靠
-    且未变化的余额证明未生效，之后才能恢复需求目标。免费或价格未知
-    的失败须核验真实库存，因为购买或合成成功后卡片仍可能暂时显示。
-    其他收据和未解决输入继续保留。
-"""
+    """按价格证据处理卡住的采购。实付价格明确的输入，须用两张未变的完整新商店截图及独立、可信且未变的余额恢复该槽位。
+    免费或未读到价格的失败仍须核实实际库存，因为成交或合成后卡片可能暂时滞留。其他收据和未决输入继续保留。
+    """
     cycle = getattr(engine, "_active_demand_cycle", None) or {}
     name = ticket["card"].character.name
     earlier = cycle.get("receipts", {}).get(name, 0)
@@ -66,8 +129,7 @@ def resolve_page_purchase_noop(engine, ticket):
     state = ticket["state"]
     name = ticket["card"].character.name
     if batch_receipt or ticket["card"].price is None or ticket["card"].price == 0:
-        # 免费购买可能已真实触发合成，但商店画面尚未更新。
-        # 因此，余额相同不能证明库存未变化。
+        # 免费采购可能已经合成，而商店画面仍未更新。两次余额相等不足以证明库存没变。
         pending_before = set(engine._purchase_pending_names)
         other_pending = pending_before - {name}
         confirmed = (engine._recheck_purchased_characters({name}, allow_verified_absent={name})
@@ -86,8 +148,7 @@ def resolve_page_purchase_noop(engine, ticket):
         elif not state["pending"]:
             engine._purchase_pending_names.discard(name)
         if not ticket["inventory_confirmed"]:
-            # 关闭再打开商店时仍保留经独立证据确认的失败槽位，
-            # 防止重复购买；仍由现有页面身份与真实刷新规则使缓存失效。
+            # 经独立核实的失败槽位，在关店再开后继续跳过。既有页面标识或 D 刷新规则仍能使缓存失效。
             failed = getattr(engine, "_shop_stall_failed_cards", None)
             if failed is not None:
                 card = ticket["card"]
@@ -118,13 +179,9 @@ def resolve_page_purchase_noop(engine, ticket):
 
 def purchase_noop_evidence(card, before_offer, after_offer, before_coins, coins,
                            before_reading, after_reading, *, allow_zero_unpriced=False):
-    """要求完整页面保持不变，并取得独立且可靠的余额读数。
-
-    免费或价格未知的卡片，只能明确选择跳过当前页，不能进入严格的
-    付费购买重建路径。卡片被替换或消失、文字识别不完整、余额不足，
-    或余额发生任何变化，都不能授权该恢复。完整页面检查也能发现
-    其他自动操作造成的商店变化。
-"""
+    """核对完整未变的页面和独立可信的余额读数。费用为零或未知时，只有明确授权才可跳过本页，不能进入严格的付费重建。
+    卡片被替换、消失，OCR 不完整、钱不足或余额变化时均拒绝恢复。检查完整一页还能发现其他自动商店动作。
+    """
     valid_price = (type(card.price) is int and card.price > 0 or allow_zero_unpriced
                    and (card.price is None or type(card.price) is int and card.price >= 0))
     if (not valid_price or type(before_coins) is not int or before_coins < 0
@@ -150,14 +207,12 @@ class StallDecision:
     cost: int | None = None
 
 
-# Yukki：恢复本页只结清证据，不授予额外刷新或经验输入。
 def prepare_stalled_shop_rebuild(engine, card, *, before_coins, before_copies,
                                  was_pending, observations, actions, purchases,
-                                 refreshes, limits, reserve, opening_allowed):
-    """核实付费购买未生效并返回当前页，不执行经济操作输入。
-
-    调用方跳过失败槽位后继续普通经济策略。保留已有关键字参数以兼容
-    旧调用方；此辅助函数不授权刷新或购买经验，也不检查对应费用与预算。
+                                 refreshes, limits, reserve, opening_allowed, reopen=True,
+                                 confirmed_copies=None):
+    """验证付费操作未生效后返回当前页，此处只观察。调用方跳过失败格后继续按原经济策略处理。
+    保留旧调用方的关键字参数兼容性，D 和 F 的授权、费用与预算继续由原流程决定。
     """
     if (was_pending or type(before_copies) is not int or before_copies < 0
             or not confirmed_noop_receipts(observations, before_coins)):
@@ -168,27 +223,35 @@ def prepare_stalled_shop_rebuild(engine, card, *, before_coins, before_copies,
             or getattr(engine, "_form_change_pending", {})
             or getattr(engine, "_runtime_node_pending", None) is not None):
         return StallDecision("uncertain", "purchase_not_confirmed")
-    # 丢弃商店页前，先结清本次和前序批次收据。
+    # 丢弃商店页之前，须先结清当前收据和更早的批次收据。
     names = set(engine._purchase_pending_names) | {name}
     confirmed = (engine._recheck_purchased_characters(names, allow_verified_absent={name})
                  if before_copies == 0 else engine._recheck_purchased_characters(names))
     if not confirmed:
         engine._purchase_pending_names.update(names)
         return StallDecision("uncertain", "purchase_recheck_unknown")
-    # 重新开店后的上下文也通过认证之前，继续保留此收据。
-    # 后续恢复读写发生停止或异常时，也不能静默清除此收据。
+    # 重新开店的页面也须认证，在此之前保留当前收据。故障分支的后续读取遇到停止或异常时，收据仍然有效。
     engine._purchase_pending_names.add(name)
     actual = engine._held_purchase_copies(name)
     if type(actual) is not int or actual != before_copies or engine._bench_dirty:
         engine._purchase_pending_names.add(name)
         return StallDecision("uncertain", "purchase_stall_inventory_changed")
+    if confirmed_copies is not None and any(engine._held_purchase_copies(unit) != count
+                                            for unit, count in confirmed_copies.items()):
+        engine._purchase_pending_names.update(names)
+        return StallDecision("uncertain", "purchase_recheck_unknown")
     if engine._purchase_pending_names - {name}:
         engine._purchase_pending_names.add(name)
         return StallDecision("uncertain", "purchase_recheck_unknown")
+    if not reopen:
+        engine._purchase_pending_names.discard(name)
+        engine._purchase_before_copies.pop(name, None)
+        engine._record_checkpoint(phase="preparation", pending_actions=[])
+        return StallDecision("noop", "purchase_stall_verified_noop", coins=before_coins)
     if not engine._set_shop_open(True):
         engine._purchase_pending_names.add(name)
         return StallDecision("uncertain", "shop_not_open_after_recheck")
-    # 重新开店与角色核验期间，其他自动购买行为可能改变商店。
+    # 重开店和核对角色的间隔，外部自动购买可能已发生。
     offer = engine._scan_store()
     coins = engine.get_coins()
     if (shop_signature(offer) != observations[0][0] or coins != before_coins

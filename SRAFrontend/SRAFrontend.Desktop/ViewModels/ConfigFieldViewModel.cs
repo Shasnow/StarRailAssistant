@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SRAFrontend.Localization;
 
 namespace SRAFrontend.Desktop.ViewModels;
@@ -73,8 +76,21 @@ public partial class EnumFieldViewModel : ConfigFieldViewModel
     [ObservableProperty] private EnumOption? _selectedOption;
     [ObservableProperty] private string _rawText = "";
     [ObservableProperty] private bool _allowCustom;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshOptionsCommand))]
+    private bool _refreshable;
+    [ObservableProperty] private string _refreshLabel = "扫描";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshOptionsCommand))]
+    private bool _isRefreshing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRefreshError))]
+    private string _refreshError = "";
+    [ObservableProperty] private string _optionsStatus = "";
 
     public ObservableCollection<EnumOption> Options { get; } = [];
+    public bool HasRefreshError => !string.IsNullOrWhiteSpace(RefreshError);
+    public Func<EnumFieldViewModel, Task>? RefreshOptionsRequested { get; set; }
 
     public void SetValue(JsonElement value)
     {
@@ -96,6 +112,7 @@ public partial class EnumFieldViewModel : ConfigFieldViewModel
         _availableOptions.Clear();
         _availableOptions.AddRange(options);
         SynchronizeOptions();
+        OptionsStatus = $"可选项：{options.Count} 个";
     }
 
     private void SynchronizeOptions()
@@ -150,6 +167,29 @@ public partial class EnumFieldViewModel : ConfigFieldViewModel
 
     private static string ValueText(JsonElement value) =>
         value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.ToString();
+
+    private bool CanRefreshOptions() => Refreshable && !IsRefreshing;
+
+    [RelayCommand(CanExecute = nameof(CanRefreshOptions))]
+    private async Task RefreshOptionsAsync()
+    {
+        if (!CanRefreshOptions() || RefreshOptionsRequested == null)
+            return;
+        IsRefreshing = true;
+        RefreshError = "";
+        try
+        {
+            await RefreshOptionsRequested(this);
+        }
+        catch (Exception error)
+        {
+            RefreshError = string.Format(Resources.Culture, Resources.RefreshFailedError, error.Message);
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
+    }
 
     public override JsonElement GetValueAsJson() => _currentValue.Clone();
 }

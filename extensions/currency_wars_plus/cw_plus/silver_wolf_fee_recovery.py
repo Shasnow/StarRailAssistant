@@ -1,4 +1,4 @@
-"""仅在升级所需费用未知时，读取银狼详情面板中的费用。"""
+"""只有银狼升费读数未知时，才补读详情面板的费用。"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,10 +9,12 @@ import unicodedata
 
 from .logic import SlotState
 from .preparation import observation_identity
+from .characters import Characters
+from .season_rules import is_final_round
 
 SILVER_WOLF = '银狼LV.999'
 PANEL_ROI = (.775, .15, .975, .50)
-VERIFIED_FEES = frozenset((3, 4, 5))
+VERIFIED_FEES = frozenset(Characters.SilverWolfLV999.cost_variants)
 
 
 @dataclass(frozen=True)
@@ -29,9 +31,8 @@ def _name_key(value):
     return re.sub(r'\s+', '', unicodedata.normalize('NFKC', value)).casefold()
 
 
-# Yukki：角色标题与费用位置共同约束详情面板读数。
 def parse_panel_fee(rows, *, frame_size, crop_box, expected_name=SILVER_WOLF, scale=1):
-    """将准确的标题角色名与其右上费用关联，不使用星级或属性数值代替费用。"""
+    """将精确标题名与右上角费用绑定，避开星级和属性数值。"""
     if (not isinstance(frame_size, (tuple, list)) or len(frame_size) != 2
             or any(type(v) is not int or v <= 0 for v in frame_size)
             or not isinstance(crop_box, (tuple, list)) or len(crop_box) != 4
@@ -59,7 +60,7 @@ def parse_panel_fee(rows, *, frame_size, crop_box, expected_name=SILVER_WOLF, sc
         except (TypeError, ValueError, OverflowError):
             continue
         x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-        # 被裁断的文本不能作为独立的费用或角色名观测。
+        # 裁残的文字不能作为独立的费用或姓名证据。
         if not (1 < x0 < x1 < right - left - 1 and 1 < y0 < y1 < bottom - top - 1):
             continue
         tokens.append((_name_key(text), (x0 + left, y0 + top, x1 + left, y1 + top)))
@@ -68,7 +69,7 @@ def parse_panel_fee(rows, *, frame_size, crop_box, expected_name=SILVER_WOLF, sc
     for text, box in tokens:
         if text == expected and .775 * width <= box[0] < box[2] <= .93 * width:
             name_matches.append(box)
-    # 现有文字识别有时会把拉丁字母后缀与中文角色名分开。
+    # 现有 OCR 可能把姓名中的拉丁字母后缀从中文名拆开。
     for text, box in tokens:
         for other, other_box in tokens:
             if text + other != expected:
@@ -104,15 +105,14 @@ def _source_signature(task, area, index):
     return (task._layout_revision, area, index, obs.revision, observation_identity(obs), obs.stars)
 
 
-# ssyb：补测受既有恢复额度约束，不独立消费金币。
 def recover_unknown_silver_wolf_fee(task, result, *, battle_template, stop_type, logger):
-    """在现有恢复内进行一次有界补测，不发送任何消费输入。"""
+    """在已有恢复额度内补测一次，不发送消费输入。"""
     if result.reason != 'upgrade_gate_unknown':
         return False
     gate = task.formation_config.upgrade_gate if task.formation_config else None
     if gate is None or SILVER_WOLF not in gate.prices or SILVER_WOLF in task._observed_prices:
         return False
-    # 截图、点击面板或进行文字识别前，重新核实最初的未知原因。
+    # 先核对原来的未知原因，再开始截图、面板点击或 OCR。
     last = getattr(task, '_last_level_read', None)
     level = getattr(last, 'level', None)
     if type(level) is not int or level < gate.from_level:
@@ -124,7 +124,8 @@ def recover_unknown_silver_wolf_fee(task, result, *, battle_template, stop_type,
     if (task._coin_shop_open is not False or not task._layout_valid
             or task._purchase_pending_names or task._pending_move is not None
             or task._selection_event_pending is not None or task._form_change_pending
-            or task._preparation_round is None or task._preparation_round == (3, 7)
+            or getattr(task, '_season_event_receipt', None) is not None
+            or task._preparation_round is None or is_final_round(task._preparation_round)
             or task._preparation_budget_spent()):
         return False
     preparation_id = getattr(task, '_preparation_id', None)
@@ -173,11 +174,11 @@ def recover_unknown_silver_wolf_fee(task, result, *, battle_template, stop_type,
     try:
         check()
         frame = task._capture_page_frame()
-        if frame is None or task._locate_page_template(battle_template, frame) is None:
+        if frame is None or task._observe_page_frame(frame, full_navigation=False)[0] != 'preparation':
             raise ValueError('preparation_not_confirmed')
         check()
         position = getattr(task, area + '_area')[index]
-        if not task.operator.click_point(*position, after_sleep=.2, trace=False):
+        if not task._open_character_detail(position):
             raise ValueError('panel_click_failed')
         opened = True
         for frame_index in range(2):
@@ -212,13 +213,14 @@ def recover_unknown_silver_wolf_fee(task, result, *, battle_template, stop_type,
         failure = str(error) if isinstance(error, (ValueError, TimeoutError)) else type(error).__name__
     finally:
         if opened:
-            # 收到停止请求后立即结束全部输入，也不再点击清理控件。
+            # 收到停止请求后立即结束输入，清理点击也不例外。
             task._check_stop()
-            if not task.operator.click_point(.5, .5, trace=False):
+            if not task._close_character_detail():
                 close_failed = True
             else:
                 closed_frame = task._capture_page_frame()
-                close_failed = (closed_frame is None or task._locate_page_template(battle_template, closed_frame) is None)
+                close_failed = (closed_frame is None
+                    or task._observe_page_frame(closed_frame, full_navigation=False)[0] != 'preparation')
     if close_failed:
         record['reason'] = 'fee_panel_close_not_confirmed'
         raise RuntimeError('银狼费用补测后未确认返回准备界面')

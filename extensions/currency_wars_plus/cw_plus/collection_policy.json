@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "priority_roles": [],
+  "min_collection_refresh_level": 0,
+  "max_collection_purchases_per_preparation": 2,
+  "max_collection_refreshes_per_preparation": 2,
+  "purchase_reserve_gold": 20,
+  "min_confirmed_frontline": 1,
+  "min_protected_fielded": 2,
+  "max_collection_moves_per_preparation": 3,
+  "allow_collection_rotation": true,
+  "protected_roles": ["万敌", "云璃", "刃", "克拉拉", "娜塔莎", "罗刹", "符玄", "白露"],
+  "max_evidence_per_cell": 3
+}

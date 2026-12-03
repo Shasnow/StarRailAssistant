@@ -9,11 +9,12 @@ from dataclasses import dataclass
 import re
 from typing import Any, Mapping
 
+from .season_rules import VERIFIED_EXPERIENCE_GAIN, VERIFIED_EXPERIENCE_REQUIREMENTS
 
-# 已核实的商店等级标签与经验进度分母：
-# 五级为 20，六级为 40，七级为 52，八级为 72。
-# 这些固定需求只补充后续等级，当前等级仍使用实时观测。
-_VERIFIED_EXPERIENCE_REQUIREMENTS = {5: 20, 6: 40, 7: 52, 8: 72}
+
+# 主程序没有经验表或跨级报价，按用户要求恢复 S1 的 5~8 级经验表与 4 经验增量。
+# 仍校验实时分母冲突；未知后续等级不估算，每次连按后确认实际进展。
+_VERIFIED_EXPERIENCE_REQUIREMENTS = VERIFIED_EXPERIENCE_REQUIREMENTS
 
 
 @dataclass(frozen=True)
@@ -155,13 +156,14 @@ def parse_economy_config(
 
 def experience_cost_to_target(
     *, level: int | None, target_level: int, experience_current: int | None = None,
-    experience_required: int | None = None, xp_cost: int = 4, xp_gain: int = 4,
+    experience_required: int | None = None, xp_cost: int = 4,
+    xp_gain: int | None = VERIFIED_EXPERIENCE_GAIN,
 ) -> ExperienceCost:
     """结合实时与已验证进度，为剩余整级升级计算预算边界。
     调用方必须通过两次稳定读取一起确认等级和进度。
     实时分母须与已验证表中同等级记录一致，每个后续等级也必须存在于该表。
     各等级分别向上取整，因此足够的预算不假定剩余经验能结转。
-    每次输入后重新观测，不能把报价当成可盲发的购买次数。
+    这份报价不涵盖连按的费用稳定性及结果核对。
     未知后续等级绝不估算。
     """
     if not _positive_int(target_level):
@@ -170,8 +172,10 @@ def experience_cost_to_target(
         return ExperienceCost(None, None, "unknown_level")
     if level >= target_level:
         return ExperienceCost(0, 0, "target_reached")
-    if not _nonnegative_int(xp_cost) or not _positive_int(xp_gain):
+    if not _nonnegative_int(xp_cost):
         return ExperienceCost(None, None, "invalid_experience_purchase")
+    if not _positive_int(xp_gain):
+        return ExperienceCost(None, None, "experience_gain_unverified")
     if not _nonnegative_int(experience_current) or not _positive_int(experience_required):
         return ExperienceCost(None, None, "experience_unknown")
     if experience_current >= experience_required:
@@ -190,10 +194,69 @@ def experience_cost_to_target(
         "confirmed_experience_cost" if len(remaining) == 1 else "confirmed_cross_level_cost_bound")
 
 
+def plan_experience_presses(*, level, progress, target_level, coins, reserve, price,
+                            stable_price, limit, gain=VERIFIED_EXPERIENCE_GAIN):
+    """支出限制取下一处未验证的经验门槛、目标值和可用金币中的最小值。"""
+    if (not _positive_int(level) or not _positive_int(target_level) or level >= target_level
+            or not all(_nonnegative_int(value) for value in (coins, reserve, price, limit))
+            or not _positive_int(gain) or progress is None):
+        return 0
+    xp, threshold = progress
+    if (not _nonnegative_int(xp) or not _positive_int(threshold) or xp >= threshold
+            or _VERIFIED_EXPERIENCE_REQUIREMENTS.get(level, threshold) != threshold):
+        return 0
+    remaining = threshold - xp
+    for future in range(level + 1, target_level):
+        threshold = _VERIFIED_EXPERIENCE_REQUIREMENTS.get(future)
+        if threshold is None:
+            break
+        remaining += threshold
+    needed = (remaining + gain - 1) // gain
+    affordable = max(0, coins - reserve) // price if price else 1
+    return min(needed, affordable, limit if stable_price else min(limit, 1))
+
+
+def confirmed_experience_presses(*, before_level, before_progress, before_coins,
+                                 level, progress, coins, price, planned,
+                                 gain=VERIFIED_EXPERIENCE_GAIN):
+    """观测到的等级、经验和扣款均一致时，才把变化归因于本次输入。"""
+    if (not _positive_int(before_level) or not _positive_int(level) or level < before_level
+            or not all(_nonnegative_int(value) for value in (before_coins, coins, price, planned))
+            or not _positive_int(gain) or before_progress is None or progress is None):
+        return None
+    before_xp, before_threshold = before_progress
+    xp, threshold = progress
+    if not (0 <= before_xp < before_threshold):
+        return None
+    if level == before_level:
+        if threshold != before_threshold or not 0 <= xp < threshold:
+            return None
+        gained = xp - before_xp
+    else:
+        gained = before_threshold - before_xp
+        for intermediate in range(before_level + 1, level):
+            needed = _VERIFIED_EXPERIENCE_REQUIREMENTS.get(intermediate)
+            if needed is None:
+                return None
+            gained += needed
+        if progress == (0, 0):
+            # 达到上限时，最后一次已确认输入可能有一部分经验溢出。
+            gained = (gained + gain - 1) // gain * gain
+        elif not (0 <= xp < threshold and _VERIFIED_EXPERIENCE_REQUIREMENTS.get(level, threshold) == threshold):
+            return None
+        else:
+            gained += xp
+    accepted, remainder = divmod(gained, gain)
+    if remainder == 0 and 0 <= accepted <= planned and before_coins - coins == accepted * price:
+        return accepted
+    return None
+
+
 def next_final_round_action(
     *, level: int | None, coins: int | None,
     experience_current: int | None = None, experience_required: int | None = None,
-    level_capped: bool = False, xp_cost: int = 4, xp_gain: int = 4,
+    level_capped: bool = False, xp_cost: int = 4,
+    xp_gain: int | None = VERIFIED_EXPERIENCE_GAIN,
 ) -> FinalRoundDecision:
     """在最终回合花完金币，仅在预算足够完成下一整级时升级。
     回合检测由调用方负责，每次动作后都必须重新观测。
@@ -203,7 +266,7 @@ def next_final_round_action(
         return FinalRoundDecision("recover", "final_round_unknown_level_or_coins")
     if type(level_capped) is not bool:
         return FinalRoundDecision("recover", "final_round_cap_unknown")
-    if not _nonnegative_int(xp_cost) or not _positive_int(xp_gain):
+    if not _nonnegative_int(xp_cost):
         return FinalRoundDecision("recover", "final_round_invalid_experience_purchase")
     if coins == 0 and (xp_cost != 0 or level_capped):
         return FinalRoundDecision("save", "final_round_gold_exhausted")
@@ -233,7 +296,8 @@ def next_final_round_action(
 def evaluate_all_in_policy(
     config: EconomyConfig | None, *, current_round: tuple[int, int] | None,
     level: int | None, coins: int | None, experience_current: int | None = None,
-    experience_required: int | None = None, xp_cost: int = 4, xp_gain: int = 4,
+    experience_required: int | None = None, xp_cost: int = 4,
+    xp_gain: int | None = VERIFIED_EXPERIENCE_GAIN,
 ) -> AllInDecision:
     """在配置的回合允许零保留金币，并使用最终目标。
     enabled 仅授权 reserve_gold=0 与 purchase_reserve_gold=0；不能覆盖未知的角色证据、布阵规则或升级门槛。

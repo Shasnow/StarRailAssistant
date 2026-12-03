@@ -5,6 +5,64 @@ import math
 import re
 
 
+_DETAIL_POSITION_LABELS = {"前台", "后台", "前后台", "前台角色", "后台角色", "前台/后台"}
+
+
+def merge_character_name_rows(rows):
+    """仅当同一行的重叠文字一致时合并姓名片段。几何和相同的前后缀都要支持删去重复部分。文字冲突时保留未知，避免把变体合并成基础角色。
+    此过程不用模糊匹配补字。
+    """
+    if not rows:
+        return rows
+    fragments = []
+    try:
+        for row in rows:
+            points, text, score = row[:3]
+            if not isinstance(text, str) or not text:
+                continue
+            if isinstance(score, bool) or not math.isfinite(float(score)) or not 0 <= float(score) <= 1:
+                return []
+            score = float(score)
+            points = [(float(x), float(y)) for x, y in points]
+            if len(points) != 4 or any(not math.isfinite(v) for point in points for v in point):
+                return []
+            left, right = min(x for x, y in points), max(x for x, y in points)
+            top, bottom = min(y for x, y in points), max(y for x, y in points)
+            if right <= left or bottom <= top:
+                return []
+            fragments.append((left, top, right, bottom, text, score))
+    except (ValueError, TypeError, IndexError, OverflowError):
+        return []
+    fragments.sort(key=lambda item: (item[1], item[0]))
+    lines = []
+    for left, top, right, bottom, text, score in fragments:
+        same = next((line for line in reversed(lines)
+                     if min(bottom, line[3]) - max(top, line[1])
+                        >= .5 * min(bottom-top, line[3]-line[1])
+                     and left <= line[2] + max(12, (bottom-top)*1.5)
+                     and right >= line[0] - max(12, (bottom-top)*1.5)), None)
+        if same is None:
+            lines.append([left, top, right, bottom, text, score])
+            continue
+        if left < same[2]:
+            if text == same[4] and abs(left-same[0]) <= 3 and abs(right-same[2]) <= 3:
+                same[5] = min(float(same[5]), float(score))
+                continue
+            overlap = same[2]-left
+            width_per_char = (right-left)/len(text)
+            estimate = min(len(text), max(1, round(overlap/width_per_char)))
+            agreements = [n for n in range(1, min(len(same[4]), len(text))+1)
+                          if same[4][-n:] == text[:n] and abs(n-estimate) <= 1]
+            if not agreements:
+                return []
+            text = text[max(agreements):]
+        same[2], same[3], same[1] = max(right, same[2]), max(bottom, same[3]), min(top, same[1])
+        same[4] += text
+        same[5] = min(float(same[5]), float(score))
+    return [([[l, t], [r, t], [r, b], [l, b]], text, score)
+            for l, t, r, b, text, score in lines]
+
+
 def foreground_pixels(image, *, kind):
     """保留人口栏的亮字及红字，或金币栏随背景变化的黑/白数字。"""
     image = image.convert('RGB')
@@ -123,3 +181,85 @@ def ground_crop_rows(rows, source_image, *, kind, scale=1):
         return [(new_box, text, score)], evidence
     except (TypeError, ValueError, IndexError, OverflowError, AttributeError):
         return rows, evidence
+
+
+def _title_with_overlapping_position_icon(rows):
+    """精确的独立站位标签和小图标发生裁切时，从局部几何恢复一条标题。"""
+    if not isinstance(rows, (list, tuple)) or len(rows) != 3:
+        return []
+    parts = [merge_character_name_rows([row]) for row in rows]
+    if not all(parts):
+        return []
+    icons, labels, titles = [], [], []
+    for (row,) in parts:
+        text = re.sub(r"\s+", "", row[1])
+        if text == "日":
+            icons.append(row)
+        elif text in _DETAIL_POSITION_LABELS:
+            labels.append(row)
+        else:
+            titles.append(row)
+    if not len(icons) == len(labels) == len(titles) == 1:
+        return []
+
+    def bounds(row):
+        (left, top), _, (right, bottom), _ = row[0]
+        return left, top, right, bottom
+
+    icon_left, icon_top, icon_right, icon_bottom = bounds(icons[0])
+    label_left, label_top, label_right, label_bottom = bounds(labels[0])
+    title_left, title_top, title_right, title_bottom = bounds(titles[0])
+    icon_width = icon_right - icon_left
+    label_height = label_bottom - label_top
+    if (0 <= label_top - title_bottom <= title_bottom - title_top
+            and title_left <= icon_left < label_left < icon_right <= title_right
+            and label_right > icon_right
+            and 0 < icon_right - label_left <= .25 * icon_width
+            and label_top <= icon_top < icon_bottom <= label_bottom
+            and icon_width <= label_height and icon_bottom - icon_top <= .85 * label_height):
+        return titles
+    return []
+
+
+def detail_name_rows(rows):
+    """排除详情标题下方的站位角标，同时保留姓名噪声供严格解析。角标图标有时会被读成类似“日前台”的字形。
+    仅当它位于标题正下方、单独一行、尺寸更小且横向对齐时，可去掉这个前缀。其他下方文字和同一行的冲突仍交给严格的白名单姓名解析器。
+    """
+    merged = merge_character_name_rows(rows)
+    if not merged:
+        return _title_with_overlapping_position_icon(rows) or merged
+
+    def label_kind(row):
+        text = re.sub(r"\s+", "", row[1])
+        if text in _DETAIL_POSITION_LABELS:
+            return "plain"
+        # 底部被裁切的角标可能读成“前后全”。
+        # 只有第二行的大小和位置都满足小角标的对齐条件时，才继续处理。
+        if text == "前后全":
+            return "noisy_badge"
+        if text[:1] in {"日", "口", "目", "曰", "田", "□"} and text[1:] in _DETAIL_POSITION_LABELS:
+            return "icon"
+        return None
+
+    names = [row for row in merged if label_kind(row) is None]
+    if not names:
+        return []
+    name_left = min(min(point[0] for point in row[0]) for row in names)
+    name_right = max(max(point[0] for point in row[0]) for row in names)
+    name_bottom = max(max(point[1] for point in row[0]) for row in names)
+    name_height = max(max(point[1] for point in row[0]) - min(point[1] for point in row[0])
+                      for row in names)
+    result = []
+    for row in merged:
+        kind = label_kind(row)
+        left, right = min(point[0] for point in row[0]), max(point[0] for point in row[0])
+        top, bottom = min(point[1] for point in row[0]), max(point[1] for point in row[0])
+        below = top >= name_bottom
+        if kind == "plain" and below:
+            continue  # 沿用原来的精确标签判断。
+        if (kind in {"icon", "noisy_badge"} and below and top - name_bottom <= name_height
+                and bottom - top <= .85 * name_height
+                and min(right, name_right) > max(left, name_left)):
+            continue
+        result.append(row)
+    return result

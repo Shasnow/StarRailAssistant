@@ -70,7 +70,7 @@ def load_match_template(template, grayscale):
 
 
 def locate_first(needle, haystack, *, confidence):
-    """已转换数组的逐行首个匹配；不裁剪、不改变候选顺序或严格阈值。"""
+    """已转换数组的逐行首个匹配，沿用原有候选顺序和严格阈值。"""
     import cv2
     import numpy as np
 
@@ -80,8 +80,7 @@ def locate_first(needle, haystack, *, confidence):
         raise ValueError("needle dimension(s) exceed the haystack image or region dimensions")
     scores = cv2.matchTemplate(haystack, needle, cv2.TM_CCOEFF_NORMED)
     accepted = scores > confidence
-    # 布尔 argmax 取 C 顺序的第一个 True；全 False 时仍需显式拒绝。
-    # 仅省去 Pyscreeze 的全屏 int64 索引网格，不能改为最高分位置。
+    # 布尔 argmax 按行选取第一个合格位置，并通过原掩膜排除全 False。
     y, x = np.unravel_index(accepted.argmax(), accepted.shape)
     return (x, y, width, height) if accepted[y, x] else None
 
@@ -276,10 +275,10 @@ class UnicodeTemplateOperator:
         return -1, None
 
     def click_img(self, template, x_offset=0, y_offset=0, after_sleep=0):
-        from SRACore.operators.ioperator import IOperator
-
         self._check_stop()
-        result = IOperator.click_img(self, template, x_offset, y_offset, after_sleep)
+        box = self.locate(template)
+        # Plus 依据点击返回结果决定是否推进到下一页。
+        result = box is not None and self.click_box(box, x_offset, y_offset, after_sleep)
         self._check_stop()
         return result
 

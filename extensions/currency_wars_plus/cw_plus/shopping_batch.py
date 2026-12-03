@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
+from .preparation import observation_identity
+
 
 def _valid_name(name: Any) -> bool:
     return isinstance(name, str) and bool(name.strip())
@@ -31,7 +33,7 @@ class ShoppingBatch:
         槽位状态可为字符串，也可为具有 value 的枚举。
         证据有效性由调用方负责；本模块刻意不依赖运行时。
         只有已确认 EMPTY 的备战区槽位增加购买空间。
-        已确认 LOCKED 槽位没有角色，也不提供购买空间。
+        已确认的锁定槽和道具都不提供购买空间。
         已确认 NPC 不参与购买副本计数，也不要求不存在的星级证据。
         """
         areas = ("on_field", "off_field", "in_hand")
@@ -44,19 +46,16 @@ class ShoppingBatch:
             if not isinstance(slots, Sequence) or isinstance(slots, (str, bytes)):
                 return None
             for observation in slots:
-                state = getattr(observation, "state", None)
-                state = getattr(state, "value", state)
-                if isinstance(state, str):
-                    state = state.lower()
+                identity = observation_identity(observation)
+                if identity is None:
+                    return None
+                state, name = identity
                 if state == "empty":
                     spaces += area == "in_hand"
                     continue
-                if state == "locked":
+                if state in ("locked", "item"):
                     continue
-                if state != "known":
-                    return None
                 character = getattr(observation, "character", None)
-                name = getattr(character, "name", None)
                 if getattr(character, "is_npc", False):
                     if (not _valid_name(name) or name.strip().isdecimal()
                             or getattr(observation, "occupied", None) is False
@@ -84,6 +83,9 @@ class ShoppingBatch:
     @property
     def pending_count(self) -> int:
         return self._pending_count
+
+    def held_copies(self, name: str) -> int:
+        return self._copies.get(name, 0)
 
     def missing_goals(self, goals: Mapping[str, int]) -> dict[str, int]:
         """即使安全购买空间耗尽，也返回未满足的目标。"""

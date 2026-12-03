@@ -1,7 +1,9 @@
-# 角色数据和基础工具来自 Shasnow/StarRailAssistant。
-# Yukki：角色表在本扩展命名空间内独立加载，隔离昵称和运行状态。
 import dataclasses
 import enum
+import json
+import re
+import unicodedata
+from pathlib import Path
 
 
 class Faction(enum.IntEnum):
@@ -81,6 +83,13 @@ class Character:
     is_locked: bool = False  # 是否已锁定, 锁定的角色无法参与交换
     is_npc: bool = False  # 是否是非玩家控制角色, 这类角色没有星级，无法装备
     stars: int = 0  # 角色星级
+    # S2 图鉴数据和运行中不断更新的观测状态独立保存。
+    is_hidden: bool = False
+    purchasable: bool = True
+    cost_variants: tuple[int, ...] = ()
+    role_ids: tuple[str, ...] = ()
+    traits: tuple[str, ...] = ()
+    trait_ids: tuple[str, ...] = ()
 
     def __post_init__(self):
         if self.priority is None:
@@ -99,179 +108,87 @@ class Character:
         self.position = self.positioning
 
 
+
+def normalize_character_name(name: str) -> str:
+    """只归一化完整角色名，基础名字无法确定变体。"""
+    if not isinstance(name, str):
+        return ""
+    value = "".join(unicodedata.normalize("NFKC", name).split()).replace("•", "·")
+    return re.sub(r"^银狼lv[.·]?999$", "银狼LV.999", value, flags=re.IGNORECASE)
+
+
 class Characters:
+    """从官方 4.7 快照构建独立的 S2 角色状态。cost 表示图鉴中费用最低的形态，当前商店价格以界面读数为准，采购仍须核实成交。
     """
-    角色工具类
-    提供角色信息查询、设置开拓者名称等功能
-    """
-    Cyrene = Character('昔涟', 5, Positioning.OnField)
-    DanHeng_PermansorTerrae = Character('丹恒·腾荒', 2, Positioning.OffField)
-    Evernight = Character('长夜月', 4, Positioning.OnOffField)
-    Cerydra = Character('刻律德菈', 3, Positioning.OnOffField)
-    Hysilens = Character('海瑟音', 4, Positioning.OnField)
-    Archer = Character('Archer', 5, Positioning.OnField)
-    Saber = Character('Saber', 3, Positioning.OnOffField)
-    Phainon = Character('白厄', 3, Positioning.OnField)
-    Cipher = Character('赛飞儿', 1, Positioning.OnField)
-    Hyacine = Character('风堇', 2, Positioning.OnField)
-    Anaxa = Character('那刻夏', 3, Positioning.OffField)
-    Castorice = Character('遐蝶', 4, Positioning.OnField)
-    Mydei = Character('万敌', 2, Positioning.OnOffField)
-    Tribbie = Character('缇宝', 2, Positioning.OnOffField)
-    Aglaea = Character('阿格莱雅', 1, Positioning.OnField)
-    TheHerta = Character('大黑塔', 4, Positioning.OnField)
-    Sunday = Character('星期日', 3, Positioning.OnField)
-    Fugue = Character('忘归人', 3, Positioning.OffField)
-    Rappa = Character('乱破', 1, Positioning.OnField)
-    Lingsha = Character('灵砂', 2, Positioning.OnField)
-    Feixiao = Character('飞霄', 1, Positioning.OnField)
-    Moze = Character('貊泽', 1, Positioning.OffField)
-    Jiaoqiu = Character('椒丘', 1, Positioning.OnField)
-    Yunli = Character('云璃', 5, Positioning.OffField)
-    Jade = Character('翡翠', 1, Positioning.OffField)
-    Firefly = Character('流萤', 5, Positioning.OnField)
-    Boothill = Character('波提欧', 4, Positioning.OnField)
-    Robin = Character('知更鸟', 4, Positioning.OffField)
-    Aventurine = Character('砂金', 2, Positioning.OnField)
-    Acheron = Character('黄泉', 3, Positioning.OnField)
-    Gallagher = Character('加拉赫', 1, Positioning.OnOffField)
-    Sparkle = Character('花火', 2, Positioning.OffField)
-    BlackSwan = Character('黑天鹅', 5, Positioning.OffField)
-    DrRatio = Character('真理医生', 3, Positioning.OnField)
-    RuanMei = Character('阮·梅', 2, Positioning.OffField)
-    Argenti = Character('银枝', 2, Positioning.OnField)
-    Huohuo = Character('藿藿', 2, Positioning.OnOffField)
-    TopazAndNumby = Character('托帕&账账', 5, Positioning.OffField)
-    Jingliu = Character('镜流', 3, Positioning.OffField)
-    FuXuan = Character('符玄', 4, Positioning.OffField)
-    DanHeng_ImbibitorLunae = Character('丹恒·饮月', 2, Positioning.OnField)
-    Kafka = Character('卡芙卡', 2, Positioning.OnField)
-    Blade = Character('刃', 1, Positioning.OffField)
-    Luocha = Character('罗刹', 4, Positioning.OffField)
-    SilverWolf = Character('银狼', 4, Positioning.OnOffField)
-    JingYuan = Character('景元', 5, Positioning.OnField)
-    Seele = Character('希儿', 3, Positioning.OnField)
-    Gepard = Character('杰帕德', 4, Positioning.OnField)
-    Natasha = Character('娜塔莎', 3, Positioning.OffField)
-    Bronya = Character('布洛妮娅', 5, Positioning.OnField)
-    Welt = Character('瓦尔特', 5, Positioning.OnField)
-    Himeko = Character('姬子', 3, Positioning.OffField)
-    Yanqing = Character('彦卿', 3, Positioning.OffField)
-    Asta = Character('艾丝妲', 1, Positioning.OnField)
-    Sampo = Character('桑博', 1, Positioning.OnOffField)
-    March7th = Character('三月七', 1, Positioning.OffField)
-    Tingyun = Character('停云', 1, Positioning.OffField)
-    Qingque = Character('青雀', 1, Positioning.OnField)
-    Pela = Character('佩拉', 2, Positioning.OffField)
-    Herta = Character('黑塔', 1, Positioning.OnOffField)
-    Trailblazer = Character('开拓者', 4, Positioning.OnField)
-    TheDahlia = Character('大丽花', 1, Positioning.OnOffField)
-    YaoGuang = Character('爻光', 1, Positioning.OnOffField)
-    Sparxie = Character('火花', 4, Positioning.OnField)
-    Ashveil = Character('不死途', 2, Positioning.OnOffField)
-    SilverWolfLV999 = Character('银狼LV.999', 5, Positioning.OnOffField)
-    Evanescia = Character('绯英', 2, Positioning.OnOffField)
-    Himoko_Nova = Character('姬子·启行', 3, Positioning.OnField)
-    Mortenax_Blade = Character('千冶·刃', 2, Positioning.OffField)
-    Rin_Tohsaka = Character('远坂凛', 1, Positioning.OnOffField)
-    Gilgamesh = Character('吉尔伽美什', 2, Positioning.OnOffField)
 
-
-    # 角色列表
-    characters: dict[str, Character] = {
-        '貊泽': Moze,
-        '乱破': Rappa,
-        '花火': Sparkle,
-        '遐蝶': Castorice,
-        '银枝': Argenti,
-        '丹恒·饮月': DanHeng_ImbibitorLunae,
-        '灵砂': Lingsha,
-        '大黑塔': TheHerta,
-        '托帕&账账': TopazAndNumby,
-        '景元': JingYuan,
-        '云璃': Yunli,
-        '昔涟': Cyrene,
-        '布洛妮娅': Bronya,
-        '罗刹': Luocha,
-        '知更鸟': Robin,
-        '姬子': Himeko,
-        '镜流': Jingliu,
-        '真理医生': DrRatio,
-        '那刻夏': Anaxa,
-        '长夜月': Evernight,
-        '飞霄': Feixiao,
-        '阮·梅': RuanMei,
-        '砂金': Aventurine,
-        '缇宝': Tribbie,
-        '万敌': Mydei,
-        '风堇': Hyacine,
-        '丹恒·腾荒': DanHeng_PermansorTerrae,
-        '黑塔': Herta,
-        '赛飞儿': Cipher,
-        '青雀': Qingque,
-        '刃': Blade,
-        '翡翠': Jade,
-        '瓦尔特': Welt,
-        'Archer': Archer,
-        '黑天鹅': BlackSwan,
-        '流萤': Firefly,
-        '银狼': SilverWolf,
-        '杰帕德': Gepard,
-        '符玄': FuXuan,
-        '波提欧': Boothill,
-        '彦卿': Yanqing,
-        '海瑟音': Hysilens,
-        'Saber': Saber,
-        '希儿': Seele,
-        '娜塔莎': Natasha,
-        '忘归人': Fugue,
-        '黄泉': Acheron,
-        '星期日': Sunday,
-        '白厄': Phainon,
-        '刻律德拉': Cerydra,
-        '刻律德菈': Cerydra,
-        '刻律德': Cerydra,
-        '卡芙卡': Kafka,
-        '佩拉': Pela,
-        '藿藿': Huohuo,
-        '三月七': March7th,
-        '艾丝妲': Asta,
-        '桑博': Sampo,
-        '停云': Tingyun,
-        '椒丘': Jiaoqiu,
-        '加拉赫': Gallagher,
-        '阿格莱雅': Aglaea,
-        '开拓者': Trailblazer,
-        '大丽花': TheDahlia,
-        '交光': YaoGuang,
-        '爻光': YaoGuang,
-        '火花': Sparxie,
-        '不死途': Ashveil,
-        '银狼LV.999': SilverWolfLV999,
-        '绯英': Evanescia,
-        '姬子·启行': Himoko_Nova,
-        '千冶·刃': Mortenax_Blade,
-        '远坂凛': Rin_Tohsaka,
-        '吉尔伽美什': Gilgamesh,
+    game_version = "4.7"
+    season_id = "2"
+    username = "开拓者"
+    characters: dict[str, Character] = {}
+    catalogue: dict[str, Character] = {}
+    _aliases = {
+        "刻律德拉": "刻律德菈", "刻律德": "刻律德菈", "交光": "爻光",
+        "干冶·刃": "千冶·刃", "星神·阿哈": "星神★阿哈", "星神阿哈": "星神★阿哈",
+        "知更鸟晴歌": "知更鸟·晴歌", "砂金戏浪": "砂金·戏浪",
     }
-    username = '开拓者'  # 角色名称
 
     @classmethod
     def get_character(cls, name: str) -> Character | None:
-        """根据名称获取角色信息"""
-        name = name.replace('•', '·').replace('傑', '杰').replace('姐', '妲')
-        if name == cls.username:
+        value = normalize_character_name(name)
+        value = cls._aliases.get(value, value)
+        # 玩家昵称不能覆盖已知员工或其变体。
+        known = cls.characters.get(value)
+        if known is not None:
+            return known
+        if value and value == normalize_character_name(cls.username):
             return cls.Trailblazer
-        return cls.characters.get(name)
+        return None
 
     @classmethod
     def new_character(cls, name: str) -> Character:
-        """创建一个新的角色对象"""
-        character = Character(name, cost=0, positioning=Positioning.OnOffField, is_locked=True)
-        cls.characters[name] = character
+        """保留已知员工的身份，身份未知的占位继续按锁定处理。"""
+        value = normalize_character_name(name)
+        known = cls.get_character(value)
+        if known is not None:
+            return known
+        character = Character(value, cost=0, positioning=Positioning.OnOffField,
+                              is_locked=True, purchasable=False)
+        cls.characters[value] = character
         return character
 
     @classmethod
     def set_username(cls, username: str):
-        """设置开拓者名称"""
-        cls.username = username
+        if not isinstance(username, str):
+            raise TypeError("开拓者名称必须为字符串")
+        cls.username = username.strip()
+
+    @classmethod
+    def get_purchasable_character(cls, name: str) -> Character | None:
+        character = cls.get_character(name)
+        return (character if character is not None and character.purchasable
+                and not character.is_hidden and not character.is_locked else None)
+
+
+def _load_catalogue():
+    data = json.loads(Path(__file__).with_name("season_47_catalog.json").read_text(encoding="utf-8"))
+    if (data["game_version"], data["season_id"]) != (Characters.game_version, Characters.season_id):
+        raise ValueError("角色目录版本与当前赛季不符")
+    positions = {"Front": Positioning.OnField, "Back": Positioning.OffField,
+                 "Common": Positioning.OnOffField}
+    for row in data["roles"]:
+        name = row["name"]
+        if name in Characters.catalogue:
+            raise ValueError(f"角色目录重名：{name}")
+        character = Character(name, row["cost"], positions[row["position"]],
+            is_hidden=row["hidden"], purchasable=row["purchasable"],
+            cost_variants=tuple(row["cost_variants"]), role_ids=tuple(row["role_ids"]),
+            traits=tuple(row["traits"]), trait_ids=tuple(row["trait_ids"]))
+        Characters.catalogue[name] = character
+        Characters.characters[name] = character
+        setattr(Characters, row["attribute"], character)
+    for alias, canonical in Characters._aliases.items():
+        Characters.characters[alias] = Characters.catalogue[canonical]
+
+
+_load_catalogue()
+del _load_catalogue

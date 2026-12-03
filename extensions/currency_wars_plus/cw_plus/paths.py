@@ -1,18 +1,30 @@
 """统一管理扩展自有资源及可写数据目录。"""
+import os
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 RESOURCE_ROOT = PACKAGE_ROOT / "resources"
 CALIBRATION_ROOT = PACKAGE_ROOT / "calibration"
 STRATEGY_ROOT = PACKAGE_ROOT / "strategies"
-DEFAULT_STRATEGY = "himeko_level5_quality_level7_two_star_20261018"
+DEFAULT_STRATEGY = "s2_silver_wolf_999_elation_moon"
 
 
+# Yukki/ssyb：S2 的状态与旧赛季、原版货币战争分别存放。
 def default_data_dir() -> Path:
-    """存档与诊断沿用宿主的数据根目录，并与原版货币战争隔离。"""
+    """新赛季使用同级新目录，不读取、删除或重签旧赛季续跑记录。"""
+    override = os.environ.get("SRA_CW_DATA_DIR", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
     from SRACore.util.const import AppDataDir
 
-    return Path(AppDataDir) / "currency_wars_plus"
+    return Path(AppDataDir) / "currency_wars_plus_s2"
+
+
+def extension_config_path() -> Path:
+    """宿主配置位置不受单独的Plus状态目录覆盖影响。"""
+    from SRACore.util.const import AppDataDir
+
+    return Path(AppDataDir) / "extensions.json"
 
 
 # ssyb：裸名称从本包读取，显式路径保持用户指定含义。
