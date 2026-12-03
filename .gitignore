@@ -3,8 +3,10 @@
 /log/
 /tmp/
 
-# 测试相关
-test*
+# 测试相关（仅忽略仓库根目录的临时脚本，tests/ 内的测试需要纳入版本控制）
+/test*
+!/tests/
+!/tests/**
 
 # IDE / 编辑器
 /.vscode/

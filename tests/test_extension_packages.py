@@ -1,6 +1,7 @@
 """扩展目录包与 ``locales/`` 约定的回归测试。"""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from SRACore.extension import extension_registry, load_extensions
@@ -51,3 +52,35 @@ def test_legacy_single_file_extensions_are_ignored(tmp_path: Path) -> None:
     scores.mkdir()
     (scores / 'data.json').write_text('{}', encoding='utf-8')
     load_extensions(str(tmp_path))
+
+
+def test_dotted_directory_package(tmp_path: Path, monkeypatch) -> None:
+    """目录名含点（Publisher.Extension）时应作为一级扩展包加载，并支持包内相对导入。"""
+    monkeypatch.chdir(tmp_path)
+    extension = tmp_path / 'extensions' / 'LoaderTestPub.LoaderTestExt'
+    extension.mkdir(parents=True)
+    (extension / '__init__.py').write_text(
+        "from SRACore.extension import BaseExtension, extension\n"
+        "from . import helper\n"
+        "@extension(name='点号目录测试')\n"
+        "class LoaderTestExtExtension(BaseExtension):\n"
+        "    def run(self) -> bool:\n"
+        "        return helper.OK\n",
+        encoding='utf-8',
+    )
+    (extension / 'helper.py').write_text('OK = True\n', encoding='utf-8')
+    (extension / 'locales').mkdir()
+    (extension / 'locales' / 'zh-CN.json').write_text(
+        '{"name": "点号目录测试"}', encoding='utf-8'
+    )
+
+    try:
+        load_extensions()
+        assert extension_registry.has_id('LoaderTestExt')
+        entry = extension_registry.get('LoaderTestExt')
+        assert entry.package_dir == extension.resolve()
+        assert extension_registry.get_meta('LoaderTestExt')['name'] == '点号目录测试'
+    finally:
+        prefix = 'extensions.__dir_LoaderTestPub_LoaderTestExt'
+        for name in [n for n in sys.modules if n == prefix or n.startswith(prefix + '.')]:
+            sys.modules.pop(name, None)

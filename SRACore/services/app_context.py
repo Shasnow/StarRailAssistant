@@ -19,6 +19,8 @@ from SRACore.extension import (
     load_extensions,
     reload_extensions,
 )
+from SRACore.extension import market
+from SRACore.thread.runner import RunStatus
 from SRACore.localization import Resources
 from SRACore.operators.factory import OperatorFactory, OperatorType
 from SRACore.operators.ioperator import IOperator
@@ -338,6 +340,162 @@ class AppContext:
         if restarted:
             message += Resources.extension_reloadRestarted(', '.join(restarted))
         return True, message
+
+    # ── 扩展市场 ──
+
+    def extension_market_search(self, keyword: str, refresh: bool = False
+                                ) -> tuple[bool, str, list[dict[str, Any]]]:
+        """搜索扩展索引，并附带已安装版本信息。"""
+        try:
+            index = market.fetch_index(refresh=refresh)
+        except market.MarketError as error:
+            return False, str(error), []
+        items = market.search(index, keyword, Resources.lang,
+                              installed=market.read_installed())
+        if not items:
+            return True, Resources.extension_searchEmpty, []
+        return True, Resources.extension_searchTitle(len(items)), items
+
+    def extension_market_install(self, identifier: str, version: str | None = None,
+                                 refresh: bool = False
+                                 ) -> tuple[bool, str, dict[str, Any] | None]:
+        """从索引安装指定扩展，失败时回滚到安装前状态。"""
+        try:
+            index = market.fetch_index(refresh=refresh)
+        except market.MarketError as error:
+            return False, str(error), None
+        return self._extension_install_from_index(index, identifier, version)
+
+    def extension_market_uninstall(self, name: str
+                                   ) -> tuple[bool, str, dict[str, Any] | None]:
+        """卸载已安装的扩展，`name` 可以是安装标识或扩展运行 id。"""
+        installed = market.read_installed()
+        identifier = name if name in installed else next(
+            (item for item, data in installed.items()
+             if str(data.get("extension_id", "")) == name), None)
+        if identifier is None:
+            return False, Resources.extension_marketNotInstalled(name), None
+
+        extension_id = str(installed[identifier].get("extension_id", ""))
+        ok, message = self._extension_market_prepare(extension_id)
+        if not ok:
+            return False, message, None
+        try:
+            market.remove_installed(identifier)
+        except OSError as error:
+            return False, Resources.extension_uninstallFailed(identifier, str(error)), None
+
+        self.extension_reload()
+        return True, Resources.extension_uninstallDone(identifier), {"identifier": identifier}
+
+    def extension_market_updates(self, refresh: bool = False
+                                 ) -> tuple[bool, str, list[dict[str, Any]]]:
+        """列出已安装且存在可用更新的扩展。"""
+        try:
+            index = market.fetch_index(refresh=refresh)
+        except market.MarketError as error:
+            return False, str(error), []
+        updates = market.find_updates(index, language=Resources.lang)
+        if not updates:
+            return True, Resources.extension_upgradableEmpty, []
+        return True, Resources.extension_upgradableTitle(len(updates)), updates
+
+    def extension_market_update(self, name: str | None = None, all_: bool = False,
+                                refresh: bool = False
+                                ) -> tuple[bool, str, list[dict[str, Any]]]:
+        """更新指定扩展或全部可更新扩展。"""
+        try:
+            index = market.fetch_index(refresh=refresh)
+        except market.MarketError as error:
+            return False, str(error), []
+
+        updates = market.find_updates(index, language=Resources.lang)
+        if not all_:
+            if not name:
+                return False, Resources.extension_updateNeedTarget, []
+            matched = [item for item in updates
+                       if item["identifier"] == name or item["extension_id"] == name]
+            if not matched:
+                installed = market.read_installed()
+                known = name in installed or any(
+                    str(data.get("extension_id", "")) == name
+                    for data in installed.values())
+                if not known:
+                    return False, Resources.extension_marketNotInstalled(name), []
+            updates = matched
+        if not updates:
+            return True, Resources.extension_updateNone, []
+
+        succeeded: list[dict[str, Any]] = []
+        failures: list[str] = []
+        for item in updates:
+            ok, message, data = self._extension_install_from_index(
+                index, item["identifier"], item["latest"])
+            if ok and data is not None:
+                succeeded.append(data)
+            else:
+                failures.append(message)
+
+        if failures:
+            return False, "\n".join(failures), succeeded
+        return True, Resources.extension_updateDone(len(succeeded)), succeeded
+
+    def _extension_market_prepare(self, extension_id: str | None) -> tuple[bool, str]:
+        """安装/卸载前停止目标扩展；其他任务或扩展在运行时拒绝操作。
+
+        安装/卸载后不会自动重启目标扩展：无论成功还是失败都保持停止状态，
+        由用户按需重新启用，避免失败路径与成功路径行为不一致。
+        """
+        if self.task_manager.info.status is RunStatus.RUNNING:
+            return False, Resources.extension_marketBusy
+
+        runner = self.extension_runner
+        if runner.info.status is RunStatus.RUNNING:
+            if extension_id and runner.info.unit == extension_id:
+                runner.stop_thread()
+            else:
+                return False, Resources.extension_marketBusy
+
+        if extension_id and extension_id in runner.extensions:
+            runner.stop_extension(extension_id)
+        return True, ""
+
+    def _extension_install_from_index(self, index: dict[str, Any], identifier: str,
+                                      version: str | None
+                                      ) -> tuple[bool, str, dict[str, Any] | None]:
+        try:
+            resolved = market.resolve(index, identifier, version)
+        except market.MarketError as error:
+            return False, str(error), None
+
+        installed = market.read_installed()
+        previous = installed.get(identifier)
+        old_extension_id = str(previous.get("extension_id", "")) if previous else None
+
+        ok, message = self._extension_market_prepare(old_extension_id)
+        if not ok:
+            return False, message, None
+
+        try:
+            package = market.install_package(resolved)
+        except market.MarketError as error:
+            return False, Resources.extension_installFailed(identifier, str(error)), None
+
+        ok, _ = self.extension_reload()
+        if not ok or not extension_registry.has_id(package.extension_id):
+            market.rollback_install(package)
+            self.extension_reload()
+            return False, Resources.extension_marketRollback, None
+
+        market.finalize_install(package)
+
+        data = {
+            "identifier": package.identifier,
+            "extension_id": package.extension_id,
+            "version": package.version,
+            "replaced": package.replaced,
+        }
+        return True, Resources.extension_installDone(identifier, package.version), data
 
     # ── Operator ──
 

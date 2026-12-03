@@ -698,6 +698,136 @@ zh-cn = "扩展状态"
 en-us = "Extension status"
 ru-ru = "Состояние расширений"
 
+[cli.extension.listUpgradableHelp]
+zh-cn = "只列出可更新的扩展"
+en-us = "Only list extensions with available updates"
+ru-ru = "Показать только расширения с доступными обновлениями"
+
+[cli.extension.searchDescription]
+zh-cn = "搜索扩展市场"
+en-us = "Search the extension market"
+ru-ru = "Поиск в магазине расширений"
+
+[cli.extension.searchKeywordHelp]
+zh-cn = "关键字，留空列出全部可安装扩展"
+en-us = "Keyword; leave empty to list all installable extensions"
+ru-ru = "Ключевое слово; пусто — все доступные расширения"
+
+[cli.extension.searchHeader]
+zh-cn = "扩展市场："
+en-us = "Extension market:"
+ru-ru = "Магазин расширений:"
+
+[cli.extension.refreshHelp]
+zh-cn = "强制刷新扩展索引"
+en-us = "Force refresh the extension index"
+ru-ru = "Принудительно обновить индекс расширений"
+
+[cli.extension.installDescription]
+zh-cn = "从扩展市场安装扩展"
+en-us = "Install an extension from the market"
+ru-ru = "Установить расширение из магазина"
+
+[cli.extension.installTargetHelp]
+zh-cn = "扩展标识，可附加 @版本，例如 Publisher.Extension@1.0.0"
+en-us = "Extension identifier, optionally with @version, e.g. Publisher.Extension@1.0.0"
+ru-ru = "Идентификатор расширения, при необходимости с @версией"
+
+[cli.extension.uninstallDescription]
+zh-cn = "卸载已安装的扩展"
+en-us = "Uninstall an installed extension"
+ru-ru = "Удалить установленное расширение"
+
+[cli.extension.uninstallNameHelp]
+zh-cn = "扩展标识或运行 id"
+en-us = "Extension identifier or runtime id"
+ru-ru = "Идентификатор расширения или исполняемый id"
+
+[cli.extension.updateDescription]
+zh-cn = "更新已安装的扩展"
+en-us = "Update installed extensions"
+ru-ru = "Обновить установленные расширения"
+
+[cli.extension.updateTargetHelp]
+zh-cn = "要更新的扩展标识；不指定时需配合 --all"
+en-us = "Extension identifier to update; requires --all when omitted"
+ru-ru = "Идентификатор обновляемого расширения; без него нужен --all"
+
+[cli.extension.updateAllHelp]
+zh-cn = "更新全部可更新的扩展"
+en-us = "Update all extensions with available updates"
+ru-ru = "Обновить все расширения с обновлениями"
+
+[extension.searchEmpty]
+zh-cn = "没有匹配的扩展"
+en-us = "No matching extensions"
+ru-ru = "Подходящих расширений нет"
+
+[extension.searchTitle]
+zh-cn = "找到 {count} 个可安装扩展"
+en-us = "Found {count} installable extension(s)"
+ru-ru = "Найдено расширений: {count}"
+
+[extension.installDone]
+zh-cn = "已安装扩展 {identifier} {version}"
+en-us = "Installed extension {identifier} {version}"
+ru-ru = "Расширение {identifier} {version} установлено"
+
+[extension.installFailed]
+zh-cn = "安装扩展 {identifier} 失败：{error}"
+en-us = "Failed to install extension {identifier}: {error}"
+ru-ru = "Не удалось установить расширение {identifier}: {error}"
+
+[extension.uninstallDone]
+zh-cn = "已卸载扩展 {identifier}"
+en-us = "Uninstalled extension {identifier}"
+ru-ru = "Расширение {identifier} удалено"
+
+[extension.uninstallFailed]
+zh-cn = "卸载扩展 {identifier} 失败：{error}"
+en-us = "Failed to uninstall extension {identifier}: {error}"
+ru-ru = "Не удалось удалить расширение {identifier}: {error}"
+
+[extension.marketNotInstalled]
+zh-cn = "扩展 '{name}' 未安装"
+en-us = "Extension '{name}' is not installed"
+ru-ru = "Расширение «{name}» не установлено"
+
+[extension.marketBusy]
+zh-cn = "任务或扩展正在运行，请先停止后再操作"
+en-us = "A task or extension is running; stop it before continuing"
+ru-ru = "Задача или расширение выполняется; сначала остановите его"
+
+[extension.marketRollback]
+zh-cn = "扩展加载失败，已回滚到安装前状态"
+en-us = "Failed to load the extension; rolled back to the previous state"
+ru-ru = "Не удалось загрузить расширение; выполнен откат"
+
+[extension.updateNeedTarget]
+zh-cn = "请指定要更新的扩展，或使用 --all 更新全部"
+en-us = "Specify an extension to update, or use --all"
+ru-ru = "Укажите расширение или используйте --all"
+
+[extension.updateNone]
+zh-cn = "没有可更新的扩展"
+en-us = "No extensions to update"
+ru-ru = "Нет расширений для обновления"
+
+[extension.updateDone]
+zh-cn = "已更新 {count} 个扩展"
+en-us = "Updated {count} extension(s)"
+ru-ru = "Обновлено расширений: {count}"
+
+[extension.upgradableTitle]
+zh-cn = "有 {count} 个扩展可更新"
+en-us = "{count} extension(s) can be updated"
+ru-ru = "Доступны обновления для {count} расширений"
+
+[extension.upgradableEmpty]
+zh-cn = "没有可更新的扩展"
+en-us = "No extensions can be updated"
+ru-ru = "Обновлений нет"
+
 [cli.commands.listTitle]
 zh-cn = "可用命令"
 en-us = "Available commands"

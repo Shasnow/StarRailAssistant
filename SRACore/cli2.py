@@ -248,10 +248,27 @@ class SRACli(cmd2.Cmd):
 
     @staticmethod
     def _build_extension_list_parser() -> cmd2.Cmd2ArgumentParser:
-        return SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_listDescription)
+        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_listDescription)
+        parser.add_argument('--upgradable', action='store_true',
+                            help=Resources.cli_extension_listUpgradableHelp)
+        return parser
 
     @cmd2.as_subcommand_to("extension", "list", _build_extension_list_parser, help=Resources.cli_extension_listDescription)
-    def _extension_list(self, _: argparse.Namespace) -> None:
+    def _extension_list(self, args: argparse.Namespace) -> None:
+        if args.upgradable:
+            ok, message, data = self.context.extension_market_updates()
+            if not ok:
+                self.err(message)
+                return
+
+            def format_upgradable(items):
+                return "\n".join(
+                    f"  {i['identifier']} ({i['name']})  {i['installed_version']} -> {i['latest']}"
+                    for i in items)
+
+            self.ok(message, data if data else None, formatter=format_upgradable)
+            return
+
         data = self.context.extension_list()
         if not data:
             self.err(Resources.cli_extension_listEmpty)
@@ -266,6 +283,93 @@ class SRACli(cmd2.Cmd):
             return "\n".join(lines)
 
         self.output(True, Resources.cli_extension_listRegistered(len(data)), data, formatter=format_list)
+
+    @staticmethod
+    def _build_extension_search_parser() -> cmd2.Cmd2ArgumentParser:
+        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_searchDescription)
+        parser.add_argument('keyword', nargs='?', default='',
+                            help=Resources.cli_extension_searchKeywordHelp)
+        parser.add_argument('--refresh', action='store_true', help=Resources.cli_extension_refreshHelp)
+        return parser
+
+    @cmd2.as_subcommand_to("extension", "search", _build_extension_search_parser,
+                           help=Resources.cli_extension_searchDescription)
+    def _extension_search(self, args: argparse.Namespace) -> None:
+        ok, message, data = self.context.extension_market_search(args.keyword, refresh=args.refresh)
+        if not ok:
+            self.err(message)
+            return
+        if not data:
+            self.ok(message)
+            return
+
+        def format_search(items):
+            lines = [Resources.cli_extension_searchHeader]
+            for i in items:
+                installed = f"  [{i['installed_version']}]" if i['installed_version'] else ""
+                lines.append(f"  {i['identifier']}  {i['name']}  {i['latest']}{installed}")
+                if i['description']:
+                    lines.append(f"    {i['description']}")
+            return "\n".join(lines)
+
+        self.ok(message, data, formatter=format_search)
+
+    @staticmethod
+    def _build_extension_install_parser() -> cmd2.Cmd2ArgumentParser:
+        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_installDescription)
+        parser.add_argument('target', help=Resources.cli_extension_installTargetHelp)
+        parser.add_argument('--refresh', action='store_true', help=Resources.cli_extension_refreshHelp)
+        return parser
+
+    @cmd2.as_subcommand_to("extension", "install", _build_extension_install_parser,
+                           help=Resources.cli_extension_installDescription)
+    def _extension_install(self, args: argparse.Namespace) -> None:
+        identifier, _, version = args.target.strip().partition('@')
+        identifier = identifier.strip()
+        version = version.strip() or None
+        if not identifier:
+            self.err(Resources.cli_invalidArguments('extension install'))
+            return
+        ok, message, data = self.context.extension_market_install(
+            identifier, version, refresh=args.refresh)
+        if ok:
+            self.ok(message, data if self._use_json else None)
+        else:
+            self.err(message)
+
+    @staticmethod
+    def _build_extension_uninstall_parser() -> cmd2.Cmd2ArgumentParser:
+        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_uninstallDescription)
+        parser.add_argument('name', help=Resources.cli_extension_uninstallNameHelp)
+        return parser
+
+    @cmd2.as_subcommand_to("extension", "uninstall", _build_extension_uninstall_parser,
+                           help=Resources.cli_extension_uninstallDescription)
+    def _extension_uninstall(self, args: argparse.Namespace) -> None:
+        ok, message, data = self.context.extension_market_uninstall(args.name)
+        if ok:
+            self.ok(message, data if self._use_json else None)
+        else:
+            self.err(message)
+
+    @staticmethod
+    def _build_extension_update_parser() -> cmd2.Cmd2ArgumentParser:
+        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_updateDescription)
+        parser.add_argument('identifier', nargs='?',
+                            help=Resources.cli_extension_updateTargetHelp)
+        parser.add_argument('--all', action='store_true', help=Resources.cli_extension_updateAllHelp)
+        parser.add_argument('--refresh', action='store_true', help=Resources.cli_extension_refreshHelp)
+        return parser
+
+    @cmd2.as_subcommand_to("extension", "update", _build_extension_update_parser,
+                           help=Resources.cli_extension_updateDescription)
+    def _extension_update(self, args: argparse.Namespace) -> None:
+        ok, message, data = self.context.extension_market_update(
+            args.identifier, all_=args.all, refresh=args.refresh)
+        if ok:
+            self.ok(message, data if self._use_json else None)
+        else:
+            self.err(message)
 
     @staticmethod
     def _build_extension_run_parser() -> cmd2.Cmd2ArgumentParser:

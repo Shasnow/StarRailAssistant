@@ -15,6 +15,8 @@
 - 控制台页新增「标准输出」标签页，可查看后端 stdout 输出（含 `--json` 协议响应），与 stderr 日志分开展示；导出的日志包中同步包含 `stdout.log`。
 - 控制台底部输入框迁移至命令面板：在命令面板（`Ctrl+Shift+P`）中以 `>` 开头即可执行后端命令，支持实时命令补全、上下键选择与历史命令记录。
 - 新增错误上报：桌面端与后端发生未处理异常时自动上报到错误监控，并附带最近 100 条日志，便于快速定位崩溃问题。
+- 扩展加载器支持目录名包含点的扩展包（如 `Publisher.Extension`），为后续扩展索引仓库与一键安装做准备。
+- 新增扩展市场客户端命令：`extension search`、`extension install`、`extension update`、`extension uninstall` 与 `extension list --upgradable`，支持索引缓存、产物校验、原子安装与失败回滚。
 
 ### 问题修复：
 

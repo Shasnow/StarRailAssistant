@@ -1,5 +1,8 @@
+import hashlib
 import importlib
+import importlib.util
 import json
+import re
 import sys
 import threading
 from abc import ABC
@@ -234,6 +237,57 @@ extension_registry = ExtensionRegistry()
 # entries in ``sys.modules`` on the next import.
 _extension_dependencies: dict[str, set[str]] = {}
 
+# 扩展模块名到实际目录的映射。目录名不一定是合法标识符（例如
+# ``Publisher.Extension``），这类目录会用扁平模块名通过 spec 加载，装饰器需要
+# 该映射定位扩展目录。
+_extension_package_dirs: dict[str, Path] = {}
+
+
+def _module_name_for(package: str, dir_name: str) -> str:
+    """返回扩展目录对应的模块名。
+
+    合法标识符目录沿用 ``package.<dir>`` 的常规导入；包含点等非法字符的目录
+    会被 Python 当成嵌套包，因此改用 ``package.__dir_<encoded>`` 的扁平名字，
+    由 :func:`_import_extension_module` 通过 spec 直接加载。``__`` 前缀不会与
+    真实扩展目录冲突（加载器会跳过 ``__`` 开头的目录）。
+    """
+    if dir_name.isidentifier():
+        return f"{package}.{dir_name}"
+    encoded = re.sub(r"[^0-9A-Za-z_]", "_", dir_name).strip("_") or "ext"
+    candidate = f"{package}.__dir_{encoded}"
+    existing = _extension_package_dirs.get(candidate)
+    if existing is not None and existing.name != dir_name:
+        digest = hashlib.sha1(dir_name.encode("utf-8")).hexdigest()[:8]
+        candidate = f"{package}.__dir_{encoded}_{digest}"
+    return candidate
+
+
+def _import_extension_module(module_name: str, package_dir: Path) -> None:
+    """导入单个扩展包。
+
+    目录名是合法标识符时走常规 ``import_module``；否则用 spec 加载，使
+    ``extensions/Publisher.Extension/`` 这类目录可以作为一级包导入，并支持包内
+    相对导入。
+    """
+    if package_dir.name.isidentifier():
+        importlib.import_module(module_name)
+        return
+
+    spec = importlib.util.spec_from_file_location(
+        module_name,
+        package_dir / "__init__.py",
+        submodule_search_locations=[str(package_dir)],
+    )
+    if spec is None or spec.loader is None:
+        raise ImportError(f"无法为扩展目录创建模块规格: {package_dir}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(module_name, None)
+        raise
+
 
 def _get_extension_dependencies(
     package: str,
@@ -259,6 +313,28 @@ def _get_extension_dependencies(
     return dependencies
 
 
+def _reload_extension_module(name: str) -> None:
+    """重载单个扩展模块。
+
+    ``importlib.reload`` 依赖 finder 按模块名重新定位文件，spec 加载的扁平
+    模块（目录名含点）无法被重新定位，需要按其目录重建 spec 后重新执行。
+    """
+    module = sys.modules[name]
+    package_dir = _extension_package_dirs.get(name)
+    if package_dir is not None and not package_dir.name.isidentifier():
+        spec = importlib.util.spec_from_file_location(
+            name,
+            package_dir / "__init__.py",
+            submodule_search_locations=[str(package_dir)],
+        )
+        if spec is None or spec.loader is None:
+            raise ImportError(f"无法为扩展目录创建模块规格: {package_dir}")
+        module.__spec__ = spec
+        spec.loader.exec_module(module)
+        return
+    importlib.reload(module)
+
+
 def _reload_extension_package(package_name: str, package_dir: Path) -> None:
     """重载扩展包：先由深到浅重载子模块，最后重载包 ``__init__``。"""
     prefix = f"{package_name}."
@@ -278,7 +354,7 @@ def _reload_extension_package(package_name: str, package_dir: Path) -> None:
     modules.sort(key=lambda name: (name == package_name, -name.count(".")))
     for name in modules:
         try:
-            importlib.reload(sys.modules[name])
+            _reload_extension_module(name)
         except Exception as e:
             logger.exception(f"Failed to reload extension module '{name}': {e}")
 
@@ -297,8 +373,9 @@ def _import_extension_modules(package: str, *, reload_existing: bool) -> None:
         if entry.is_dir():
             if entry.name.startswith("__") or not (entry / "__init__.py").is_file():
                 continue
-            module_name = f"{package}.{entry.name}"
-            package_dir = entry
+            module_name = _module_name_for(package, entry.name)
+            package_dir = entry.resolve()
+            _extension_package_dirs[module_name] = package_dir
         elif entry.suffix == ".py" and entry.stem != "__init__":
             logger.warning(f"扩展必须为包含 __init__.py 的目录，已忽略: {entry}")
             continue
@@ -317,7 +394,7 @@ def _import_extension_modules(package: str, *, reload_existing: bool) -> None:
             if existing is not None and reload_existing:
                 _reload_extension_package(module_name, package_dir)
             else:
-                importlib.import_module(module_name)
+                _import_extension_module(module_name, package_dir)
             _extension_dependencies[module_name] = (
                 known_dependencies
                 | _get_extension_dependencies(
@@ -377,7 +454,18 @@ _ExtCls = TypeVar("_ExtCls", bound="type[BaseExtension[Any]]")
 
 def _resolve_package_dir(cls: type) -> Path | None:
     """根据扩展类的模块名定位其扩展目录（``extensions/<ext>``）。"""
-    module = sys.modules.get(cls.__module__)
+    module_name = cls.__module__
+    matched_name = ""
+    matched_dir: Path | None = None
+    for name, directory in _extension_package_dirs.items():
+        if module_name != name and not module_name.startswith(f"{name}."):
+            continue
+        if len(name) >= len(matched_name):
+            matched_name, matched_dir = name, directory
+    if matched_dir is not None:
+        return matched_dir
+
+    module = sys.modules.get(module_name)
     module_file = getattr(module, "__file__", None)
     if module_file is None:
         return None
