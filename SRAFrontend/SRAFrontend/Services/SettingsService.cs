@@ -18,7 +18,11 @@ public class SettingsService(ILogger<SettingsService> logger)
     private readonly ILogger _logger = logger;
     private readonly JsonSerializerOptions _jsonSerializerOptions = new() { WriteIndented = true };
     private const int AutoSaveDelayMs = 800;
-    
+    // 设置文件与后端共用，写入时可能被其它进程或上一次自动保存占用
+    private const int SaveRetryCount = 5;
+    private const int SaveRetryDelayMs = 100;
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
+
     private CancellationTokenSource? _autoSaveCts;
     private bool _loaded;
     public AppSettings Settings { get; private set; } = new ();
@@ -56,16 +60,65 @@ public class SettingsService(ILogger<SettingsService> logger)
     public void Save()
     {
         _logger.LogInformation("Saving settings...");
-        EncryptSensitiveFields();
-        var settingsJson = JsonSerializer.Serialize(Settings, _jsonSerializerOptions);
-        File.WriteAllText(DataPath.SettingsJson, settingsJson);
+        _saveLock.Wait();
+        try
+        {
+            EncryptSensitiveFields();
+            var settingsJson = JsonSerializer.Serialize(Settings, _jsonSerializerOptions);
+            WriteAllTextWithRetry(DataPath.SettingsJson, settingsJson);
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
     }
 
     private async Task SaveAsync()
     {
-        EncryptSensitiveFields();
-        var settingsJson = JsonSerializer.Serialize(Settings, _jsonSerializerOptions);
-        await File.WriteAllTextAsync(DataPath.SettingsJson, settingsJson);
+        // 串行化写入：连续修改时上一次保存可能尚未完成，并发写同一文件会互相占用
+        await _saveLock.WaitAsync();
+        try
+        {
+            EncryptSensitiveFields();
+            var settingsJson = JsonSerializer.Serialize(Settings, _jsonSerializerOptions);
+            await WriteAllTextWithRetryAsync(DataPath.SettingsJson, settingsJson);
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+    }
+
+    private static void WriteAllTextWithRetry(string path, string contents)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(path, contents);
+                return;
+            }
+            catch (IOException) when (attempt < SaveRetryCount)
+            {
+                Thread.Sleep(SaveRetryDelayMs * attempt);
+            }
+        }
+    }
+
+    private static async Task WriteAllTextWithRetryAsync(string path, string contents)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await File.WriteAllTextAsync(path, contents);
+                return;
+            }
+            catch (IOException) when (attempt < SaveRetryCount)
+            {
+                await Task.Delay(SaveRetryDelayMs * attempt);
+            }
+        }
     }
 
     private void EncryptSensitiveFields()
@@ -117,21 +170,27 @@ public class SettingsService(ILogger<SettingsService> logger)
     
     private void ScheduleAutoSave()
     {
-        _autoSaveCts?.Cancel();
-        _autoSaveCts?.Dispose();
-        _autoSaveCts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _autoSaveCts, cts);
+        previous?.Cancel();
+        previous?.Dispose();
 
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(AutoSaveDelayMs, _autoSaveCts.Token);
+                await Task.Delay(AutoSaveDelayMs, cts.Token);
                 await SaveAsync();
                 _logger.LogInformation("Settings auto-saved");
             }
             catch (OperationCanceledException)
             {
                 // 连续修改，取消本次，静默忽略
+            }
+            catch (Exception ex)
+            {
+                // 后台任务必须自行观察异常，否则会在终结器线程重新抛出导致整个进程崩溃
+                _logger.LogWarning(ex, "设置自动保存失败");
             }
         });
     }
