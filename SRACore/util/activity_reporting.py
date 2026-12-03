@@ -2,7 +2,7 @@
 
 前端只在退出时上报 logout，直接启动后端或 Docker 部署时不会产生任何事件，
 因此把活跃事件下沉到后端：启动即上报一次，运行期间定时心跳，正常退出时补报使用时长。
-事件写入 MyAPI ``/report``，与前端使用同一设备标识（``profile.txt``）。
+事件写入 YumeMiZuki v1 ``/v1/ingest/events``，与前端使用同一设备标识（``profile.txt``）。
 """
 from __future__ import annotations
 
@@ -13,13 +13,15 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 from loguru import logger
 
 from SRACore.util.const import VERSION
-from SRACore.util.error_reporting import get_device_id
+from SRACore.util.error_reporting import REPORT_API_KEY, REPORT_API_URL, get_device_id
 
-_REPORT_URL = "https://shasnow.top/s/api/report"
+_REPORT_URL = f"{REPORT_API_URL}/v1/ingest/events"
+_SESSION_ID = str(uuid.uuid4())
 _HEARTBEAT_INTERVAL = 30 * 60  # 30 分钟，保证长时间运行的 Docker 容器每天都有活跃记录
 _REPORT_TIMEOUT = 5
 
@@ -34,7 +36,7 @@ def report_activity(event_type: str, session_duration: int = 0) -> None:
     try:
         payload = {
             "deviceId": get_device_id(),
-            "appId": "SRA",
+            "sessionId": _SESSION_ID,
             "appVersion": VERSION,
             "eventType": event_type,
             "eventData": "",
@@ -95,6 +97,7 @@ def _post_json(url: str, payload: dict) -> tuple[int, str]:
         headers={
             "Content-Type": "application/json",
             "User-Agent": f"StarRailAssistant/{VERSION}",
+            "X-Api-Key": REPORT_API_KEY,
         },
     )
     try:

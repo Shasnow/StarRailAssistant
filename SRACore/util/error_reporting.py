@@ -1,7 +1,7 @@
-"""后端错误上报：把未处理异常发送到 MyAPI 错误监控接口。
+"""后端错误上报：把未处理异常发送到 YumeMiZuki v1 上报接口。
 
-与前端 ``ReportService.ReportError`` 使用同一套上报契约：
-- ``/s/api/error/report`` 为匿名接口，服务端按 IP 限流并做短时去重；
+与前端 ``ReportService.ReportError`` 使用同一套 v1 契约：
+- ``/s/api/v1/ingest/errors`` 使用 ``X-Api-Key`` 识别应用，服务端计算指纹并短时去重；
 - 上报失败只写 debug 日志，绝不影响主流程；
 - 设备标识复用 ``%APPDATA%/SRA/profile.txt``，与前端上报保持同一设备。
 """
@@ -22,7 +22,9 @@ from loguru import logger
 
 from SRACore.util.const import AppDataDir, LogsDir, VERSION
 
-_REPORT_URL = "https://shasnow.top/s/api/error/report"
+REPORT_API_URL = "https://shasnow.top/s/api"
+REPORT_API_KEY = "ymz_app_wj2bqOUVK6RZ62cItQBV9xvdeqnAv9suyCzcGkK-5OU"
+_REPORT_URL = f"{REPORT_API_URL}/v1/ingest/errors"
 _MAX_ERROR_TYPE = 128
 _MAX_MESSAGE = 512
 _MAX_STACK_TRACE = 8000
@@ -69,7 +71,6 @@ def report_exception(exception: BaseException, source: str = "unhandled") -> Non
     try:
         payload = {
             "deviceId": get_device_id(),
-            "appId": "SRA",
             "appVersion": VERSION,
             "errorType": _truncate(
                 f"{type(exception).__module__}.{type(exception).__qualname__}", _MAX_ERROR_TYPE
@@ -145,6 +146,7 @@ def _post_json(url: str, payload: dict) -> tuple[int, str]:
         headers={
             "Content-Type": "application/json",
             "User-Agent": f"StarRailAssistant/{VERSION}",
+            "X-Api-Key": REPORT_API_KEY,
         },
     )
     try:
@@ -167,4 +169,4 @@ def _truncate(value: str, limit: int) -> str:
     return value if len(value) <= limit else value[:limit]
 
 
-__all__ = ["get_device_id", "report_exception", "install_error_reporting"]
+__all__ = ["REPORT_API_KEY", "REPORT_API_URL", "get_device_id", "report_exception", "install_error_reporting"]

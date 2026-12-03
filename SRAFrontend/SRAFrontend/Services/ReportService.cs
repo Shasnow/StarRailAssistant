@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,7 +17,8 @@ public class ReportService(
     IHttpClientFactory httpClientFactory,
     ILogger<ReportService> logger)
 {
-    private const string ErrorReportUrl = "https://shasnow.top/s/api/error/report";
+    private const string ErrorReportUrl = "https://shasnow.top/s/api/v1/ingest/errors";
+    private const string ApiKey = "ymz_app_wj2bqOUVK6RZ62cItQBV9xvdeqnAv9suyCzcGkK-5OU";
     private string? _deviceIdCache;
 
     public string GetDeviceId()
@@ -51,7 +52,6 @@ public class ReportService(
             var report = new ClientErrorReport
             {
                 DeviceId = GetDeviceId(),
-                AppId = "SRA",
                 AppVersion = AppSettings.Version,
                 ErrorType = Truncate(exception.GetType().FullName ?? exception.GetType().Name, 128),
                 Message = Truncate(exception.Message, 512),
@@ -62,7 +62,12 @@ public class ReportService(
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             };
 
-            var response = httpClient.PostAsJsonAsync(ErrorReportUrl, report).GetAwaiter().GetResult();
+            using var message = new HttpRequestMessage(HttpMethod.Post, ErrorReportUrl)
+            {
+                Content = JsonContent.Create(report)
+            };
+            message.Headers.TryAddWithoutValidation("X-Api-Key", ApiKey);
+            using var response = httpClient.Send(message);
             response.EnsureSuccessStatusCode();
             logger.LogInformation("Reported {Source} error successfully.", source);
         }
