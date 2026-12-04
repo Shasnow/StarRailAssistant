@@ -5,7 +5,7 @@
     <img alt=".NET 10.0" src="https://img.shields.io/badge/.NET-10.0-purple">
     <img alt="Загрузки GitHub за всё время" src="https://img.shields.io/github/downloads/Shasnow/StarRailAssistant/total">
     <img alt="Версия GitHub" src="https://img.shields.io/github/v/release/Shasnow/StarRailAssistant">
-    <a href="https://mirrorchyan.com/zh/projects?rid=StarRailAssistant">
+    <a href="https://mirrorchyan.com/zh/projects?rid=StarRailAssistant&source=sra-readme">
         <img alt="Mirror酱" src="https://img.shields.io/badge/Mirror%E9%85%B1-%239af3f6?logo=countingworkspro&logoColor=4f46e5">
     </a>
     <a href="https://pypi.org/project/starrailassistant/">
