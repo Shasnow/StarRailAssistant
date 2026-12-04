@@ -142,41 +142,41 @@ class ExtensionRegistry:
     def __init__(self):
         self._storage: dict[str, ExtensionEntry] = {}
 
-    def register(self, extension_id: str, extension_cls: type[BaseExtension[Any]],
+    def register(self, identifier: str, extension_cls: type[BaseExtension[Any]],
                  config_cls: type[BaseModel] | None = None, *, name: str = "", description: str = "",
                  is_background: bool = False, package_dir: Path | None = None,
                  executable: bool = True) -> None:
-        if extension_id in self._storage:
-            raise KeyError(f"Extension '{extension_id}' already exists")
-        self._storage[extension_id] = ExtensionEntry(
+        if identifier in self._storage:
+            raise KeyError(f"Extension '{identifier}' already exists")
+        self._storage[identifier] = ExtensionEntry(
             extension_cls=extension_cls, config_cls=config_cls,
             name=name, description=description, is_background=is_background,
             package_dir=package_dir, executable=executable,
         )
 
-    def get(self, extension_id: str) -> ExtensionEntry:
-        if extension_id not in self._storage:
-            raise KeyError(f"Extension '{extension_id}' does not exist")
-        return self._storage[extension_id]
+    def get(self, identifier: str) -> ExtensionEntry:
+        if identifier not in self._storage:
+            raise KeyError(f"Extension '{identifier}' does not exist")
+        return self._storage[identifier]
 
-    def get_extension_class(self, extension_id: str) -> type[BaseExtension[Any]]:
-        return self.get(extension_id).extension_cls
+    def get_extension_class(self, identifier: str) -> type[BaseExtension[Any]]:
+        return self.get(identifier).extension_cls
 
-    def get_config_class(self, extension_id: str) -> type[BaseModel] | None:
-        return self.get(extension_id).config_cls
+    def get_config_class(self, identifier: str) -> type[BaseModel] | None:
+        return self.get(identifier).config_cls
 
-    def get_name(self, extension_id: str) -> str:
-        return self.get(extension_id).name
+    def get_name(self, identifier: str) -> str:
+        return self.get(identifier).name
 
-    def get_description(self, extension_id: str) -> str:
-        return self.get(extension_id).description
+    def get_description(self, identifier: str) -> str:
+        return self.get(identifier).description
 
-    def is_background(self, extension_id: str) -> bool:
-        return self.get(extension_id).is_background
+    def is_background(self, identifier: str) -> bool:
+        return self.get(identifier).is_background
 
-    def is_executable(self, extension_id: str) -> bool:
+    def is_executable(self, identifier: str) -> bool:
         """扩展是否包含执行逻辑（可运行/停止）。"""
-        return self.get(extension_id).executable
+        return self.get(identifier).executable
 
     def get_background_ids(self) -> list[str]:
         return [ext_id for ext_id, entry in self._storage.items() if entry.is_background]
@@ -188,15 +188,15 @@ class ExtensionRegistry:
     def get_all_extension_classes(self) -> dict[str, type[BaseExtension[Any]]]:
         return {ext_id: entry.extension_cls for ext_id, entry in self._storage.items()}
 
-    def has_id(self, extension_id: str) -> bool:
-        return extension_id in self._storage
+    def has_id(self, identifier: str) -> bool:
+        return identifier in self._storage
 
     def clear(self) -> None:
         """清空注册表（热重载前调用，使扩展类可重新注册）。"""
         self._storage.clear()
 
-    def get_schema(self, extension_id: str) -> dict[str, Any] | None:
-        entry = self._storage.get(extension_id)
+    def get_schema(self, identifier: str) -> dict[str, Any] | None:
+        entry = self._storage.get(identifier)
         if entry is None or entry.config_cls is None:
             return None
         from SRACore.extension import locales
@@ -217,11 +217,11 @@ class ExtensionRegistry:
             result[ext_id] = schema
         return result
 
-    def get_meta(self, extension_id: str) -> dict[str, str]:
+    def get_meta(self, identifier: str) -> dict[str, str]:
         """返回当前语言的扩展展示名/说明（来自扩展目录的 locales）。"""
         from SRACore.extension import locales
 
-        entry = self._storage.get(extension_id)
+        entry = self._storage.get(identifier)
         if entry is None:
             return {}
         return locales.meta(locales.load(entry.package_dir))
@@ -479,20 +479,23 @@ def _resolve_package_dir(cls: type) -> Path | None:
 
 
 @overload
-def extension(_cls: _ExtCls, /, *, extension_id: str | None = None,
+def extension(_cls: _ExtCls, /, *, identifier: str | None = None,
+              extension_id: str | None = None,
               name: str | None = None, description: str | None = None,
               background: bool = False, registry: ExtensionRegistry | None = None,
               executable: bool = True) -> _ExtCls: ...
 
 
 @overload
-def extension(_cls: None = None, /, *, extension_id: str | None = None,
+def extension(_cls: None = None, /, *, identifier: str | None = None,
+              extension_id: str | None = None,
               name: str | None = None, description: str | None = None,
               background: bool = False, registry: ExtensionRegistry | None = None,
               executable: bool = True) -> Callable[[_ExtCls], _ExtCls]: ...
 
 
-def extension(_cls: _ExtCls | None = None, /, *, extension_id: str | None = None,
+def extension(_cls: _ExtCls | None = None, /, *, identifier: str | None = None,
+              extension_id: str | None = None,
               name: str | None = None, description: str | None = None,
               background: bool = False, registry: ExtensionRegistry | None = None,
               executable: bool = True) -> _ExtCls | Callable[[_ExtCls], _ExtCls]:
@@ -506,13 +509,20 @@ def extension(_cls: _ExtCls | None = None, /, *, extension_id: str | None = None
 
     Args:
         _cls: 被装饰的扩展类（无需手动传入）。
-        extension_id: 注册标识，默认根据类名自动生成（去除 ``Extension`` 后缀）。
+        identifier: 扩展标识（与清单中的 ``identifier`` 相同），默认根据类名自动生成。
+        extension_id: 已弃用，等价于 ``identifier``，仅为兼容旧扩展保留。
         name: 展示名称，默认使用类名。
         description: 扩展描述，默认使用类 docstring 首行。
         registry: 目标注册表，默认使用全局 ``extension_registry``。
         background: 是否为后台扩展。
         executable: 是否包含执行逻辑。为 False 时前端只提供启用/禁用（如切号扩展）。
     """
+    if extension_id is not None:
+        logger.warning("extension() 的 extension_id 参数已弃用，请改用 identifier")
+        if identifier is not None and identifier != extension_id:
+            raise TypeError("extension() 不能同时传入不同的 identifier 和 extension_id")
+        identifier = extension_id
+
     reg = registry or extension_registry
 
     def _resolve_config(cls: type[BaseExtension]) -> type[BaseModel] | None:
@@ -530,7 +540,7 @@ def extension(_cls: _ExtCls | None = None, /, *, extension_id: str | None = None
         if not issubclass(cls, BaseExtension):
             raise TypeError(f"Extension {cls.__name__} must inherit from BaseExtension")
         resolved_config = _resolve_config(cls)
-        _id = extension_id if extension_id is not None else cls.__name__.removesuffix("Extension")
+        _id = identifier if identifier is not None else cls.__name__.removesuffix("Extension")
         _name = name or cls.__name__
         _desc = description or (cls.__doc__.strip().splitlines()[0] if cls.__doc__ else "")
         reg.register(_id, cls, resolved_config, name=_name, description=_desc,
@@ -640,20 +650,20 @@ class ExtensionConfigManager:
                 logger.debug(f"扩展配置 {ext_id} 为重载后新增，使用默认值")
                 self._configs[ext_id] = config_cls()
 
-    def get_required(self, extension_id: str) -> BaseModel:
-        if extension_id not in self._configs:
-            raise KeyError(f"Extension config '{extension_id}' does not exist")
-        return self._configs[extension_id]
+    def get_required(self, identifier: str) -> BaseModel:
+        if identifier not in self._configs:
+            raise KeyError(f"Extension config '{identifier}' does not exist")
+        return self._configs[identifier]
 
-    def get(self, extension_id: str) -> BaseModel | None:
-        return self._configs.get(extension_id, None)
+    def get(self, identifier: str) -> BaseModel | None:
+        return self._configs.get(identifier, None)
 
-    def set(self, extension_id: str, config: BaseModel) -> None:
-        if not self._registry.has_id(extension_id):
-            raise KeyError(f"Extension '{extension_id}' is not registered")
-        self._configs[extension_id] = config
+    def set(self, identifier: str, config: BaseModel) -> None:
+        if not self._registry.has_id(identifier):
+            raise KeyError(f"Extension '{identifier}' is not registered")
+        self._configs[identifier] = config
         if self._extension_config_changed_callback is not None:
-            self._extension_config_changed_callback(extension_id)
+            self._extension_config_changed_callback(identifier)
 
     def ids(self) -> list[str]:
         return list(self._configs.keys())
@@ -725,11 +735,11 @@ class ExtensionRunner(Runner):
         """对所有已注册扩展执行任务注册后钩子（见 ``run_task_hooks``）。"""
         run_task_hooks(self._config_manager, self._registry)
 
-    def create(self, extension_id: str) -> BaseExtension[Any]:
+    def create(self, identifier: str) -> BaseExtension[Any]:
         """根据标识实例化扩展（不含运行）。
 
         Args:
-            extension_id: 注册时使用的标识。
+            identifier: 注册时使用的标识。
 
         Returns:
             扩展实例。
@@ -737,13 +747,13 @@ class ExtensionRunner(Runner):
         Raises:
             KeyError: 扩展未注册。
         """
-        ext_cls = self._registry.get_extension_class(extension_id)
-        config = self._config_manager.get(extension_id)
+        ext_cls = self._registry.get_extension_class(identifier)
+        config = self._config_manager.get(identifier)
         if config is None:
-            config_cls = self._registry.get_config_class(extension_id)
+            config_cls = self._registry.get_config_class(identifier)
             if config_cls is not None:
                 config = config_cls()
-                logger.debug(f"Config for '{extension_id}' not loaded, using default")
+                logger.debug(f"Config for '{identifier}' not loaded, using default")
         operator = self._create_operator()
         return ext_cls(operator, config, event_listener=self._event_listener)
 
@@ -773,7 +783,7 @@ class ExtensionRunner(Runner):
             instance.on_failed()
             raise
 
-    def run_in_thread(self, extension_id: str) -> bool:
+    def run_in_thread(self, identifier: str) -> bool:
         """在独立线程中运行单个扩展。
 
         Returns:
@@ -783,8 +793,8 @@ class ExtensionRunner(Runner):
             return False
 
         self._reset_info("extension")
-        logger.info(f"[Extension] Starting '{extension_id}' in background thread...")
-        self.start_thread(self._run_extension, extension_id)
+        logger.info(f"[Extension] Starting '{identifier}' in background thread...")
+        self.start_thread(self._run_extension, identifier)
         return True
 
     def _start_background_loop(self) -> None:
@@ -830,37 +840,37 @@ class ExtensionRunner(Runner):
 
         logger.debug("Background extension thread stopped")
 
-    def start_extension(self, extension_id: str) -> bool:
+    def start_extension(self, identifier: str) -> bool:
         """启动指定后台扩展并加入共享轮询列表。"""
-        if not extension_registry.has_id(extension_id):
-            logger.error(f"Background extension '{extension_id}' is not registered")
+        if not extension_registry.has_id(identifier):
+            logger.error(f"Background extension '{identifier}' is not registered")
             return False
-        if not extension_registry.is_background(extension_id):
-            logger.error(f"Extension '{extension_id}' is not a background extension")
+        if not extension_registry.is_background(identifier):
+            logger.error(f"Extension '{identifier}' is not a background extension")
             return False
-        if extension_id in self.extensions:
+        if identifier in self.extensions:
             return True
 
-        instance = self.create(extension_id)
+        instance = self.create(identifier)
 
-        self.extensions[extension_id] = instance
+        self.extensions[identifier] = instance
         self._start_background_loop()
-        logger.info(f"Background extension '{extension_id}' enabled")
+        logger.info(f"Background extension '{identifier}' enabled")
         return True
 
-    def stop_extension(self, extension_id: str, timeout: float = 5.0) -> bool:
+    def stop_extension(self, identifier: str, timeout: float = 5.0) -> bool:
         """停止指定后台扩展，并从共享轮询列表中移出/销毁实例。"""
-        if extension_id in self.extensions:
-            self.extensions.pop(extension_id, None)
+        if identifier in self.extensions:
+            self.extensions.pop(identifier, None)
 
         if not self.extensions:
             self._stop_background_loop(timeout=timeout)
             return True
 
-        logger.info(f"Background extension '{extension_id}' stopped")
+        logger.info(f"Background extension '{identifier}' stopped")
         return True
 
-    def reload_extension(self, extension_id: str) -> None:
+    def reload_extension(self, identifier: str) -> None:
         """重新加载指定后台扩展实例（用于配置更新后）。
 
         注意：后台扩展使用共享轮询线程，因此配置变更时不应在单个扩展
@@ -870,20 +880,20 @@ class ExtensionRunner(Runner):
         # 配置变更后先重新应用任务钩子：非后台扩展（如自动切号）依赖它即时生效
         self.apply_task_hooks()
 
-        if extension_id not in extension_registry.get_background_ids():
+        if identifier not in extension_registry.get_background_ids():
             return
 
-        if extension_id not in self.extensions:
+        if identifier not in self.extensions:
             return
 
         try:
-            new_instance = self.create(extension_id)
+            new_instance = self.create(identifier)
         except Exception:
-            logger.exception(f"Failed to reload background extension '{extension_id}'")
+            logger.exception(f"Failed to reload background extension '{identifier}'")
             return
 
-        self.extensions[extension_id] = new_instance
+        self.extensions[identifier] = new_instance
         if self._background_thread is None or not self._background_thread.is_alive():
             self._start_background_loop()
 
-        logger.debug(f"Reloaded background extension '{extension_id}'")
+        logger.debug(f"Reloaded background extension '{identifier}'")

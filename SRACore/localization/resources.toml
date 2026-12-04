@@ -743,20 +743,25 @@ zh-cn = "扩展标识或运行 id"
 en-us = "Extension identifier or runtime id"
 ru-ru = "Идентификатор расширения или исполняемый id"
 
-[cli.extension.updateDescription]
-zh-cn = "更新已安装的扩展"
-en-us = "Update installed extensions"
+[cli.extension.upgradeDescription]
+zh-cn = "升级已安装的扩展"
+en-us = "Upgrade installed extensions"
 ru-ru = "Обновить установленные расширения"
 
-[cli.extension.updateTargetHelp]
-zh-cn = "要更新的扩展标识；不指定时需配合 --all"
-en-us = "Extension identifier to update; requires --all when omitted"
+[cli.extension.upgradeTargetHelp]
+zh-cn = "要升级的扩展标识；不指定时需配合 --all"
+en-us = "Extension identifier to upgrade; requires --all when omitted"
 ru-ru = "Идентификатор обновляемого расширения; без него нужен --all"
 
-[cli.extension.updateAllHelp]
-zh-cn = "更新全部可更新的扩展"
-en-us = "Update all extensions with available updates"
+[cli.extension.upgradeAllHelp]
+zh-cn = "升级全部可升级的扩展"
+en-us = "Upgrade all extensions with available updates"
 ru-ru = "Обновить все расширения с обновлениями"
+
+[cli.extension.updateIndexDescription]
+zh-cn = "更新扩展索引"
+en-us = "Update the extension index"
+ru-ru = "Обновить индекс расширений"
 
 [extension.searchEmpty]
 zh-cn = "没有匹配的扩展"
@@ -804,28 +809,33 @@ en-us = "Failed to load the extension; rolled back to the previous state"
 ru-ru = "Не удалось загрузить расширение; выполнен откат"
 
 [extension.updateNeedTarget]
-zh-cn = "请指定要更新的扩展，或使用 --all 更新全部"
-en-us = "Specify an extension to update, or use --all"
+zh-cn = "请指定要升级的扩展，或使用 --all 升级全部"
+en-us = "Specify an extension to upgrade, or use --all"
 ru-ru = "Укажите расширение или используйте --all"
 
 [extension.updateNone]
-zh-cn = "没有可更新的扩展"
-en-us = "No extensions to update"
+zh-cn = "没有可升级的扩展"
+en-us = "No extensions to upgrade"
 ru-ru = "Нет расширений для обновления"
 
 [extension.updateDone]
-zh-cn = "已更新 {count} 个扩展"
-en-us = "Updated {count} extension(s)"
+zh-cn = "已升级 {count} 个扩展"
+en-us = "Upgraded {count} extension(s)"
 ru-ru = "Обновлено расширений: {count}"
 
+[extension.updateIndexDone]
+zh-cn = "扩展索引已更新，共 {count} 个扩展"
+en-us = "Extension index updated, {count} extension(s)"
+ru-ru = "Индекс расширений обновлён, расширений: {count}"
+
 [extension.upgradableTitle]
-zh-cn = "有 {count} 个扩展可更新"
-en-us = "{count} extension(s) can be updated"
+zh-cn = "有 {count} 个扩展可升级"
+en-us = "{count} extension(s) can be upgraded"
 ru-ru = "Доступны обновления для {count} расширений"
 
 [extension.upgradableEmpty]
-zh-cn = "没有可更新的扩展"
-en-us = "No extensions can be updated"
+zh-cn = "没有可升级的扩展"
+en-us = "No extensions can be upgraded"
 ru-ru = "Обновлений нет"
 
 [cli.commands.listTitle]

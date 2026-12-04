@@ -356,6 +356,19 @@ class AppContext:
             return True, Resources.extension_searchEmpty, []
         return True, Resources.extension_searchTitle(len(items)), items
 
+    def extension_market_update_index(self) -> tuple[bool, str, dict[str, Any] | None]:
+        """强制刷新扩展索引缓存。"""
+        try:
+            index = market.fetch_index(refresh=True, fallback=False)
+        except market.MarketError as error:
+            return False, str(error), None
+        count = len(index.get("extensions") or {})
+        data = {
+            "extensions": count,
+            "generated_at": index.get("generated_at"),
+        }
+        return True, Resources.extension_updateIndexDone(count), data
+
     def extension_market_install(self, identifier: str, version: str | None = None,
                                  refresh: bool = False
                                  ) -> tuple[bool, str, dict[str, Any] | None]:
@@ -370,14 +383,11 @@ class AppContext:
                                    ) -> tuple[bool, str, dict[str, Any] | None]:
         """卸载已安装的扩展，`name` 可以是安装标识或扩展运行 id。"""
         installed = market.read_installed()
-        identifier = name if name in installed else next(
-            (item for item, data in installed.items()
-             if str(data.get("extension_id", "")) == name), None)
+        identifier = name if name in installed else None
         if identifier is None:
             return False, Resources.extension_marketNotInstalled(name), None
 
-        extension_id = str(installed[identifier].get("extension_id", ""))
-        ok, message = self._extension_market_prepare(extension_id)
+        ok, message = self._extension_market_prepare(identifier)
         if not ok:
             return False, message, None
         try:
@@ -413,14 +423,10 @@ class AppContext:
         if not all_:
             if not name:
                 return False, Resources.extension_updateNeedTarget, []
-            matched = [item for item in updates
-                       if item["identifier"] == name or item["extension_id"] == name]
+            matched = [item for item in updates if item["identifier"] == name]
             if not matched:
                 installed = market.read_installed()
-                known = name in installed or any(
-                    str(data.get("extension_id", "")) == name
-                    for data in installed.values())
-                if not known:
+                if name not in installed:
                     return False, Resources.extension_marketNotInstalled(name), []
             updates = matched
         if not updates:
@@ -440,7 +446,7 @@ class AppContext:
             return False, "\n".join(failures), succeeded
         return True, Resources.extension_updateDone(len(succeeded)), succeeded
 
-    def _extension_market_prepare(self, extension_id: str | None) -> tuple[bool, str]:
+    def _extension_market_prepare(self, identifier: str | None) -> tuple[bool, str]:
         """安装/卸载前停止目标扩展；其他任务或扩展在运行时拒绝操作。
 
         安装/卸载后不会自动重启目标扩展：无论成功还是失败都保持停止状态，
@@ -451,13 +457,13 @@ class AppContext:
 
         runner = self.extension_runner
         if runner.info.status is RunStatus.RUNNING:
-            if extension_id and runner.info.unit == extension_id:
+            if identifier and runner.info.unit == identifier:
                 runner.stop_thread()
             else:
                 return False, Resources.extension_marketBusy
 
-        if extension_id and extension_id in runner.extensions:
-            runner.stop_extension(extension_id)
+        if identifier and identifier in runner.extensions:
+            runner.stop_extension(identifier)
         return True, ""
 
     def _extension_install_from_index(self, index: dict[str, Any], identifier: str,
@@ -470,9 +476,8 @@ class AppContext:
 
         installed = market.read_installed()
         previous = installed.get(identifier)
-        old_extension_id = str(previous.get("extension_id", "")) if previous else None
 
-        ok, message = self._extension_market_prepare(old_extension_id)
+        ok, message = self._extension_market_prepare(identifier if previous else None)
         if not ok:
             return False, message, None
 
@@ -482,7 +487,7 @@ class AppContext:
             return False, Resources.extension_installFailed(identifier, str(error)), None
 
         ok, _ = self.extension_reload()
-        if not ok or not extension_registry.has_id(package.extension_id):
+        if not ok or not extension_registry.has_id(package.identifier):
             market.rollback_install(package)
             self.extension_reload()
             return False, Resources.extension_marketRollback, None
@@ -491,7 +496,6 @@ class AppContext:
 
         data = {
             "identifier": package.identifier,
-            "extension_id": package.extension_id,
             "version": package.version,
             "replaced": package.replaced,
         }

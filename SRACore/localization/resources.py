@@ -527,25 +527,32 @@ class Localization:
         return self.get_translation("cli.extension.uninstallNameHelp")
 
     @property
-    def cli_extension_updateDescription(self) -> str:
-        """更新已安装的扩展
+    def cli_extension_upgradeDescription(self) -> str:
+        """升级已安装的扩展
 
-        From cli.extension.updateDescription"""
-        return self.get_translation("cli.extension.updateDescription")
-
-    @property
-    def cli_extension_updateTargetHelp(self) -> str:
-        """要更新的扩展标识；不指定时需配合 --all
-
-        From cli.extension.updateTargetHelp"""
-        return self.get_translation("cli.extension.updateTargetHelp")
+        From cli.extension.upgradeDescription"""
+        return self.get_translation("cli.extension.upgradeDescription")
 
     @property
-    def cli_extension_updateAllHelp(self) -> str:
-        """更新全部可更新的扩展
+    def cli_extension_upgradeTargetHelp(self) -> str:
+        """要升级的扩展标识；不指定时需配合 --all
 
-        From cli.extension.updateAllHelp"""
-        return self.get_translation("cli.extension.updateAllHelp")
+        From cli.extension.upgradeTargetHelp"""
+        return self.get_translation("cli.extension.upgradeTargetHelp")
+
+    @property
+    def cli_extension_upgradeAllHelp(self) -> str:
+        """升级全部可升级的扩展
+
+        From cli.extension.upgradeAllHelp"""
+        return self.get_translation("cli.extension.upgradeAllHelp")
+
+    @property
+    def cli_extension_updateIndexDescription(self) -> str:
+        """更新扩展索引
+
+        From cli.extension.updateIndexDescription"""
+        return self.get_translation("cli.extension.updateIndexDescription")
 
     @property
     def cli_operator_description(self) -> str:
@@ -1310,27 +1317,34 @@ class Localization:
 
     @property
     def extension_updateNeedTarget(self) -> str:
-        """请指定要更新的扩展，或使用 --all 更新全部
+        """请指定要升级的扩展，或使用 --all 升级全部
 
         From extension.updateNeedTarget"""
         return self.get_translation("extension.updateNeedTarget")
 
     @property
     def extension_updateNone(self) -> str:
-        """没有可更新的扩展
+        """没有可升级的扩展
 
         From extension.updateNone"""
         return self.get_translation("extension.updateNone")
 
     def extension_updateDone(self, count) -> str:
-        """已更新 {count} 个扩展
+        """已升级 {count} 个扩展
 
         From extension.updateDone"""
         template = self.get_translation("extension.updateDone")
         return template.format(count=count)
 
+    def extension_updateIndexDone(self, count) -> str:
+        """扩展索引已更新，共 {count} 个扩展
+
+        From extension.updateIndexDone"""
+        template = self.get_translation("extension.updateIndexDone")
+        return template.format(count=count)
+
     def extension_upgradableTitle(self, count) -> str:
-        """有 {count} 个扩展可更新
+        """有 {count} 个扩展可升级
 
         From extension.upgradableTitle"""
         template = self.get_translation("extension.upgradableTitle")
@@ -1338,7 +1352,7 @@ class Localization:
 
     @property
     def extension_upgradableEmpty(self) -> str:
-        """没有可更新的扩展
+        """没有可升级的扩展
 
         From extension.upgradableEmpty"""
         return self.get_translation("extension.upgradableEmpty")

@@ -19,8 +19,18 @@ class _ConfigManager:
     def __init__(self, configs: dict[str, Any] | None = None) -> None:
         self._configs = configs or {}
 
-    def get(self, extension_id: str) -> Any:
-        return self._configs.get(extension_id)
+    def get(self, identifier: str) -> Any:
+        return self._configs.get(identifier)
+
+
+def test_legacy_extension_id_kwarg_is_accepted() -> None:
+    registry = ExtensionRegistry()
+
+    @extension(registry=registry, extension_id="Legacy.Ext")
+    class LegacyExtension(BaseExtension):
+        pass
+
+    assert registry.has_id("Legacy.Ext")
 
 
 def test_hook_receives_config_and_task_registry() -> None:

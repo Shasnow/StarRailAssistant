@@ -16,7 +16,9 @@
 - 控制台底部输入框迁移至命令面板：在命令面板（`Ctrl+Shift+P`）中以 `>` 开头即可执行后端命令，支持实时命令补全、上下键选择与历史命令记录。
 - 新增错误上报：桌面端与后端发生未处理异常时自动上报到错误监控，并附带最近 100 条日志，便于快速定位崩溃问题。
 - 扩展加载器支持目录名包含点的扩展包（如 `Publisher.Extension`），为后续扩展索引仓库与一键安装做准备。
-- 新增扩展市场客户端命令：`extension search`、`extension install`、`extension update`、`extension uninstall` 与 `extension list --upgradable`，支持索引缓存、产物校验、原子安装与失败回滚。
+- 新增扩展市场客户端命令：`extension search`、`extension install`、`extension update`（刷新索引）、`extension upgrade`（升级扩展）、`extension uninstall` 与 `extension list --upgradable`，支持索引缓存、产物校验、原子安装与失败回滚。
+- 扩展运行时标识统一为 `identifier`：装饰器参数改为 `@extension(identifier=...)`，清单与索引不再包含 `extension_id`。
+- 移除内置 HelloWorld 示例扩展，示例代码改由 sra-extensions 仓库的扩展仓库模板提供。
 
 ### 问题修复：
 

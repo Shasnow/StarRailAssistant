@@ -20,12 +20,11 @@ def _sha256(data: bytes) -> str:
 
 
 def _make_zip(identifier: str = "Pub.Ext", version: str = "1.0.0",
-              extension_id: str = "Ext", extra: dict[str, bytes] | None = None) -> bytes:
+              extra: dict[str, bytes] | None = None) -> bytes:
     buffer = io.BytesIO()
     manifest = {
         "schema_version": 1,
         "identifier": identifier,
-        "extension_id": extension_id,
         "version": version,
     }
     with zipfile.ZipFile(buffer, "w") as archive:
@@ -37,11 +36,10 @@ def _make_zip(identifier: str = "Pub.Ext", version: str = "1.0.0",
     return buffer.getvalue()
 
 
-def _resolved(data: bytes, identifier: str = "Pub.Ext", version: str = "1.0.0",
-              extension_id: str = "Ext") -> market.ResolvedExtension:
+def _resolved(data: bytes, identifier: str = "Pub.Ext",
+              version: str = "1.0.0") -> market.ResolvedExtension:
     return market.ResolvedExtension(
         identifier=identifier,
-        extension_id=extension_id,
         version=version,
         info={
             "download": "https://example.com/ext.zip",
@@ -57,11 +55,9 @@ def _index(*entries: dict) -> dict:
     return {"schema_version": 1, "extensions": {e["identifier"]: e for e in entries}}
 
 
-def _entry(identifier: str, latest: str, extension_id: str = "Ext",
-           sra: str = ">=2.0,<3.0") -> dict:
+def _entry(identifier: str, latest: str, sra: str = ">=2.0,<3.0") -> dict:
     return {
         "identifier": identifier,
-        "extension_id": extension_id,
         "display": {"zh-CN": {"name": f"名称 {identifier}", "description": "说明"},
                     "en-US": {"name": f"Name {identifier}"}},
         "author": "Tester",
@@ -96,7 +92,6 @@ def test_resolve_versions_and_yanked() -> None:
     index = _index(_entry("Pub.Ext", "1.0.0"))
     resolved = market.resolve(index, "Pub.Ext")
     assert resolved.version == "1.0.0"
-    assert resolved.extension_id == "Ext"
 
     with pytest.raises(market.MarketError):
         market.resolve(index, "Missing.Ext")
@@ -169,7 +164,7 @@ def test_extract_rejects_symlink(tmp_path: Path) -> None:
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("Pub.Ext/__init__.py", "OK = True\n")
         archive.writestr("Pub.Ext/extension.json", json.dumps({
-            "identifier": "Pub.Ext", "version": "1.0.0", "extension_id": "Ext"}))
+            "identifier": "Pub.Ext", "version": "1.0.0"}))
         link = zipfile.ZipInfo("Pub.Ext/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
         archive.writestr(link, "target")
@@ -214,14 +209,6 @@ def test_install_and_upgrade_keeps_backup(tmp_path: Path) -> None:
     assert not upgrade.backup.exists()
 
 
-def test_install_rejects_reserved_extension_id(tmp_path: Path) -> None:
-    data = _make_zip(extension_id="CurrencyWarsPlus")
-    with pytest.raises(market.MarketError):
-        market.install_package(_resolved(data, extension_id="CurrencyWarsPlus"),
-                               extensions_dir=tmp_path / "extensions",
-                               downloader=lambda _: data)
-
-
 def test_install_preserves_target_when_download_fails(tmp_path: Path) -> None:
     directory = tmp_path / "extensions"
     first = _make_zip(version="1.0.0")
@@ -254,13 +241,12 @@ def test_find_updates(tmp_path: Path) -> None:
     installed = directory / "Pub.Ext"
     installed.mkdir(parents=True)
     (installed / "extension.json").write_text(json.dumps({
-        "identifier": "Pub.Ext", "extension_id": "Ext", "version": "1.0.0"}),
+        "identifier": "Pub.Ext", "version": "1.0.0"}),
         encoding="utf-8")
     index = _index(_entry("Pub.Ext", "2.0.0"))
     updates = market.find_updates(index, extensions_dir=directory)
     assert updates == [{
         "identifier": "Pub.Ext",
-        "extension_id": "Ext",
         "name": "名称 Pub.Ext",
         "installed_version": "1.0.0",
         "latest": "2.0.0",
@@ -310,6 +296,10 @@ def test_fetch_index_cache_and_offline_fallback(tmp_path: Path) -> None:
         offline = market.fetch_index(url="http://127.0.0.1:1/index.json",
                                      cache_dir=cache, refresh=True, timeout=0.3)
         assert offline == first
+
+        with pytest.raises(market.MarketError):
+            market.fetch_index(url="http://127.0.0.1:1/index.json", cache_dir=cache,
+                               refresh=True, timeout=0.3, fallback=False)
     finally:
         server.shutdown()
         server.server_close()

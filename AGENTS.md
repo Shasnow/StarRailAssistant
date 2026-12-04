@@ -59,7 +59,7 @@ WebUI 的任务与设置表单由 OpenAPI schema 生成，后端配置模型即 
 两者都依赖 `main.py` 把 cwd 加入 `sys.path`，因此从仓库根运行，`tasks/config/*.toml`、`resources/img/...`
 都按 cwd 相对解析。
 
-**Registries.** 任务用 `@task(order=N)`、扩展用 `@extension(extension_id=..., background=...)`，导入即注册；
+**Registries.** 任务用 `@task(order=N)`、扩展用 `@extension(identifier=..., background=...)`，导入即注册；
 `task reload` / `extension reload` 原地重导入（扩展包会递归重载子模块）。扩展配置模型取自装饰器泛型参数，
 转 JSON Schema 供表单生成；字段说明的多语言文案放在扩展目录的 `locales/<lang>.json`
 （键为 schema 字段键名，有 `alias` 用 alias），注册表在 `get_schema()` 时按 `settings.json`

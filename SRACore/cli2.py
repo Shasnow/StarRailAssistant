@@ -353,19 +353,33 @@ class SRACli(cmd2.Cmd):
             self.err(message)
 
     @staticmethod
-    def _build_extension_update_parser() -> cmd2.Cmd2ArgumentParser:
-        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_updateDescription)
+    def _build_extension_upgrade_parser() -> cmd2.Cmd2ArgumentParser:
+        parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_upgradeDescription)
         parser.add_argument('identifier', nargs='?',
-                            help=Resources.cli_extension_updateTargetHelp)
-        parser.add_argument('--all', action='store_true', help=Resources.cli_extension_updateAllHelp)
+                            help=Resources.cli_extension_upgradeTargetHelp)
+        parser.add_argument('--all', action='store_true', help=Resources.cli_extension_upgradeAllHelp)
         parser.add_argument('--refresh', action='store_true', help=Resources.cli_extension_refreshHelp)
         return parser
 
-    @cmd2.as_subcommand_to("extension", "update", _build_extension_update_parser,
-                           help=Resources.cli_extension_updateDescription)
-    def _extension_update(self, args: argparse.Namespace) -> None:
+    @cmd2.as_subcommand_to("extension", "upgrade", _build_extension_upgrade_parser,
+                           help=Resources.cli_extension_upgradeDescription)
+    def _extension_upgrade(self, args: argparse.Namespace) -> None:
         ok, message, data = self.context.extension_market_update(
             args.identifier, all_=args.all, refresh=args.refresh)
+        if ok:
+            self.ok(message, data if self._use_json else None)
+        else:
+            self.err(message)
+
+    @staticmethod
+    def _build_extension_update_parser() -> cmd2.Cmd2ArgumentParser:
+        return SRACli.cmd2argumentparser_factory(
+            description=Resources.cli_extension_updateIndexDescription)
+
+    @cmd2.as_subcommand_to("extension", "update", _build_extension_update_parser,
+                           help=Resources.cli_extension_updateIndexDescription)
+    def _extension_update_index(self, _: argparse.Namespace) -> None:
+        ok, message, data = self.context.extension_market_update_index()
         if ok:
             self.ok(message, data if self._use_json else None)
         else:

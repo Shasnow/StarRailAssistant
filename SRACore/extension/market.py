@@ -40,17 +40,6 @@ MAX_PATH_LENGTH = 200
 BANNED_SUFFIXES = frozenset({".exe", ".dll", ".pyd", ".pyc", ".so", ".dylib"})
 BANNED_DIRECTORIES = frozenset({"__pycache__"})
 
-# 内置扩展 id 的兜底名单。索引仓库的 reserved-ids.json 已在审核阶段拦截，
-# 客户端再检查一次，避免索引数据异常时覆盖内置扩展。
-RESERVED_IDS = frozenset({
-    "AccountSwitch",
-    "AutoPlayer",
-    "AutoPlot",
-    "CurrencyWarsPlus",
-    "HelloWorld",
-    "WarpForecast",
-})
-
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*\.[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*$")
 
 Downloader = Callable[[str], bytes]
@@ -65,7 +54,6 @@ class ResolvedExtension:
     """索引中解析出的具体扩展版本。"""
 
     identifier: str
-    extension_id: str
     version: str
     info: dict[str, Any]
 
@@ -76,7 +64,6 @@ class InstalledPackage:
 
     identifier: str
     version: str
-    extension_id: str
     target: Path
     backup: Path | None = None
 
@@ -115,11 +102,12 @@ def _validate_index(data: Any) -> dict[str, Any]:
 
 def fetch_index(*, refresh: bool = False, url: str | None = None,
                 cache_dir: Path | None = None, ttl: int = CACHE_TTL_SECONDS,
-                timeout: float = 15.0) -> dict[str, Any]:
+                timeout: float = 15.0, fallback: bool = True) -> dict[str, Any]:
     """获取扩展索引，优先使用本地缓存。
 
-    缓存未过期且未要求刷新时直接返回缓存；否则带 ``If-None-Match`` 条件请求，
-    网络失败时回退到缓存并记录警告。
+    缓存未过期且未要求刷新时直接返回缓存；否则带 ``If-None-Match`` 条件请求。
+    ``fallback`` 为真时网络失败回退到缓存并记录警告；显式更新索引应传 ``False``，
+    让网络错误直接暴露给调用方。
     """
     # 允许通过环境变量覆盖索引地址，便于镜像部署与本地测试
     url = url or os.environ.get("SRA_EXTENSION_INDEX_URL") or INDEX_URL
@@ -167,7 +155,7 @@ def fetch_index(*, refresh: bool = False, url: str | None = None,
     except Exception as error:
         logger.warning(f"获取扩展索引失败：{error}")
 
-    if cached:
+    if cached and fallback:
         logger.warning("已回退到本地缓存的扩展索引，内容可能已过期")
         return cached
     raise MarketError("无法获取扩展索引，请检查网络连接")
@@ -223,8 +211,7 @@ def search(index: dict[str, Any], keyword: str, language: str | None = None,
         latest = entry.get("latest")
         if not latest:
             continue
-        names = [str(entry.get("identifier", "")), str(entry.get("extension_id", "")),
-                 str(entry.get("author", ""))]
+        names = [str(entry.get("identifier", "")), str(entry.get("author", ""))]
         for value in (entry.get("display") or {}).values():
             if isinstance(value, dict):
                 names.extend(str(value.get(key, "")) for key in ("name", "description"))
@@ -234,7 +221,6 @@ def search(index: dict[str, Any], keyword: str, language: str | None = None,
         current = installed.get(str(entry.get("identifier")), {}).get("version")
         results.append({
             "identifier": entry.get("identifier", ""),
-            "extension_id": entry.get("extension_id", ""),
             "name": name,
             "description": description,
             "author": entry.get("author", ""),
@@ -269,7 +255,6 @@ def resolve(index: dict[str, Any], identifier: str,
         info = versions[version]
     return ResolvedExtension(
         identifier=identifier,
-        extension_id=str(entry.get("extension_id", "")),
         version=str(version),
         info=dict(info),
     )
@@ -477,8 +462,7 @@ def _extract_archive(data: bytes, resolved: ResolvedExtension, staging_root: Pat
         shutil.rmtree(staging, ignore_errors=True)
         raise MarketError(f"扩展包缺少 extension.json：{resolved.identifier}")
     for field, expected in (("identifier", resolved.identifier),
-                            ("version", resolved.version),
-                            ("extension_id", resolved.extension_id)):
+                            ("version", resolved.version)):
         if str(manifest.get(field, "")) != str(expected):
             shutil.rmtree(staging, ignore_errors=True)
             raise MarketError(f"扩展包 {field} 与索引不一致：{manifest.get(field)}")
@@ -490,8 +474,6 @@ def install_package(resolved: ResolvedExtension, *, extensions_dir: Path | None 
                     current_version: str = VERSION) -> InstalledPackage:
     """下载并原子安装扩展包；失败时保持原有目录不变。"""
     check_compatible(resolved, current_version)
-    if resolved.extension_id in RESERVED_IDS:
-        raise MarketError(f"扩展标识 '{resolved.extension_id}' 为内置扩展保留，无法安装")
 
     directory = extensions_dir or default_extensions_dir()
     staging_root = directory / "__staging__"
@@ -528,7 +510,6 @@ def install_package(resolved: ResolvedExtension, *, extensions_dir: Path | None 
     return InstalledPackage(
         identifier=resolved.identifier,
         version=resolved.version,
-        extension_id=resolved.extension_id,
         target=target,
         backup=backup,
     )
@@ -580,14 +561,12 @@ def find_updates(index: dict[str, Any], *, extensions_dir: Path | None = None,
         if info.get("yanked"):
             continue
         try:
-            check_compatible(ResolvedExtension(identifier, str(entry.get("extension_id", "")),
-                                               latest, info), current_version)
+            check_compatible(ResolvedExtension(identifier, latest, info), current_version)
         except MarketError:
             continue
         name, _ = display_text(entry, language)
         updates.append({
             "identifier": identifier,
-            "extension_id": entry.get("extension_id", ""),
             "name": name,
             "installed_version": current,
             "latest": latest,

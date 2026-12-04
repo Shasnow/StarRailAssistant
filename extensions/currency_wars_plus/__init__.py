@@ -43,7 +43,7 @@ class CurrencyWarsPlusConfig(BaseModel):
         return schema
 
 
-@extension(extension_id="CurrencyWarsPlus", name="货币战争优化版", description="常规与超频博弈，包含最新金币、支援识别和失败汇总修复。", background=False)
+@extension(identifier="CurrencyWarsPlus", name="货币战争优化版", description="常规与超频博弈，包含最新金币、支援识别和失败汇总修复。", background=False)
 class CurrencyWarsPlusExtension(BaseExtension[CurrencyWarsPlusConfig]):
     """复用宿主操作器执行优化流程，保持独立角色表、资源和存档。"""
 

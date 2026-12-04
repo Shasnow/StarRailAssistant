@@ -11,12 +11,12 @@ from SRACore.localization import Resources
 def test_directory_packages_are_registered() -> None:
     load_extensions()
     ids = set(extension_registry.get_ids())
-    assert {'AccountSwitch', 'CurrencyWarsPlus', 'HelloWorld'} <= ids
+    assert {'AccountSwitch', 'CurrencyWarsPlus', 'WarpForecast'} <= ids
 
 
 def test_extension_executable_flag() -> None:
     load_extensions()
-    assert extension_registry.is_executable('HelloWorld')
+    assert extension_registry.is_executable('WarpForecast')
     # 自动切号没有执行逻辑，前端只提供启用/禁用
     assert not extension_registry.is_executable('AccountSwitch')
 
@@ -62,7 +62,7 @@ def test_dotted_directory_package(tmp_path: Path, monkeypatch) -> None:
     (extension / '__init__.py').write_text(
         "from SRACore.extension import BaseExtension, extension\n"
         "from . import helper\n"
-        "@extension(name='点号目录测试')\n"
+        "@extension(identifier='LoaderTestPub.LoaderTestExt', name='点号目录测试')\n"
         "class LoaderTestExtExtension(BaseExtension):\n"
         "    def run(self) -> bool:\n"
         "        return helper.OK\n",
@@ -76,10 +76,10 @@ def test_dotted_directory_package(tmp_path: Path, monkeypatch) -> None:
 
     try:
         load_extensions()
-        assert extension_registry.has_id('LoaderTestExt')
-        entry = extension_registry.get('LoaderTestExt')
+        assert extension_registry.has_id('LoaderTestPub.LoaderTestExt')
+        entry = extension_registry.get('LoaderTestPub.LoaderTestExt')
         assert entry.package_dir == extension.resolve()
-        assert extension_registry.get_meta('LoaderTestExt')['name'] == '点号目录测试'
+        assert extension_registry.get_meta('LoaderTestPub.LoaderTestExt')['name'] == '点号目录测试'
     finally:
         prefix = 'extensions.__dir_LoaderTestPub_LoaderTestExt'
         for name in [n for n in sys.modules if n == prefix or n.startswith(prefix + '.')]:

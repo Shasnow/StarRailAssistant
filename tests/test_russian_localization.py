@@ -127,23 +127,23 @@ def test_all_extension_schema_labels_and_descriptions_are_russian():
     load_extensions()
     Resources.set_language(2)
 
-    for extension_id in extension_registry.get_ids():
-        meta = extension_registry.get_meta(extension_id)
-        assert meta, extension_id
-        assert not re.search(r'[\u4e00-\u9fff]', meta.get('name', '')), extension_id
-        assert not re.search(r'[\u4e00-\u9fff]', meta.get('description', '')), extension_id
-        schema = extension_registry.get_schema(extension_id)
+    for identifier in extension_registry.get_ids():
+        meta = extension_registry.get_meta(identifier)
+        assert meta, identifier
+        assert not re.search(r'[\u4e00-\u9fff]', meta.get('name', '')), identifier
+        assert not re.search(r'[\u4e00-\u9fff]', meta.get('description', '')), identifier
+        schema = extension_registry.get_schema(identifier)
         if not schema:
             continue
         for key, prop in (schema.get('properties') or {}).items():
             if not isinstance(prop, dict):
                 continue
-            assert not re.search(r'[\u4e00-\u9fff]', prop.get('description', '')), (extension_id, key)
+            assert not re.search(r'[\u4e00-\u9fff]', prop.get('description', '')), (identifier, key)
             # 动态枚举（如攻略文件名）属于用户内容，不参与 UI 文案断言。
             if prop.get('x-allow-custom'):
                 continue
             for label in prop.get('x-enum-labels') or []:
-                assert not re.search(r'[\u4e00-\u9fff]', label), (extension_id, key, label)
+                assert not re.search(r'[\u4e00-\u9fff]', label), (identifier, key, label)
 
 
 @pytest.mark.parametrize('language', [0, 1, 2])
