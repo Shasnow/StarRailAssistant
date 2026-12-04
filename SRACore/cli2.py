@@ -72,7 +72,7 @@ class SRACli(cmd2.Cmd):
         当控制台句柄失效（例如后端以管道方式启动、终端已关闭）时会抛
         ``OSError: [Errno 22]``，导致进程带着异常堆栈退出。
         """
-        return self.do_quit("")
+        return self.do_quit("")  # pyright: ignore[reportReturnType, reportArgumentType]
 
     # region 任务管理
     @staticmethod
@@ -318,6 +318,7 @@ class SRACli(cmd2.Cmd):
     def _build_extension_install_parser() -> cmd2.Cmd2ArgumentParser:
         parser = SRACli.cmd2argumentparser_factory(description=Resources.cli_extension_installDescription)
         parser.add_argument('target', help=Resources.cli_extension_installTargetHelp)
+        parser.add_argument('--proxy', help=Resources.cli_extension_proxyHelp)
         parser.add_argument('--refresh', action='store_true', help=Resources.cli_extension_refreshHelp)
         return parser
 
@@ -331,7 +332,7 @@ class SRACli(cmd2.Cmd):
             self.err(Resources.cli_invalidArguments('extension install'))
             return
         ok, message, data = self.context.extension_market_install(
-            identifier, version, refresh=args.refresh)
+            identifier, version, refresh=args.refresh, proxy=args.proxy)
         if ok:
             self.ok(message, data if self._use_json else None)
         else:
@@ -358,6 +359,7 @@ class SRACli(cmd2.Cmd):
         parser.add_argument('identifier', nargs='?',
                             help=Resources.cli_extension_upgradeTargetHelp)
         parser.add_argument('--all', action='store_true', help=Resources.cli_extension_upgradeAllHelp)
+        parser.add_argument('--proxy', help=Resources.cli_extension_proxyHelp)
         parser.add_argument('--refresh', action='store_true', help=Resources.cli_extension_refreshHelp)
         return parser
 
@@ -365,7 +367,7 @@ class SRACli(cmd2.Cmd):
                            help=Resources.cli_extension_upgradeDescription)
     def _extension_upgrade(self, args: argparse.Namespace) -> None:
         ok, message, data = self.context.extension_market_update(
-            args.identifier, all_=args.all, refresh=args.refresh)
+            args.identifier, all_=args.all, refresh=args.refresh, proxy=args.proxy)
         if ok:
             self.ok(message, data if self._use_json else None)
         else:

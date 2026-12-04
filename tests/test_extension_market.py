@@ -319,3 +319,27 @@ def test_fetch_index_rejects_invalid_payload(tmp_path: Path, monkeypatch) -> Non
     finally:
         server.shutdown()
         server.server_close()
+
+
+# ── 下载代理 ──
+
+def test_build_download_url_with_proxy() -> None:
+    assert market.build_download_url("https://example.com/ext.zip", "https://proxy.example/") == \
+        "https://proxy.example/https://example.com/ext.zip"
+    with pytest.raises(market.MarketError):
+        market.build_download_url("http://example.com/ext.zip", "https://proxy.example/")
+    with pytest.raises(market.MarketError):
+        market.build_download_url("https://example.com/ext.zip", "ftp://proxy.example")
+
+
+def test_install_uses_proxy_prefix(tmp_path: Path) -> None:
+    data = _make_zip()
+    seen: list[str] = []
+
+    def downloader(url: str) -> bytes:
+        seen.append(url)
+        return data
+
+    market.install_package(_resolved(data), extensions_dir=tmp_path / "extensions",
+                           downloader=downloader, proxy="https://proxy.example/")
+    assert seen == ["https://proxy.example/https://example.com/ext.zip"]

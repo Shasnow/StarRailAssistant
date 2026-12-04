@@ -356,11 +356,25 @@ def check_compatible(resolved: ResolvedExtension, current: str = VERSION) -> Non
         raise MarketError(f"扩展要求扩展 API {extension_api}，当前仅支持 {EXTENSION_API}")
 
 
-def download_artifact(url: str, *, timeout: float = 30.0) -> bytes:
-    """下载扩展产物，只允许 HTTPS 直链。"""
+def build_download_url(url: str, proxy: str | None = None) -> str:
+    """返回实际下载地址；指定代理时把产物 URL 拼在代理前缀之后。"""
     if not str(url).lower().startswith("https://"):
         raise MarketError("扩展产物必须使用 HTTPS 地址")
-    request = urllib.request.Request(url, headers={"User-Agent": f"SRACore/{VERSION}"})
+    if not proxy:
+        return url
+    prefix = str(proxy).strip().rstrip("/")
+    if not prefix:
+        return url
+    if not prefix.lower().startswith(("http://", "https://")):
+        raise MarketError("代理地址必须以 http:// 或 https:// 开头")
+    return f"{prefix}/{url}"
+
+
+def download_artifact(url: str, *, timeout: float = 30.0,
+                      proxy: str | None = None) -> bytes:
+    """下载扩展产物，只允许 HTTPS 直链；``proxy`` 为下载地址前缀。"""
+    request = urllib.request.Request(build_download_url(url, proxy),
+                                     headers={"User-Agent": f"SRACore/{VERSION}"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         data = response.read(MAX_ARCHIVE_SIZE + 1)
     if len(data) > MAX_ARCHIVE_SIZE:
@@ -471,7 +485,8 @@ def _extract_archive(data: bytes, resolved: ResolvedExtension, staging_root: Pat
 
 def install_package(resolved: ResolvedExtension, *, extensions_dir: Path | None = None,
                     downloader: Downloader | None = None,
-                    current_version: str = VERSION) -> InstalledPackage:
+                    current_version: str = VERSION,
+                    proxy: str | None = None) -> InstalledPackage:
     """下载并原子安装扩展包；失败时保持原有目录不变。"""
     check_compatible(resolved, current_version)
 
@@ -481,9 +496,12 @@ def install_package(resolved: ResolvedExtension, *, extensions_dir: Path | None 
     staging_root.mkdir(parents=True, exist_ok=True)
     backup_root.mkdir(parents=True, exist_ok=True)
 
-    fetch = downloader or download_artifact
     try:
-        data = fetch(str(resolved.info.get("download", "")))
+        url = str(resolved.info.get("download", ""))
+        if downloader is None:
+            data = download_artifact(url, proxy=proxy)
+        else:
+            data = downloader(build_download_url(url, proxy) if proxy else url)
     except MarketError:
         raise
     except Exception as error:

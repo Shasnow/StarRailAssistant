@@ -370,14 +370,14 @@ class AppContext:
         return True, Resources.extension_updateIndexDone(count), data
 
     def extension_market_install(self, identifier: str, version: str | None = None,
-                                 refresh: bool = False
+                                 refresh: bool = False, proxy: str | None = None
                                  ) -> tuple[bool, str, dict[str, Any] | None]:
         """从索引安装指定扩展，失败时回滚到安装前状态。"""
         try:
             index = market.fetch_index(refresh=refresh)
         except market.MarketError as error:
             return False, str(error), None
-        return self._extension_install_from_index(index, identifier, version)
+        return self._extension_install_from_index(index, identifier, version, proxy=proxy)
 
     def extension_market_uninstall(self, name: str
                                    ) -> tuple[bool, str, dict[str, Any] | None]:
@@ -411,7 +411,7 @@ class AppContext:
         return True, Resources.extension_upgradableTitle(len(updates)), updates
 
     def extension_market_update(self, name: str | None = None, all_: bool = False,
-                                refresh: bool = False
+                                refresh: bool = False, proxy: str | None = None
                                 ) -> tuple[bool, str, list[dict[str, Any]]]:
         """更新指定扩展或全部可更新扩展。"""
         try:
@@ -436,7 +436,7 @@ class AppContext:
         failures: list[str] = []
         for item in updates:
             ok, message, data = self._extension_install_from_index(
-                index, item["identifier"], item["latest"])
+                index, item["identifier"], item["latest"], proxy=proxy)
             if ok and data is not None:
                 succeeded.append(data)
             else:
@@ -467,7 +467,7 @@ class AppContext:
         return True, ""
 
     def _extension_install_from_index(self, index: dict[str, Any], identifier: str,
-                                      version: str | None
+                                      version: str | None, proxy: str | None = None
                                       ) -> tuple[bool, str, dict[str, Any] | None]:
         try:
             resolved = market.resolve(index, identifier, version)
@@ -482,7 +482,7 @@ class AppContext:
             return False, message, None
 
         try:
-            package = market.install_package(resolved)
+            package = market.install_package(resolved, proxy=proxy)
         except market.MarketError as error:
             return False, Resources.extension_installFailed(identifier, str(error)), None
 

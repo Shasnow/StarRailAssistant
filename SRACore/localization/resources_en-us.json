@@ -61,6 +61,7 @@
     "cli.extension.refreshHelp": "Force refresh the extension index",
     "cli.extension.installDescription": "Install an extension from the market",
     "cli.extension.installTargetHelp": "Extension identifier, optionally with @version, e.g. Publisher.Extension@1.0.0",
+    "cli.extension.proxyHelp": "Proxy prefix for artifact downloads, e.g. https://ghproxy.net/",
     "cli.extension.uninstallDescription": "Uninstall an installed extension",
     "cli.extension.uninstallNameHelp": "Extension identifier or runtime id",
     "cli.extension.upgradeDescription": "Upgrade installed extensions",
