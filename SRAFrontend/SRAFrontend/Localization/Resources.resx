@@ -1800,4 +1800,58 @@ Please choose another folder.</value>
     <data name="LlmVisionProxyText" xml:space="preserve">
         <value>Proxy URL</value>
     </data>
+    <data name="InstalledExtensionsTabText" xml:space="preserve">
+        <value>Installed</value>
+    </data>
+    <data name="ExtensionMarketTabText" xml:space="preserve">
+        <value>Extension Market</value>
+    </data>
+    <data name="SearchText" xml:space="preserve">
+        <value>Search</value>
+    </data>
+    <data name="ExtensionMarketSearchHint" xml:space="preserve">
+        <value>Search name, identifier or author</value>
+    </data>
+    <data name="ExtensionMarketProxyHint" xml:space="preserve">
+        <value>https://gh-proxy.com/</value>
+    </data>
+    <data name="ExtensionMarketProxyTooltip" xml:space="preserve">
+        <value>Only used to download extension artifacts; leave empty to connect directly</value>
+    </data>
+    <data name="InstallText" xml:space="preserve">
+        <value>Install</value>
+    </data>
+    <data name="UpgradeText" xml:space="preserve">
+        <value>Upgrade</value>
+    </data>
+    <data name="UninstallText" xml:space="preserve">
+        <value>Uninstall</value>
+    </data>
+    <data name="UpgradeAllText" xml:space="preserve">
+        <value>Upgrade all</value>
+    </data>
+    <data name="NotInstalledText" xml:space="preserve">
+        <value>Not installed</value>
+    </data>
+    <data name="InstalledVersionFormat" xml:space="preserve">
+        <value>Installed {0}</value>
+    </data>
+    <data name="ExtensionMarketEmptyText" xml:space="preserve">
+        <value>No extensions found</value>
+    </data>
+    <data name="ExtensionMarketLoadFailedTitle" xml:space="preserve">
+        <value>Failed to load extension market</value>
+    </data>
+    <data name="ExtensionMarketActionFailedTitle" xml:space="preserve">
+        <value>Extension operation failed</value>
+    </data>
+    <data name="ExtensionMarketUninstallTitle" xml:space="preserve">
+        <value>Uninstall extension</value>
+    </data>
+    <data name="ExtensionMarketUninstallMessage" xml:space="preserve">
+        <value>Uninstall {0}? The extension configuration will be kept.</value>
+    </data>
+    <data name="ExtensionMarketBusyText" xml:space="preserve">
+        <value>Working…</value>
+    </data>
 </root>

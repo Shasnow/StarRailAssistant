@@ -17,9 +17,9 @@ public interface IBackendService : INotifyPropertyChanged
     event Action<string>? StandardOutputted;
     bool SendInput(string input);
     Task<bool> SendInputAsync(string input);
-    Task<string?> SendInputAndWaitOutputAsync(string command);
-    Task<T?> SendInputAndWaitObjectAsync<T>(string command);
-    Task<R?> SendInputAndWaitObjectAsync(string command);
+    Task<string?> SendInputAndWaitOutputAsync(string command, TimeSpan? timeout = null);
+    Task<T?> SendInputAndWaitObjectAsync<T>(string command, TimeSpan? timeout = null);
+    Task<R?> SendInputAndWaitObjectAsync(string command, TimeSpan? timeout = null);
     bool StartBackend(string arguments);
     bool StopBackend();
     Task<bool> RestartBackendAsync(string arguments);
@@ -35,6 +35,11 @@ public interface IBackendService : INotifyPropertyChanged
     Task<ExtensionInfo[]> GetExtensionsAsync();
     Task<ExtensionSchema?> GetExtensionSchemaAsync(string extensionId);
     Task<string?> GetExtensionConfigAsync(string extensionId);
+    Task<R<ExtensionMarketItem[]>?> SearchExtensionsAsync(string keyword, bool refresh = false);
+    Task<R?> InstallExtensionAsync(string identifier, string? proxy = null, bool refresh = false);
+    Task<R?> UpgradeExtensionAsync(string? identifier = null, bool all = false,
+                                  string? proxy = null, bool refresh = false);
+    Task<R?> UninstallExtensionAsync(string identifier);
     Task<R?> OperatorCallAsync(string method, object? parameters);
 }
 

@@ -514,7 +514,7 @@ class Localization:
 
     @property
     def cli_extension_proxyHelp(self) -> str:
-        """下载产物时使用的代理地址前缀，例如 https://ghproxy.net/
+        """下载产物时使用的代理地址前缀，例如 https://gh-proxy.com/
 
         From cli.extension.proxyHelp"""
         return self.get_translation("cli.extension.proxyHelp")

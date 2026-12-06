@@ -5400,5 +5400,167 @@ namespace SRAFrontend.Localization {
                 return ResourceManager.GetString("ZipFileMissingError", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installed.
+        /// </summary>
+        public static string InstalledExtensionsTabText {
+            get {
+                return ResourceManager.GetString("InstalledExtensionsTabText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extension Market.
+        /// </summary>
+        public static string ExtensionMarketTabText {
+            get {
+                return ResourceManager.GetString("ExtensionMarketTabText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Search.
+        /// </summary>
+        public static string SearchText {
+            get {
+                return ResourceManager.GetString("SearchText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Search name, identifier or author.
+        /// </summary>
+        public static string ExtensionMarketSearchHint {
+            get {
+                return ResourceManager.GetString("ExtensionMarketSearchHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to https://gh-proxy.com/.
+        /// </summary>
+        public static string ExtensionMarketProxyHint {
+            get {
+                return ResourceManager.GetString("ExtensionMarketProxyHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Only used to download extension artifacts; leave empty to connect directly.
+        /// </summary>
+        public static string ExtensionMarketProxyTooltip {
+            get {
+                return ResourceManager.GetString("ExtensionMarketProxyTooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Install.
+        /// </summary>
+        public static string InstallText {
+            get {
+                return ResourceManager.GetString("InstallText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrade.
+        /// </summary>
+        public static string UpgradeText {
+            get {
+                return ResourceManager.GetString("UpgradeText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Uninstall.
+        /// </summary>
+        public static string UninstallText {
+            get {
+                return ResourceManager.GetString("UninstallText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrade all.
+        /// </summary>
+        public static string UpgradeAllText {
+            get {
+                return ResourceManager.GetString("UpgradeAllText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Not installed.
+        /// </summary>
+        public static string NotInstalledText {
+            get {
+                return ResourceManager.GetString("NotInstalledText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installed {0}.
+        /// </summary>
+        public static string InstalledVersionFormat {
+            get {
+                return ResourceManager.GetString("InstalledVersionFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No extensions found.
+        /// </summary>
+        public static string ExtensionMarketEmptyText {
+            get {
+                return ResourceManager.GetString("ExtensionMarketEmptyText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Failed to load extension market.
+        /// </summary>
+        public static string ExtensionMarketLoadFailedTitle {
+            get {
+                return ResourceManager.GetString("ExtensionMarketLoadFailedTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extension operation failed.
+        /// </summary>
+        public static string ExtensionMarketActionFailedTitle {
+            get {
+                return ResourceManager.GetString("ExtensionMarketActionFailedTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Uninstall extension.
+        /// </summary>
+        public static string ExtensionMarketUninstallTitle {
+            get {
+                return ResourceManager.GetString("ExtensionMarketUninstallTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Uninstall {0}? The extension configuration will be kept..
+        /// </summary>
+        public static string ExtensionMarketUninstallMessage {
+            get {
+                return ResourceManager.GetString("ExtensionMarketUninstallMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Working….
+        /// </summary>
+        public static string ExtensionMarketBusyText {
+            get {
+                return ResourceManager.GetString("ExtensionMarketBusyText", resourceCulture);
+            }
+        }
     }
 }

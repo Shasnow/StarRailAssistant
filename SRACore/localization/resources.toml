@@ -734,9 +734,9 @@ en-us = "Extension identifier, optionally with @version, e.g. Publisher.Extensio
 ru-ru = "Идентификатор расширения, при необходимости с @версией"
 
 [cli.extension.proxyHelp]
-zh-cn = "下载产物时使用的代理地址前缀，例如 https://ghproxy.net/"
-en-us = "Proxy prefix for artifact downloads, e.g. https://ghproxy.net/"
-ru-ru = "Префикс прокси для загрузки расширения, например https://ghproxy.net/"
+zh-cn = "下载产物时使用的代理地址前缀，例如 https://gh-proxy.com/"
+en-us = "Proxy prefix for artifact downloads, e.g. https://gh-proxy.com/"
+ru-ru = "Префикс прокси для загрузки расширения, например https://gh-proxy.com/"
 
 [cli.extension.uninstallDescription]
 zh-cn = "卸载已安装的扩展"

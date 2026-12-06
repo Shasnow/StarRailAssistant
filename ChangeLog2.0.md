@@ -17,6 +17,7 @@
 - 新增错误上报：桌面端与后端发生未处理异常时自动上报到错误监控，并附带最近 100 条日志，便于快速定位崩溃问题。
 - 扩展加载器支持目录名包含点的扩展包（如 `Publisher.Extension`），为后续扩展索引仓库与一键安装做准备。
 - 新增扩展市场客户端命令：`extension search`、`extension install`、`extension update`（刷新索引）、`extension upgrade`（升级扩展）、`extension uninstall` 与 `extension list --upgradable`，支持索引缓存、产物校验、原子安装与失败回滚；`extension install/upgrade --proxy <前缀>` 可在下载产物时拼接代理地址。
+- 桌面端扩展页新增“扩展市场”标签，支持搜索、安装、升级、卸载第三方扩展，并可填写下载代理。
 - 扩展运行时标识统一为 `identifier`：装饰器参数改为 `@extension(identifier=...)`。
 - 移除内置 HelloWorld 示例扩展，示例代码改由 sra-extensions 仓库的扩展仓库模板提供。
 
@@ -32,6 +33,7 @@
 - 修复了货币战争所选攻略文件不存在（如升级后自定义攻略未迁移）时任务直接报 `FileNotFoundError` 崩溃的问题，现在会记录警告并回退到默认攻略。
 - 修复了在控制台句柄失效（如终端被关闭、后端以管道方式启动）时退出交互式 CLI 会报 `OSError: [Errno 22] Invalid argument` 异常堆栈的问题，现在可以正常退出。
 - 修复了设置自动保存与后端或上一次保存同时写入 `settings.json` 时提示文件被占用、并因未处理的后台异常导致程序崩溃的问题。
+- 修复了在 IPv6 不可达的网络下刷新扩展索引耗时过长、桌面端命令在结果返回前误判超时的问题。
 
 ### 更新说明：
 

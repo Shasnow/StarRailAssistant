@@ -102,12 +102,15 @@ def _validate_index(data: Any) -> dict[str, Any]:
 
 def fetch_index(*, refresh: bool = False, url: str | None = None,
                 cache_dir: Path | None = None, ttl: int = CACHE_TTL_SECONDS,
-                timeout: float = 15.0, fallback: bool = True) -> dict[str, Any]:
+                timeout: float = 5.0, fallback: bool = True) -> dict[str, Any]:
     """获取扩展索引，优先使用本地缓存。
 
     缓存未过期且未要求刷新时直接返回缓存；否则带 ``If-None-Match`` 条件请求。
     ``fallback`` 为真时网络失败回退到缓存并记录警告；显式更新索引应传 ``False``，
     让网络错误直接暴露给调用方。
+
+    ``timeout`` 作用于每一次底层连接尝试。域名同时解析出 IPv6 与 IPv4 时，
+    不可达的地址族会按该超时逐个消耗，因此保持较小值以免刷新索引长时间阻塞。
     """
     # 允许通过环境变量覆盖索引地址，便于镜像部署与本地测试
     url = url or os.environ.get("SRA_EXTENSION_INDEX_URL") or INDEX_URL

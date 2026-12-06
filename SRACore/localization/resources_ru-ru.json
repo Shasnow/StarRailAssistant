@@ -61,7 +61,7 @@
     "cli.extension.refreshHelp": "Принудительно обновить индекс расширений",
     "cli.extension.installDescription": "Установить расширение из магазина",
     "cli.extension.installTargetHelp": "Идентификатор расширения, при необходимости с @версией",
-    "cli.extension.proxyHelp": "Префикс прокси для загрузки расширения, например https://ghproxy.net/",
+    "cli.extension.proxyHelp": "Префикс прокси для загрузки расширения, например https://gh-proxy.com/",
     "cli.extension.uninstallDescription": "Удалить установленное расширение",
     "cli.extension.uninstallNameHelp": "Идентификатор расширения или исполняемый id",
     "cli.extension.upgradeDescription": "Обновить установленные расширения",

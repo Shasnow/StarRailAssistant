@@ -1800,4 +1800,58 @@
     <data name="LlmVisionProxyText" xml:space="preserve">
         <value>Адрес прокси</value>
     </data>
+    <data name="InstalledExtensionsTabText" xml:space="preserve">
+        <value>Установленные</value>
+    </data>
+    <data name="ExtensionMarketTabText" xml:space="preserve">
+        <value>Магазин расширений</value>
+    </data>
+    <data name="SearchText" xml:space="preserve">
+        <value>Поиск</value>
+    </data>
+    <data name="ExtensionMarketSearchHint" xml:space="preserve">
+        <value>Поиск по названию, идентификатору или автору</value>
+    </data>
+    <data name="ExtensionMarketProxyHint" xml:space="preserve">
+        <value>https://gh-proxy.com/</value>
+    </data>
+    <data name="ExtensionMarketProxyTooltip" xml:space="preserve">
+        <value>Используется только для загрузки файлов расширений; оставьте пустым для прямого подключения</value>
+    </data>
+    <data name="InstallText" xml:space="preserve">
+        <value>Установить</value>
+    </data>
+    <data name="UpgradeText" xml:space="preserve">
+        <value>Обновить</value>
+    </data>
+    <data name="UninstallText" xml:space="preserve">
+        <value>Удалить</value>
+    </data>
+    <data name="UpgradeAllText" xml:space="preserve">
+        <value>Обновить все</value>
+    </data>
+    <data name="NotInstalledText" xml:space="preserve">
+        <value>Не установлено</value>
+    </data>
+    <data name="InstalledVersionFormat" xml:space="preserve">
+        <value>Установлено {0}</value>
+    </data>
+    <data name="ExtensionMarketEmptyText" xml:space="preserve">
+        <value>Расширения не найдены</value>
+    </data>
+    <data name="ExtensionMarketLoadFailedTitle" xml:space="preserve">
+        <value>Не удалось загрузить магазин расширений</value>
+    </data>
+    <data name="ExtensionMarketActionFailedTitle" xml:space="preserve">
+        <value>Ошибка операции с расширением</value>
+    </data>
+    <data name="ExtensionMarketUninstallTitle" xml:space="preserve">
+        <value>Удалить расширение</value>
+    </data>
+    <data name="ExtensionMarketUninstallMessage" xml:space="preserve">
+        <value>Удалить {0}? Конфигурация расширения будет сохранена.</value>
+    </data>
+    <data name="ExtensionMarketBusyText" xml:space="preserve">
+        <value>Обработка…</value>
+    </data>
 </root>

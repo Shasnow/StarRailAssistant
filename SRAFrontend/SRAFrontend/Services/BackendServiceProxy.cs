@@ -71,14 +71,14 @@ public class BackendServiceProxy(BundledBackendService bundledBackendService, Cu
         return _currentBackend.SendInput(input);
     }
 
-    public Task<T?> SendInputAndWaitObjectAsync<T>(string command)
+    public Task<T?> SendInputAndWaitObjectAsync<T>(string command, TimeSpan? timeout = null)
     {
-        return _currentBackend.SendInputAndWaitObjectAsync<T>(command);
+        return _currentBackend.SendInputAndWaitObjectAsync<T>(command, timeout);
     }
 
-    public Task<R?> SendInputAndWaitObjectAsync(string command)
+    public Task<R?> SendInputAndWaitObjectAsync(string command, TimeSpan? timeout = null)
     {
-        return _currentBackend.SendInputAndWaitObjectAsync(command);
+        return _currentBackend.SendInputAndWaitObjectAsync(command, timeout);
     }
 
     public bool StartBackend(string arguments)
@@ -162,9 +162,30 @@ public class BackendServiceProxy(BundledBackendService bundledBackendService, Cu
         return _currentBackend.GetExtensionConfigAsync(extensionId);
     }
 
-    public Task<string?> SendInputAndWaitOutputAsync(string command)
+    public Task<string?> SendInputAndWaitOutputAsync(string command, TimeSpan? timeout = null)
     {
-        return _currentBackend.SendInputAndWaitOutputAsync(command);
+        return _currentBackend.SendInputAndWaitOutputAsync(command, timeout);
+    }
+
+    public Task<R<ExtensionMarketItem[]>?> SearchExtensionsAsync(string keyword, bool refresh = false)
+    {
+        return _currentBackend.SearchExtensionsAsync(keyword, refresh);
+    }
+
+    public Task<R?> InstallExtensionAsync(string identifier, string? proxy = null, bool refresh = false)
+    {
+        return _currentBackend.InstallExtensionAsync(identifier, proxy, refresh);
+    }
+
+    public Task<R?> UpgradeExtensionAsync(string? identifier = null, bool all = false,
+                                          string? proxy = null, bool refresh = false)
+    {
+        return _currentBackend.UpgradeExtensionAsync(identifier, all, proxy, refresh);
+    }
+
+    public Task<R?> UninstallExtensionAsync(string identifier)
+    {
+        return _currentBackend.UninstallExtensionAsync(identifier);
     }
 
     public Task<R?> OperatorCallAsync(string method, object? parameters)

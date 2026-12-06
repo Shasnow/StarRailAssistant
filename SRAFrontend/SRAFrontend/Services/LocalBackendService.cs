@@ -269,7 +269,7 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
         return obj == null ? null : JsonSerializer.Serialize(obj);
     }
 
-    public async Task<string?> SendInputAndWaitOutputAsync(string command)
+    public async Task<string?> SendInputAndWaitOutputAsync(string command, TimeSpan? timeout = null)
     {
         await _commandLock.WaitAsync();
         try
@@ -285,7 +285,8 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
             // 等待者的延续（含锁释放与下一条命令的 tcs 赋值），避免字段交错覆盖
             var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             _outputTcs = tcs;
-            if (await SendInputAsync(command)) return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            if (await SendInputAsync(command))
+                return await tcs.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(10));
             return null;
         }
         catch (TimeoutException)
@@ -305,9 +306,9 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
         }
     }
 
-    public async Task<T?> SendInputAndWaitObjectAsync<T>(string command)
+    public async Task<T?> SendInputAndWaitObjectAsync<T>(string command, TimeSpan? timeout = null)
     {
-        var output = await SendInputAndWaitOutputAsync(command);
+        var output = await SendInputAndWaitOutputAsync(command, timeout);
         if (output == null) return default;
         try
         {
@@ -322,9 +323,9 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
         return default;
     }
 
-    public async Task<R?> SendInputAndWaitObjectAsync(string command)
+    public async Task<R?> SendInputAndWaitObjectAsync(string command, TimeSpan? timeout = null)
     {
-        var output = await SendInputAndWaitOutputAsync(command);
+        var output = await SendInputAndWaitOutputAsync(command, timeout);
         if (output == null) return null;
         try
         {
@@ -335,6 +336,56 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
             logger.LogError(ex, "Failed to deserialize JSON response for command: {Command}", command);
         }
         return null;
+    }
+
+    public async Task<R<ExtensionMarketItem[]>?> SearchExtensionsAsync(string keyword, bool refresh = false)
+    {
+        var command = "extension search";
+        if (!string.IsNullOrWhiteSpace(keyword)) command += $" {QuoteArgument(keyword.Trim())}";
+        if (refresh) command += " --refresh";
+        command += " --json";
+        var output = await SendInputAndWaitOutputAsync(command, TimeSpan.FromSeconds(60));
+        if (output == null) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<R<ExtensionMarketItem[]>>(output,
+                options: JsonSerializerOptions.Web);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogError(ex, "Failed to deserialize extension market response: {Command}", command);
+            return null;
+        }
+    }
+
+    public Task<R?> InstallExtensionAsync(string identifier, string? proxy = null, bool refresh = false)
+    {
+        var command = $"extension install {identifier}";
+        if (!string.IsNullOrWhiteSpace(proxy)) command += $" --proxy {QuoteArgument(proxy.Trim())}";
+        if (refresh) command += " --refresh";
+        return SendInputAndWaitObjectAsync($"{command} --json", TimeSpan.FromMinutes(5));
+    }
+
+    public Task<R?> UpgradeExtensionAsync(string? identifier = null, bool all = false,
+                                          string? proxy = null, bool refresh = false)
+    {
+        var command = "extension upgrade";
+        if (!string.IsNullOrWhiteSpace(identifier)) command += $" {identifier}";
+        if (all) command += " --all";
+        if (!string.IsNullOrWhiteSpace(proxy)) command += $" --proxy {QuoteArgument(proxy.Trim())}";
+        if (refresh) command += " --refresh";
+        return SendInputAndWaitObjectAsync($"{command} --json", TimeSpan.FromMinutes(5));
+    }
+
+    public Task<R?> UninstallExtensionAsync(string identifier)
+    {
+        return SendInputAndWaitObjectAsync($"extension uninstall {identifier} --json",
+            TimeSpan.FromSeconds(30));
+    }
+
+    private static string QuoteArgument(string value)
+    {
+        return $"\"{value.Replace("\"", "")}\"";
     }
 
     public Task<R?> OperatorCallAsync(string method, object? parameters)

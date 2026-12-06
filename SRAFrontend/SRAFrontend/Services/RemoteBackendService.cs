@@ -53,7 +53,7 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
         }
     }
 
-    public Task<R?> SendInputAndWaitObjectAsync(string command)
+    public Task<R?> SendInputAndWaitObjectAsync(string command, TimeSpan? timeout = null)
     {
         throw new NotImplementedException();
     }
@@ -208,10 +208,36 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
         return Task.FromResult<string?>(null);
     }
 
-    public Task<string?> SendInputAndWaitOutputAsync(string command)
+    public Task<string?> SendInputAndWaitOutputAsync(string command, TimeSpan? timeout = null)
     {
         logger.LogWarning("SendCommandAndWaitOutput is not implemented for remote backend");
         return Task.FromResult<string?>(null);
+    }
+
+    public Task<R<ExtensionMarketItem[]>?> SearchExtensionsAsync(string keyword, bool refresh = false)
+    {
+        logger.LogWarning("SearchExtensions is not implemented for remote backend");
+        return Task.FromResult<R<ExtensionMarketItem[]>?>(
+            new R<ExtensionMarketItem[]>(false, "远程后端暂不支持扩展市场", []));
+    }
+
+    public Task<R?> InstallExtensionAsync(string identifier, string? proxy = null, bool refresh = false)
+    {
+        logger.LogWarning("InstallExtension is not implemented for remote backend");
+        return Task.FromResult<R?>(new R(false, "远程后端暂不支持扩展市场"));
+    }
+
+    public Task<R?> UpgradeExtensionAsync(string? identifier = null, bool all = false,
+                                          string? proxy = null, bool refresh = false)
+    {
+        logger.LogWarning("UpgradeExtension is not implemented for remote backend");
+        return Task.FromResult<R?>(new R(false, "远程后端暂不支持扩展市场"));
+    }
+
+    public Task<R?> UninstallExtensionAsync(string identifier)
+    {
+        logger.LogWarning("UninstallExtension is not implemented for remote backend");
+        return Task.FromResult<R?>(new R(false, "远程后端暂不支持扩展市场"));
     }
 
     public Task<R?> OperatorCallAsync(string method, object? parameters)
@@ -219,7 +245,7 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
         throw new NotImplementedException();
     }
 
-    public Task<T?> SendInputAndWaitObjectAsync<T>(string command)
+    public Task<T?> SendInputAndWaitObjectAsync<T>(string command, TimeSpan? timeout = null)
     {
         throw new NotImplementedException();
     }
