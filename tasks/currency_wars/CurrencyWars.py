@@ -612,6 +612,7 @@ class CurrencyWars(Executable):
         run_times = 0
         while self.is_running:
             self.harvest_crystals()
+            self.handle_special_event()
             self.get_in_hand_area(True)  # 更新备战席信息
             self.handle_characters_updated()
             self.update_max_team_size()
