@@ -219,11 +219,11 @@ class StartGameTask(BaseTask):
         """进入账号密码界面完成登录，并等待欢迎界面出现"""
         self.operator.click_box(self.operator.ocr_match("其他账号"))
         self.operator.move_to(0.5, 0.5)  # 移动到中心位置, 防止按钮提示文本干扰
-        self.operator.sleep(1)
-        if self._game_channel() != 'gb':  # 国际服客户端此页面直接暴露账号输入框
-            self.operator.click_box(self.operator.ocr_match("密码"))
-            self.operator.move_to(0.5, 0.5)  # 移动到中心位置, 防止按钮提示文本干扰
-            self.operator.sleep(1)
+        # 点击「其他账号」后页面跳转有延迟，国服登录页还会默认停在手机号验证码页，
+        # 需要再切到「账号密码」页；这里以邮箱输入框出现为准循环等待，避免固定等待抢跑
+        if not self._wait_login_form():
+            logger.error("未进入账号密码登录页，请检查游戏状态")
+            return -1
         if self.config.StartGame.isAutoLogin:
             if not self._fill_credentials():
                 return -1
@@ -233,6 +233,41 @@ class StartGameTask(BaseTask):
             return 1
         logger.warning("登录后等待欢迎界面超时，请检查游戏状态")
         return -1
+
+    def _wait_login_form(self, timeout: float = 20) -> bool:
+        """等待账号密码登录页出现，必要时点击切换入口
+
+        点击「其他账号」后页面可能延迟数秒才跳转，国服登录页还会默认停在手机号
+        验证码页（此时没有邮箱输入框），需要在页面出现后点击「账号密码」切换；
+        国际服（gb）登录页直接暴露账号输入框，识别到邮箱输入框即返回。
+
+        Args:
+            timeout: 最长等待秒数
+
+        Returns:
+            bool: 账号密码输入框是否已出现
+        """
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            # 顺序即优先级：出现邮箱输入框即视为已进入账号密码页
+            index, box = self.operator.wait_ocr_any(["邮箱", "其他账号", "账号密码"],
+                                                    interval=1,
+                                                    timeout=max(deadline - time.time(), 1))
+            match index:
+                case 0:
+                    return True
+                case 1:  # 仍停在账号选择页（页面未跳转），重新触发
+                    logger.warning("未进入登录界面，重新点击「其他账号」")
+                case 2:  # 手机号验证码页，切换到账号密码页
+                    logger.info("切换到账号密码登录页")
+                case _:
+                    return False
+            if box is None:
+                return False
+            self.operator.click_box(box, after_sleep=1.5)
+            self.operator.move_to(0.1, 0.1)
+        logger.warning(f"等待账号密码登录页超时（{timeout} 秒），请检查游戏状态")
+        return False
 
     def _fill_credentials(self) -> bool:
         """自动填写账号密码并点击登录
@@ -274,18 +309,6 @@ class StartGameTask(BaseTask):
                 self.operator.click_box(box, after_sleep=1)
                 break
         return True
-
-    def _game_channel(self) -> str:
-        """将游戏渠道配置转换为渠道标识"""
-        match self.config.StartGame.gameChannel:
-            case 0:
-                return 'cn'
-            case 1:
-                return 'bl'
-            case 2:
-                return 'gb'
-            case _:
-                raise ValueError(f"未知的游戏渠道配置，当前配置值 {self.config.StartGame.gameChannel}")
 
     def select_global_server(self):
         """Select and confirm the configured global server before login."""
