@@ -278,14 +278,18 @@ class BrowserOperator(IOperator):
             logger.warning(f"无头模式禁用 Pointer Lock 失败: {e}")
 
     def login(self, account, password, relogin: bool = False, account_tag: str = ""):
-        self._prepare_login_session(account_tag, relogin)
+        has_session = self._prepare_login_session(account_tag, relogin)
         start_btn_xpath = '//*[@id="app"]/div[1]/div[3]/div[1]/div/div[2]/div[2]'
-        try:
-            WebDriverWait(self.driver, 10).until(
-                expected_conditions.presence_of_element_located((By.XPATH, start_btn_xpath)))
-            logger.info("检测到已登录状态")
-            logged_in = True
-        except Exception:
+        logged_in = False
+        if has_session:
+            try:
+                WebDriverWait(self.driver, 10).until(
+                    expected_conditions.presence_of_element_located((By.XPATH, start_btn_xpath)))
+                logger.info("检测到已登录状态")
+                logged_in = True
+            except Exception:
+                pass
+        if not logged_in:
             logged_in = self._password_login(account, password, start_btn_xpath)
 
         if not logged_in:
@@ -314,16 +318,186 @@ class BrowserOperator(IOperator):
         }
     """
 
+    # 清除登录态时保留的设备指纹 Cookie，其余登录态 Cookie 一律清除以防多账号串号
+    _PRESERVED_DEVICE_COOKIES = frozenset({
+        "DEVICEFP_SEED_TIME",
+        "DEVICEFP",
+        "_MHYUUID",
+    })
+    # 不支持 CDP（如 Firefox）时按名称兜底删除的米哈游登录态 Cookie
+    _LOGIN_COOKIE_NAMES = (
+        "uni_web_token",
+        "ltuid_v2", "ltuid", "ltoken_v2", "ltoken", "ltmid_v2",
+        "cookie_token_v2", "cookie_token",
+        "account_mid_v2", "account_id_v2", "account_id",
+        "stuid", "stoken", "mid", "login_ticket", "login_uid",
+    )
+    # 持久化登录态时仅保存米哈游相关域名下的 Cookie
+    _AUTH_COOKIE_DOMAINS = ("mihoyo.com", "hoyoverse.com")
+
+    def _supports_cdp(self) -> bool:
+        """判断当前浏览器驱动是否支持 CDP（Firefox 不支持）。"""
+        try:
+            if BrowserType(self.settings.General.cloudGameBrowser) is BrowserType.FIREFOX:
+                return False
+        except Exception:
+            pass
+        return hasattr(self.driver, "execute_cdp_cmd")
+
+    @classmethod
+    def _is_auth_cookie_domain(cls, domain: str) -> bool:
+        normalized = domain.lstrip(".").lower()
+        return any(
+            normalized == base or normalized.endswith(f".{base}")
+            for base in cls._AUTH_COOKIE_DOMAINS
+        )
+
     def _clear_login_cookies(self) -> None:
-        """清除登录态 Cookie，保留 DEVICEFP_SEED_TIME、DEVICEFP、_MHYUUID 等非登录信息。"""
-        login_cookies = [
-            "uni_web_token",
-            "Ituid_v2", "Ituid", "Itoken_v2", "Itoken", "Itmid_v2",
-            "cookie_token_v2", "cookie_token",
-            "account_mid_v2", "account_id_v2", "account_id",
-        ]
-        for name in login_cookies:
-            self.driver.delete_cookie(name)
+        """清除登录态 Cookie 与前端存储，保留 DEVICEFP_SEED_TIME、DEVICEFP、_MHYUUID 等设备信息。"""
+        try:
+            self.driver.switch_to.default_content()
+        except Exception:
+            pass
+
+        cdp_cleared = False
+        if self._supports_cdp():
+            try:
+                all_cookies = self.driver.execute_cdp_cmd("Network.getAllCookies", {}).get("cookies", [])
+                for cookie in all_cookies:
+                    name = cookie.get("name", "")
+                    if not name or name in self._PRESERVED_DEVICE_COOKIES:
+                        continue
+                    params: dict[str, str] = {"name": name}
+                    if cookie.get("domain"):
+                        params["domain"] = cookie["domain"]
+                    if cookie.get("path"):
+                        params["path"] = cookie["path"]
+                    self.driver.execute_cdp_cmd("Network.deleteCookies", params)
+                cdp_cleared = True
+            except Exception as e:
+                logger.debug(f"通过 CDP 清除登录态 Cookie 失败，回退到 Selenium 接口: {e}")
+
+        if not cdp_cleared:
+            try:
+                for cookie in self.driver.get_cookies():
+                    name = cookie.get("name", "")
+                    if name and name not in self._PRESERVED_DEVICE_COOKIES:
+                        self.driver.delete_cookie(name)
+            except Exception:
+                pass
+            for name in self._LOGIN_COOKIE_NAMES:
+                try:
+                    self.driver.delete_cookie(name)
+                except Exception:
+                    continue
+
+        # 清除云游戏页面缓存在 sessionStorage / localStorage 中的会话信息，保留设备指纹键
+        try:
+            self.driver.execute_script("""
+                try { window.sessionStorage.clear(); } catch (e) {}
+                try {
+                    const remove = [];
+                    for (let i = 0; i < window.localStorage.length; i++) {
+                        const k = window.localStorage.key(i);
+                        if (k && !/(devicefp|device_fp|mhyuuid)/i.test(k)) {
+                            remove.push(k);
+                        }
+                    }
+                    for (const k of remove) window.localStorage.removeItem(k);
+                } catch (e) {}
+            """)
+        except Exception as e:
+            logger.debug(f"清除浏览器 Web Storage 失败: {e}")
+
+    def _collect_login_cookies(self) -> list[dict]:
+        """收集当前账号在米哈游域名下的非设备指纹 Cookie，并统一标准化为 Selenium 字段格式。"""
+        raw_cookies: list[dict] = []
+        used_cdp = False
+        if self._supports_cdp():
+            try:
+                raw_cookies = self.driver.execute_cdp_cmd("Network.getAllCookies", {}).get("cookies", [])
+                used_cdp = True
+            except Exception as e:
+                logger.debug(f"通过 CDP 读取登录态 Cookie 失败，回退到 Selenium 接口: {e}")
+        if not used_cdp:
+            raw_cookies = self.driver.get_cookies()
+
+        result: list[dict] = []
+        for cookie in raw_cookies:
+            if not isinstance(cookie, dict):
+                continue
+            name = cookie.get("name", "")
+            domain = str(cookie.get("domain") or "")
+            if not name or name in self._PRESERVED_DEVICE_COOKIES:
+                continue
+            if domain and not self._is_auth_cookie_domain(domain):
+                continue
+            item: dict = {
+                "name": name,
+                "value": cookie.get("value", ""),
+                "path": cookie.get("path") or "/",
+            }
+            if domain:
+                item["domain"] = domain
+            for key in ("secure", "httpOnly"):
+                if key in cookie:
+                    item[key] = cookie[key]
+            same_site = cookie.get("sameSite")
+            if same_site in ("Strict", "Lax", "None"):
+                item["sameSite"] = same_site
+            # 兼容 CDP 的 expires（-1 表示会话 Cookie）与 Selenium 的 expiry
+            raw_expiry = cookie.get("expiry", cookie.get("expires"))
+            if isinstance(raw_expiry, (int, float)) and raw_expiry > 0:
+                item["expiry"] = int(raw_expiry)
+            result.append(item)
+        return result
+
+    def _inject_login_cookies(self, cookies: list) -> int:
+        """将已保存的 Cookie 注入浏览器（优先用 CDP 支持跨子域/HttpOnly，回退到 add_cookie）。"""
+        added = 0
+        use_cdp = self._supports_cdp()
+        selenium_keys = ("name", "value", "path", "domain", "secure", "httpOnly", "expiry", "sameSite")
+        for cookie in cookies:
+            if not isinstance(cookie, dict):
+                continue
+            name = cookie.get("name", "")
+            if not name or name in self._PRESERVED_DEVICE_COOKIES:
+                continue
+            if use_cdp:
+                cdp_cookie: dict = {
+                    "name": name,
+                    "value": str(cookie.get("value", "")),
+                    "path": cookie.get("path") or "/",
+                }
+                if cookie.get("domain"):
+                    cdp_cookie["domain"] = cookie["domain"]
+                else:
+                    cdp_cookie["url"] = WebDriverManager.CLOUD_URL
+                for key in ("secure", "httpOnly"):
+                    if key in cookie:
+                        cdp_cookie[key] = cookie[key]
+                same_site = cookie.get("sameSite")
+                if same_site in ("Strict", "Lax", "None"):
+                    cdp_cookie["sameSite"] = same_site
+                raw_expiry = cookie.get("expiry", cookie.get("expires"))
+                if isinstance(raw_expiry, (int, float)) and raw_expiry > 0:
+                    cdp_cookie["expires"] = int(raw_expiry)
+                try:
+                    res = self.driver.execute_cdp_cmd("Network.setCookie", cdp_cookie)
+                    if isinstance(res, dict) and res.get("success", True):
+                        added += 1
+                        continue
+                except Exception:
+                    pass
+            data = {key: cookie[key] for key in selenium_keys if key in cookie}
+            if isinstance(data.get("expiry"), float):
+                data["expiry"] = int(data["expiry"])  # Selenium 只接受整数时间戳
+            try:
+                self.driver.add_cookie(data)
+                added += 1
+            except Exception:
+                continue
+        return added
 
     @staticmethod
     def _cookie_store_path(account_tag: str) -> Path:
@@ -331,17 +505,28 @@ class BrowserOperator(IOperator):
         safe = re.sub(r'[\\/:*?"<>|\s]+', "_", account_tag.strip()) or "default"
         return CacheDir / "cloudgame" / f"{safe}.json"
 
-    def _prepare_login_session(self, account_tag: str, relogin: bool) -> None:
-        """登录前准备登录态：强制重登只清空，指定账号时恢复该账号保存的 Cookie。"""
+    def _prepare_login_session(self, account_tag: str, relogin: bool) -> bool:
+        """登录前准备登录态：强制重登只清空，指定账号时恢复该账号保存的 Cookie。
+
+        Returns:
+            bool: 浏览器中是否存在可尝试复用的目标账号登录态；
+            返回 False 时调用方应跳过“已登录状态”检测并直接进入登录流程，避免串号。
+        """
         if relogin:
             self._clear_login_cookies()
-            self.driver.refresh()
+            self.driver.get(WebDriverManager.CLOUD_URL)
             logger.info("已清除登录态 Cookie，准备重新登录")
-        elif account_tag:
-            self._restore_login_session(account_tag)
+            return False
+        if account_tag:
+            return self._restore_login_session(account_tag)
+        return True
 
-    def _restore_login_session(self, account_tag: str) -> None:
-        """用保存的 Cookie 恢复指定账号的登录态（加密存储，读取失败按未保存处理）。"""
+    def _restore_login_session(self, account_tag: str) -> bool:
+        """用保存的 Cookie 恢复指定账号的登录态（加密存储，读取失败按未保存处理）。
+
+        Returns:
+            bool: 是否成功恢复了该账号的登录态 Cookie。
+        """
         path = self._cookie_store_path(account_tag)
         cookies: list = []
         if path.is_file():
@@ -352,35 +537,26 @@ class BrowserOperator(IOperator):
         if not isinstance(cookies, list) or not cookies:
             # 该账号还没有保存过登录态：清掉浏览器里可能残留的其他账号，强制走登录流程
             self._clear_login_cookies()
-            self.driver.refresh()
+            self.driver.get(WebDriverManager.CLOUD_URL)
             logger.info(f"账号 {account_tag} 尚未保存登录态，需要登录一次")
-            return
+            return False
 
         self._clear_login_cookies()
         self.driver.get(WebDriverManager.CLOUD_URL)
-        added = 0
-        keys = ("name", "value", "path", "domain", "secure", "httpOnly", "expiry", "sameSite")
-        for cookie in cookies:
-            if not isinstance(cookie, dict):
-                continue
-            data = {key: cookie[key] for key in keys if key in cookie}
-            if isinstance(data.get("expiry"), float):
-                data["expiry"] = int(data["expiry"])  # Selenium 只接受整数时间戳
-            try:
-                self.driver.add_cookie(data)
-                added += 1
-            except Exception:
-                continue
+        added = self._inject_login_cookies(cookies)
         if added:
             self.driver.refresh()
             logger.info(f"已恢复账号 {account_tag} 的登录态（{added} 个 Cookie）")
+            return True
+        logger.warning(f"账号 {account_tag} 保存的登录态无法恢复，需要重新登录")
+        return False
 
     def _save_login_session(self, account_tag: str) -> None:
         """把当前登录态 Cookie 加密保存到账号标识对应的文件，留空则跳过。"""
         if not account_tag.strip():
             return
         try:
-            cookies = self.driver.get_cookies()
+            cookies = self._collect_login_cookies()
             if not cookies:
                 return
             path = self._cookie_store_path(account_tag)
@@ -402,17 +578,18 @@ class BrowserOperator(IOperator):
             account_tag: 账号标识，用于保存/恢复该账号的登录态 Cookie；留空则不保存。
         """
         start_btn_xpath = '//*[@id="app"]/div[1]/div[3]/div[1]/div/div[2]/div[2]'
-        self._prepare_login_session(account_tag, relogin)
-        try:
-            WebDriverWait(self.driver, 10).until(
-                expected_conditions.presence_of_element_located((By.XPATH, start_btn_xpath)))
-            logger.info("检测到已登录状态")
-            result = self._enter_game_after_login()
-            if result == 1:
-                self._save_login_session(account_tag)
-            return result
-        except Exception:
-            pass
+        has_session = self._prepare_login_session(account_tag, relogin)
+        if has_session:
+            try:
+                WebDriverWait(self.driver, 10).until(
+                    expected_conditions.presence_of_element_located((By.XPATH, start_btn_xpath)))
+                logger.info("检测到已登录状态")
+                result = self._enter_game_after_login()
+                if result == 1:
+                    self._save_login_session(account_tag)
+                return result
+            except Exception:
+                pass
 
         qrcode_path = self._open_qrcode_login()
         if qrcode_path is None:
