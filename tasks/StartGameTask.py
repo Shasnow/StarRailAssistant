@@ -217,10 +217,13 @@ class StartGameTask(BaseTask):
 
     def _account_login(self) -> int:
         """进入账号密码界面完成登录，并等待欢迎界面出现"""
-        self.operator.click_box(self.operator.ocr_match("其他账号"))
+        # 登出后可能已停在登录页（没有「其他账号」按钮），此时直接等待登录页
+        other_box = self.operator.ocr_match("其他账号")
+        if other_box is not None:
+            self.operator.click_box(other_box)
         self.operator.move_to(0.5, 0.5)  # 移动到中心位置, 防止按钮提示文本干扰
         # 点击「其他账号」后页面跳转有延迟，国服登录页还会默认停在手机号验证码页，
-        # 需要再切到「账号密码」页；这里以邮箱输入框出现为准循环等待，避免固定等待抢跑
+        # 需要再切到「账号密码」页；这里以账号框（输入手机号/邮箱）出现为准循环等待，避免固定等待抢跑
         if not self._wait_login_form():
             logger.error("未进入账号密码登录页，请检查游戏状态")
             return -1
@@ -238,8 +241,8 @@ class StartGameTask(BaseTask):
         """等待账号密码登录页出现，必要时点击切换入口
 
         点击「其他账号」后页面可能延迟数秒才跳转，国服登录页还会默认停在手机号
-        验证码页（此时没有邮箱输入框），需要在页面出现后点击「账号密码」切换；
-        国际服（gb）登录页直接暴露账号输入框，识别到邮箱输入框即返回。
+        验证码页（此时没有账号密码输入框），需要在页面出现后点击「账号密码」切换；
+        国际服（gb）登录页直接暴露账号输入框，识别到输入框即返回。
 
         Args:
             timeout: 最长等待秒数
@@ -249,7 +252,7 @@ class StartGameTask(BaseTask):
         """
         deadline = time.time() + timeout
         while time.time() < deadline:
-            # 顺序即优先级：出现邮箱输入框即视为已进入账号密码页
+            # 顺序即优先级：账号输入框的占位符「输入手机号/邮箱」是判断登录界面最稳定的依据
             index, box = self.operator.wait_ocr_any(["邮箱", "其他账号", "账号密码"],
                                                     interval=1,
                                                     timeout=max(deadline - time.time(), 1))
@@ -281,18 +284,23 @@ class StartGameTask(BaseTask):
             logger.error("自动登录账号或密码未设置，请检查配置中的自动登录账号和密码")
             return False
         logger.info(f"登录账号：{user[:3]}*****{user[-3:]}")
-        boxes = self.operator.ocr_boxes()
-        if boxes is None:
-            raise RuntimeError("未检测到登录界面")
-        email_box = login_box = None
-        for box in boxes:
-            if "邮箱" in box.source:
-                email_box = box
-            if "登录" in box.source or "进入游戏" in box.source:
+        # 账号框占位符固定为「输入手机号/邮箱」，是识别登录界面最稳定的依据。
+        # OCR 在低性能设备上较慢，先完整识别一次，只有缺失的项才单独重试
+        account_box = login_box = None
+        for box in self.operator.ocr_boxes() or ():
+            if account_box is None and "邮箱" in box.source:
+                account_box = box
+            elif login_box is None and "进入游戏" in box.source:
                 login_box = box
-        if email_box is None or login_box is None:
+        if account_box is None:
+            account_box = self.operator.wait_ocr("邮箱", timeout=5)
+        if login_box is None:
+            login_box = self.operator.wait_ocr("进入游戏", timeout=5)
+        if login_box is None:
+            login_box = self.operator.wait_ocr("登录", timeout=2)
+        if account_box is None or login_box is None:
             raise RuntimeError("未检测到登录界面输入框，请检查游戏状态")
-        self.operator.click_box(email_box, after_sleep=1)
+        self.operator.click_box(account_box, after_sleep=1)
         self.operator.copy(user)
         self.operator.paste()
         self.operator.sleep(1)

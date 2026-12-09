@@ -106,6 +106,7 @@ public partial class OverlayWindow : Window
     {
         base.OnOpened(e);
         SetMouseTransparent(); // 设置鼠标穿透
+        ExcludeFromCapture(); // 避免叠加层被屏幕截图捕获
         StartFollow(GetWindowHandle(ProcessName));
     }
 
@@ -233,6 +234,20 @@ public partial class OverlayWindow : Window
         var exStyle = User32.GetWindowLongPtr(hwnd.Value, gwlExStyle);
         User32.SetWindowLongPtr(hwnd.Value, gwlExStyle, exStyle | wsExTransparent | wsExLayered);
     }
+
+    /// <summary>
+    ///     设置窗口不参与屏幕截图（WDA_EXCLUDEFROMCAPTURE，Windows 10 2004+）。
+    ///     登录阶段后端会关闭后台截图改用屏幕抓取，叠加层置顶会遮挡游戏画面导致 OCR 失败；
+    ///     设置后叠加层对用户可见，但不会出现在截图里。系统不支持时静默忽略。
+    /// </summary>
+    private void ExcludeFromCapture()
+    {
+        var hwnd = TryGetPlatformHandle()?.Handle;
+        if (hwnd == null) return;
+
+        const uint wdaExcludeFromCapture = 0x00000011;
+        User32.SetWindowDisplayAffinity(hwnd.Value, wdaExcludeFromCapture);
+    }
 }
 
 internal static class User32
@@ -256,6 +271,9 @@ internal static class User32
 
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
 
     [DllImport("user32.dll")]
     public static extern bool SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
