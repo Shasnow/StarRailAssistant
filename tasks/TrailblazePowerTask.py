@@ -64,6 +64,10 @@ class TrailblazePowerTask(BaseTask):
         """初始化自定义任务清单"""
         tasklist = self.config.TrailblazePower.TaskList
         for t in tasklist:
+            if t.Id not in self.sub_tasks:
+                # 忽略配置里的空项/已失效副本，避免 KeyError 导致整个任务崩溃
+                logger.warning(f"忽略无效的任务清单项：ID={t.Id!r}，名称={t.Name!r}")
+                continue
             if t.AutoDetect:
                 if t.Id == "echo_of_war":
                     # 历战余响特殊处理，单次执行次数固定为3，执行轮数固定为1
@@ -368,9 +372,9 @@ class TrailblazePowerTask(BaseTask):
 
     def get_task_by_id(self, task_id: str) -> TrailblazePowerFunc:
         """任务ID转任务函数"""
-        task_func = self.sub_tasks[task_id].get("func")
+        task_func = self.sub_tasks.get(task_id, {}).get("func")
         if task_func is None:
-            raise RuntimeError("Invalid task func")
+            raise RuntimeError(f"无效的任务ID: {task_id!r}")
         return getattr(self, task_func)
 
     def get_cost_by_id(self, task_id: str) -> int:

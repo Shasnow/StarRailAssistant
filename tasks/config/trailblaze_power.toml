@@ -86,7 +86,7 @@ levels = [
     { id = 6, name = "嗔怒之形", result = "忿火之心" },
     { id = 7, name = "燔灼之形", result = "过热钢刃" },
     { id = 8, name = "炎华之形", result = "恒温晶壳" },
-    { id = 9, name = "塞壬之形", result = "海妖残鰭" },
+    { id = 9, name = "塞壬之形", result = "海妖残鳍" },
     { id = 10, name = "冰酿之形", result = "冷藏梦箱" },
     { id = 11, name = "冰棱之形", result = "苦寒晶壳" },
     { id = 12, name = "霜晶之形", result = "风雪之角" },
