@@ -24,6 +24,15 @@
     <data name="ConsoleStdoutTabText" xml:space="preserve">
         <value>标准输出</value>
     </data>
+    <data name="ConsoleStdoutModeLabelText" xml:space="preserve">
+        <value>显示模式</value>
+    </data>
+    <data name="ConsoleStdoutModeCompactText" xml:space="preserve">
+        <value>精简</value>
+    </data>
+    <data name="ConsoleStdoutModeDetailedText" xml:space="preserve">
+        <value>详细</value>
+    </data>
     <data name="ConsoleCommandPaletteHintText" xml:space="preserve">
         <value>按 Ctrl+Shift+P 打开命令面板；输入以 &gt; 开头可执行后端命令。</value>
     </data>

@@ -1097,6 +1097,33 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Display mode.
+        /// </summary>
+        public static string ConsoleStdoutModeLabelText {
+            get {
+                return ResourceManager.GetString("ConsoleStdoutModeLabelText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Compact.
+        /// </summary>
+        public static string ConsoleStdoutModeCompactText {
+            get {
+                return ResourceManager.GetString("ConsoleStdoutModeCompactText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Detailed.
+        /// </summary>
+        public static string ConsoleStdoutModeDetailedText {
+            get {
+                return ResourceManager.GetString("ConsoleStdoutModeDetailedText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Console.
         /// </summary>
         public static string ConsoleText {

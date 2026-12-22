@@ -83,21 +83,37 @@
                         </Grid>
                     </TabItem>
                     <TabItem Header="{x:Static lang:Resources.ConsoleStdoutTabText}">
-                        <Border
-                            Background="#0B0B0E"
-                            BorderBrush="#1F1F23"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="4">
-                            <ScrollViewer x:Name="StdoutScrollViewer">
-                                <SelectableTextBlock
-                                    x:Name="StdoutText"
-                                    Margin="10,6"
-                                    FontFamily="Cascadia Mono,Consolas,Microsoft YaHei UI,Microsoft YaHei,SimSun,MS Gothic"
-                                    FontSize="14"
-                                    TextWrapping="Wrap" />
-                            </ScrollViewer>
-                        </Border>
+                        <Grid RowDefinitions="Auto,*">
+                            <StackPanel Grid.Row="0" Margin="0,4,0,12" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <Label Content="{x:Static lang:Resources.ConsoleStdoutModeLabelText}" VerticalAlignment="Center" Padding="0" />
+                                <RadioButton
+                                    GroupName="StdoutDisplayMode"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static lang:Resources.ConsoleStdoutModeCompactText}"
+                                    IsChecked="{Binding IsCompactStdout, Mode=TwoWay}" />
+                                <RadioButton
+                                    GroupName="StdoutDisplayMode"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static lang:Resources.ConsoleStdoutModeDetailedText}"
+                                    IsChecked="{Binding IsDetailedStdout, Mode=TwoWay}" />
+                            </StackPanel>
+                            <Border
+                                Grid.Row="1"
+                                Background="#0B0B0E"
+                                BorderBrush="#1F1F23"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="4">
+                                <ScrollViewer x:Name="StdoutScrollViewer">
+                                    <SelectableTextBlock
+                                        x:Name="StdoutText"
+                                        Margin="10,6"
+                                        FontFamily="Cascadia Mono,Consolas,Microsoft YaHei UI,Microsoft YaHei,SimSun,MS Gothic"
+                                        FontSize="14"
+                                        TextWrapping="Wrap" />
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
                     </TabItem>
                 </TabControl>
                 <TextBlock Grid.Row="1"

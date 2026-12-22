@@ -41,6 +41,22 @@ public partial class ConsolePageViewModel : PageViewModel
     [ObservableProperty]
     private AvaloniaList<bool> _filterOptions = [false, false, true, true, true]; // TRACE, DEBUG, INFO, WARN, ERROR
 
+    /// <summary>标准输出精简模式：隐藏以 '{' 开头的后端 JSON 输出（仅本次会话生效）</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailedStdout))]
+    [NotifyPropertyChangedFor(nameof(StdoutLines))]
+    private bool _isCompactStdout = true;
+
+    /// <summary>标准输出详细模式（与精简模式互斥，仅用于单选绑定）</summary>
+    public bool IsDetailedStdout
+    {
+        get => !IsCompactStdout;
+        set
+        {
+            if (value) IsCompactStdout = false;
+        }
+    }
+
     [ObservableProperty] private bool _isExporting; // 日志导出进行中标志
 
     public ConsolePageViewModel(IBackendService backendService, SettingsService settingsService, AppService appService,
@@ -123,10 +139,14 @@ public partial class ConsolePageViewModel : PageViewModel
 
     /// <summary>
     ///     stdout 原始输出（CLI 普通输出与 --json 协议响应）单独渲染，不与 stderr 日志混排；
-    ///     不过级别过滤，同样只取最近 <see cref="MaxRenderedLines" /> 行。
+    ///     不受级别过滤影响，但按精简/详细模式过滤，同样只取最近 <see cref="MaxRenderedLines" /> 行。
     /// </summary>
     public InlineCollection StdoutLines =>
-        ConsoleLineFormatter.BuildInlines(_stdoutLines.TakeLast(MaxRenderedLines));
+        ConsoleLineFormatter.BuildInlines(_stdoutLines.Where(IsStdoutLineVisible).TakeLast(MaxRenderedLines));
+
+    /// <summary>精简模式隐藏以 '{' 开头的后端 JSON 输出（TrimStart 兼容保留前导缩进的行）</summary>
+    private bool IsStdoutLineVisible(string line) =>
+        !IsCompactStdout || !line.TrimStart().StartsWith('{');
 
     /// <summary>按已勾选的日志级别过滤单行（无任何级别标识的行默认保留）</summary>
     private bool IsLineVisible(string line)
