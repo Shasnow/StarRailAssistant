@@ -1,6 +1,6 @@
 {
   "name": "srafrontend-webui",
-  "version": "0.0.0",
+  "version": "2.28.2",
   "private": true,
   "type": "module",
   "scripts": {

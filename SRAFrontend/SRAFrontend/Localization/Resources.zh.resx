@@ -280,8 +280,13 @@
         <value>工作目录</value>
     </data>
     <data name="CloudGameText" xml:space="preserve">
-        <value>使用云·星穹铁道（实验性）</value>
+        <value>使用云游戏浏览器自动化</value>
     </data>
+    <data name="CloudGameDirectText" xml:space="preserve">
+        <value>使用云游戏直连（实验性）</value>
+    </data>
+    <data name="CloudDirectUnavailableText" xml:space="preserve"><value>本设置在云直连模式下不可用。</value></data>
+    <data name="CloudModeNextLaunchText" xml:space="preserve"><value>模式更改仅影响之后启动的实例，当前运行实例不受影响。</value></data>
     <data name="CloudGameBrowserText" xml:space="preserve">
         <value>浏览器</value>
     </data>
@@ -294,6 +299,44 @@
     <data name="CloudGameMuteAudioText" xml:space="preserve">
         <value>浏览器静音</value>
     </data>
+    <data name="CloudManageTitle" xml:space="preserve"><value>云游戏</value></data>
+    <data name="CloudPanelText" xml:space="preserve"><value>云游戏</value></data>
+    <data name="CloudEnableHint" xml:space="preserve"><value>请在「设置 → 任务通用设置」中开启「使用云游戏直连」。</value></data>
+    <data name="CloudOpenSettings" xml:space="preserve"><value>前往设置</value></data>
+    <data name="CloudAccountsTitle" xml:space="preserve"><value>云游戏账户</value></data>
+    <data name="CloudLoginTitle" xml:space="preserve"><value>登录与连接</value></data>
+    <data name="CloudLiveTitle" xml:space="preserve"><value>实时画面</value></data>
+    <data name="CloudDisconnected" xml:space="preserve"><value>未连接</value></data>
+    <data name="CloudBackendUnavailable" xml:space="preserve"><value>无法连接后端。请在「控制台」检查后端状态，再重新打开云游戏。</value></data>
+    <data name="CloudAccountSelect" xml:space="preserve"><value>选择账户</value></data>
+    <data name="CloudAccountName" xml:space="preserve"><value>账户名称</value></data>
+    <data name="CloudCreate" xml:space="preserve"><value>创建</value></data>
+    <data name="CloudRename" xml:space="preserve"><value>重命名</value></data>
+    <data name="CloudDelete" xml:space="preserve"><value>删除</value></data>
+    <data name="CloudResetFingerprint" xml:space="preserve"><value>重置指纹</value></data>
+    <data name="CloudResetFingerprintConfirm" xml:space="preserve"><value>重置账户“{0}”的设备指纹？</value></data>
+    <data name="CloudLoginAccount" xml:space="preserve"><value>登录账号</value></data>
+    <data name="CloudPassword" xml:space="preserve"><value>密码</value></data>
+    <data name="CloudCookieLogin" xml:space="preserve"><value>Cookie 登录</value></data>
+    <data name="CloudPasswordLogin" xml:space="preserve"><value>密码登录</value></data>
+    <data name="CloudDisconnect" xml:space="preserve"><value>断开连接</value></data>
+    <data name="CloudRefreshWallet" xml:space="preserve"><value>刷新钱包</value></data>
+    <data name="CloudConnected" xml:space="preserve"><value>已连接</value></data>
+    <data name="CloudStage" xml:space="preserve"><value>阶段</value></data>
+    <data name="CloudIdle" xml:space="preserve"><value>空闲</value></data>
+    <data name="CloudSmsCode" xml:space="preserve"><value>短信验证码</value></data>
+    <data name="CloudSubmit" xml:space="preserve"><value>提交</value></data>
+    <data name="CloudInputHint" xml:space="preserve"><value>点击实时画面后可使用键盘和鼠标操作，输入将发送到活动游戏窗口。</value></data>
+    <data name="CloudDeleteConfirm" xml:space="preserve"><value>确定删除此云游戏账户？</value></data>
+    <data name="CloudReplaceLogin" xml:space="preserve"><value>替换当前登录？</value></data>
+    <data name="CloudReplaceConfirm" xml:space="preserve"><value>已有云登录或会话正在运行。继续将取消或断开并替换它，是否继续？</value></data>
+    <data name="CloudSelectFirst" xml:space="preserve"><value>请先选择账户。</value></data>
+    <data name="CloudWalletUnavailable" xml:space="preserve"><value>钱包数据不可用。</value></data>
+    <data name="CloudFreeMinutes" xml:space="preserve"><value>免费时长（分钟）</value></data>
+    <data name="CloudCoinMinutes" xml:space="preserve"><value>星云币时长（分钟）</value></data>
+    <data name="CloudPlayCard" xml:space="preserve"><value>畅玩卡剩余秒数</value></data>
+    <data name="CloudLiveStart" xml:space="preserve"><value>开始实时画面</value></data>
+    <data name="CloudLiveStop" xml:space="preserve"><value>停止实时画面</value></data>
     <data name="EnableOverlayText" xml:space="preserve">
         <value>启用叠加层</value>
     </data>

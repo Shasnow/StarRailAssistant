@@ -26,6 +26,7 @@
 **/__pycache__/
 
 # 打包 / 安装输出
+*.egg-info/
 /setup/output/
 /setup/SRA/
 /setup/install_info.txt

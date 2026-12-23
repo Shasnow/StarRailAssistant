@@ -71,6 +71,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false,
         },
+        '/cloudgame': {
+          target: 'http://localhost:5073',
+          changeOrigin: true,
+          secure: false,
+        },
         // 后端 OpenAPI 规范文档
         '/openapi': {
           target: 'http://localhost:5073',

@@ -58,15 +58,10 @@
         
         <suki:SukiSideMenu.HeaderContent>
             <StackPanel>
-                <Image Width="80"
-                       Height="80"
-                       Margin="30,10,30,30"
-                       Classes="AppIcon"
-                       Source="/Assets/SRAico.png"
-                       ToolTip.Tip="{x:Static lang:Resources.JustIconText}" />
-                <TextBlock TextWrapping="Wrap" FontSize="16"
-                           Text="{Binding GreetingMessage}"
-                           HorizontalAlignment="Center" TextAlignment="Center"/>
+                <Image Width="80" Height="80" Margin="30,10,30,30" Classes="AppIcon"
+                       Source="/Assets/SRAico.png" ToolTip.Tip="{x:Static lang:Resources.JustIconText}" />
+                <TextBlock TextWrapping="Wrap" FontSize="16" Text="{Binding GreetingMessage}"
+                           HorizontalAlignment="Center" TextAlignment="Center" />
             </StackPanel>
         </suki:SukiSideMenu.HeaderContent>
         

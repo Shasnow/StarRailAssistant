@@ -36,7 +36,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private List<BackendCommandInfo>? _backendCommands;
     private bool _backendCommandsLoading;
 
-    [ObservableProperty] private string _lightModeText =
+    [ObservableProperty]
+    private string _lightModeText =
         SukiTheme.GetInstance().ActiveBaseTheme.ToString() == "Light" ? "\uE472" : "\uE330";
 
     /// <summary>当前侧边栏页面，命令面板通过切换它在页面间跳转。</summary>

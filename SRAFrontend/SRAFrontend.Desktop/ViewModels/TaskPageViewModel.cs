@@ -23,6 +23,7 @@ public partial class TaskPageViewModel : PageViewModel
     private readonly CacheService _cacheService;
     private readonly CommonModel _commonModel;
     private readonly ConfigService _configService;
+    private readonly SettingsService _settingsService;
 
     private bool _isAccountTextBoxFocused;
     private TpTask[] _tpTasks = [];
@@ -33,6 +34,7 @@ public partial class TaskPageViewModel : PageViewModel
         ConfigService configService,
         CacheService cacheService,
         IBackendService backendService,
+        SettingsService settingsService,
         CommandPaletteService commandPaletteService) : base(
         PageName.Task, "\uE1BC")
     {
@@ -41,6 +43,7 @@ public partial class TaskPageViewModel : PageViewModel
         _configService = configService;
         _cacheService = cacheService;
         _backendService = backendService;
+        _settingsService = settingsService;
         CurrentConfig = _configService.TasksConfig!;
 
         _cacheService.Cache.PropertyChanged += OnCachePropertyChanged;
@@ -48,7 +51,7 @@ public partial class TaskPageViewModel : PageViewModel
         commandPaletteService.Register(
             new PaletteCommand("cw.importStrategy", "货币战争：导入攻略", PaletteCategory.Tools),
             () => InstallStrategyCommand.Execute(null));
-        
+
         if (Cache.Strategies.Count == 0) _ = RefreshStrategies();
         return;
 
@@ -59,6 +62,10 @@ public partial class TaskPageViewModel : PageViewModel
             CurrentConfig = _configService.TasksConfig!;
         }
     }
+
+    public GeneralSettings GeneralSettings => _settingsService.Settings.General;
+    public string CloudDirectUnavailableText =>
+        Resources.ResourceManager.GetString("CloudDirectUnavailableText", Resources.Culture) ?? string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(

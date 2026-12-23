@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="https://github.com/kikipoulet/SukiUI"
+             xmlns:lang="clr-namespace:SRAFrontend.Localization;assembly=SRAFrontend"
+             xmlns:vm="clr-namespace:SRAFrontend.Desktop.ViewModels"
+             x:Class="SRAFrontend.Desktop.Views.CloudGamePageView"
+             x:DataType="vm:CloudGamePageViewModel" FontSize="16">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="Grid">
+            <Setter Property="ColumnSpacing" Value="10" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer>
+        <StackPanel Margin="10" Spacing="10">
+            <suki:GlassCard IsVisible="{Binding !GeneralSettings.IsCloudDirectEnabled}">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="8">
+                    <Label Classes="Icon" Content="&#xE1AA;" FontSize="28" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock Classes="section" Text="{x:Static lang:Resources.CloudManageTitle}" />
+                        <TextBlock Classes="hint" Text="{x:Static lang:Resources.CloudEnableHint}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="Flat Accent" VerticalAlignment="Center"
+                            Command="{Binding OpenSettingsCommand}" Content="{x:Static lang:Resources.CloudOpenSettings}" />
+                </Grid>
+            </suki:GlassCard>
+            <StackPanel Spacing="10" IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}">
+                <suki:GlassCard>
+                    <StackPanel Margin="8" Spacing="10">
+                        <TextBlock Classes="section" Text="{x:Static lang:Resources.CloudAccountsTitle}" />
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <ComboBox x:Name="AccountBox" HorizontalAlignment="Stretch" SelectionChanged="AccountSelectionChanged"
+                                      PlaceholderText="{x:Static lang:Resources.CloudAccountSelect}" />
+                            <Button Grid.Column="1" Content="{x:Static lang:Resources.CloudResetFingerprint}" Click="ResetFingerprint" />
+                            <Button Grid.Column="2" Content="{x:Static lang:Resources.CloudDelete}" Click="DeleteAccount" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBox x:Name="NameBox" PlaceholderText="{x:Static lang:Resources.CloudAccountName}" />
+                            <Button Grid.Column="1" Content="{x:Static lang:Resources.CloudRename}" Click="RenameAccount" />
+                            <Button Grid.Column="2" Classes="Flat Accent" Content="{x:Static lang:Resources.CloudCreate}" Click="CreateAccount" />
+                        </Grid>
+                    </StackPanel>
+                </suki:GlassCard>
+                <suki:GlassCard>
+                    <StackPanel Margin="8" Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="section" Text="{x:Static lang:Resources.CloudLoginTitle}" />
+                            <TextBlock Grid.Column="1" Classes="hint" x:Name="StatusText" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*">
+                            <TextBox x:Name="LoginAccountBox" PlaceholderText="{x:Static lang:Resources.CloudLoginAccount}" />
+                            <TextBox x:Name="PasswordBox" Grid.Column="1" PasswordChar="●" PlaceholderText="{x:Static lang:Resources.CloudPassword}" />
+                        </Grid>
+                        <WrapPanel ItemSpacing="10" LineSpacing="8">
+                            <Button Classes="Flat Accent" Content="{x:Static lang:Resources.CloudPasswordLogin}" Click="PasswordLogin" />
+                            <Button Content="{x:Static lang:Resources.CloudCookieLogin}" Click="CookieLogin" />
+                            <Button Content="{x:Static lang:Resources.CloudDisconnect}" Click="Disconnect" />
+                            <Button Content="{x:Static lang:Resources.CloudRefreshWallet}" Click="RefreshWallet" />
+                        </WrapPanel>
+                        <Grid x:Name="SmsPanel" ColumnDefinitions="*,Auto" IsVisible="False">
+                            <TextBox x:Name="SmsCodeBox" PlaceholderText="{x:Static lang:Resources.CloudSmsCode}" />
+                            <Button Grid.Column="1" Classes="Flat Accent" Content="{x:Static lang:Resources.CloudSubmit}" Click="SubmitSms" />
+                        </Grid>
+                        <TextBlock x:Name="WalletText" TextWrapping="Wrap"
+                                   IsVisible="{Binding #WalletText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock x:Name="ErrorText" Foreground="Tomato" TextWrapping="Wrap"
+                                   IsVisible="{Binding #ErrorText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </suki:GlassCard>
+                <suki:GlassCard>
+                    <StackPanel Margin="8" Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="{x:Static lang:Resources.CloudLiveTitle}" />
+                            <Button x:Name="LiveStartButton" Grid.Column="1" Content="{x:Static lang:Resources.CloudLiveStart}" Click="StartLive" />
+                            <Button x:Name="LiveStopButton" Grid.Column="1" Content="{x:Static lang:Resources.CloudLiveStop}" Click="StopLive" IsVisible="False" />
+                        </Grid>
+                        <Border x:Name="FrameBorder" Height="360" Background="Black" CornerRadius="6" ClipToBounds="True"
+                                IsVisible="{Binding #LiveStopButton.IsVisible}" Focusable="True"
+                                PointerPressed="FramePointerPressed" PointerReleased="FramePointerReleased"
+                                PointerMoved="FramePointerMoved" PointerWheelChanged="FramePointerWheelChanged"
+                                KeyDown="FrameKeyDown" KeyUp="FrameKeyUp">
+                            <Image x:Name="FrameImage" Stretch="Uniform" />
+                        </Border>
+                        <TextBlock Classes="hint" FontSize="14" Text="{x:Static lang:Resources.CloudInputHint}" />
+                    </StackPanel>
+                </suki:GlassCard>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

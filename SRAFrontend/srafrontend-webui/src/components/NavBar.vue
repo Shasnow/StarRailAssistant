@@ -77,13 +77,14 @@ import { useI18n } from 'vue-i18n'
 
 import { computed, nextTick, ref } from 'vue'
 import { useDark, useToggle, useWindowScroll } from '@vueuse/core'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import siteConfig from '@/configs/siteConfig'
 import ThemeHuePicker from './ThemeHuePicker.vue'
 
 const { t } = useI18n()
 
 const router = useRouter()
+const route = useRoute()
 // 演示模式徽标文案：__IS_DEMO__ 为 define 注入的编译期常量，
 // 正式构建下三元被折叠为空串，分支与文案一并被消除
 const demoBadge = __IS_DEMO__ ? t('nav.demoBadge') : ''
@@ -92,7 +93,7 @@ const menuOpen = ref(false)
 
 const { y: scrollY } = useWindowScroll()
 // Hero 全局渲染：页面顶部时导航栏透明，滚动后切回毛玻璃
-const overHero = computed(() => scrollY.value <= 24 && !menuOpen.value)
+const overHero = computed(() => scrollY.value <= 24 && !menuOpen.value && route.meta.hideHero !== true)
 
 /* ---------- 主题切换 ---------- */
 // useDark：切换 <html> 的 dark 类（对应 base.css 的 :root.dark），初始取本地存储 > 系统偏好

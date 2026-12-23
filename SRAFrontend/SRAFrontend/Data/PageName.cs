@@ -1,4 +1,4 @@
-﻿namespace SRAFrontend.Data;
+namespace SRAFrontend.Data;
 
 public enum PageName
 {
@@ -6,5 +6,6 @@ public enum PageName
     Task,
     Extension,
     Console,
-    Setting
+    Setting,
+    CloudPanel
 }

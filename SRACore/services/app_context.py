@@ -22,7 +22,7 @@ from SRACore.extension import (
 from SRACore.extension import market
 from SRACore.thread.runner import RunStatus
 from SRACore.localization import Resources
-from SRACore.operators.factory import OperatorFactory, OperatorType
+from SRACore.operators.factory import OperatorFactory
 from SRACore.operators.ioperator import IOperator
 from SRACore.services.app_info_service import AppInfoService
 from SRACore.services.backend_service import BackendService
@@ -95,7 +95,9 @@ class AppContext:
         self.backend = BackendService(self)
 
         self._ensure_dirs()
-        logger.info(f"SRA core ready (language={self.settings.settings.Display.Language}).")
+        logger.info(
+            f"SRA core ready (language={self.settings.settings.Display.Language})."
+        )
 
     # ── 基础设施 ──
 
@@ -104,7 +106,10 @@ class AppContext:
         if self._log_stream_sink_id is not None:
             return
         self._log_stream_sink_id = logger.add(
-            self.log_stream.sink, level=self._log_level, format=self._log_format, enqueue=False
+            self.log_stream.sink,
+            level=self._log_level,
+            format=self._log_format,
+            enqueue=False,
         )
 
     @staticmethod
@@ -117,7 +122,9 @@ class AppContext:
         try:
             from SRACore.runtime.event_listener import KeyboardListener
         except Exception:
-            logger.warning("Keyboard listener unavailable (pynput not installed), hotkeys disabled")
+            logger.warning(
+                "Keyboard listener unavailable (pynput not installed), hotkeys disabled"
+            )
             return None
         try:
             stop_hotkey = self.settings.settings.General.hotkeyStop.lower() or "f9"
@@ -133,9 +140,12 @@ class AppContext:
         self.log_stream.bind_loop(loop)
 
     def shutdown(self) -> None:
-        """停止运行中的工作并释放全局键盘监听（退出时调用）。"""
+        """停止工作、断开共享云会话并释放全局键盘监听。"""
         self.task_manager.stop_thread(timeout=5.0)
         self.extension_runner.stop_thread(timeout=5.0)
+        from SRACore.services.cloud_game_service import shutdown_cloud_game_service
+
+        shutdown_cloud_game_service()
         if self._event_listener is not None:
             self._event_listener.stop()
 
@@ -155,9 +165,11 @@ class AppContext:
         return self.task_manager.is_thread_running()
 
     def restart(self) -> None:
-        """进程内重启：停止运行、重载任务与扩展、重载设置。"""
+        """进程内重启：停止工作和云会话，重载任务与扩展设置。"""
         self.stop_running_work()
+        from SRACore.services.cloud_game_service import shutdown_cloud_game_service
 
+        shutdown_cloud_game_service()
         from SRACore.task import task_registry
         from SRACore.util import reload_package
 
@@ -204,16 +216,20 @@ class AppContext:
         for ext_id in extension_registry.get_ids():
             entry = extension_registry.get(ext_id)
             meta = extension_registry.get_meta(ext_id)
-            data.append({
-                "id": ext_id,
-                "name": meta.get("name") or entry.name,
-                "description": meta.get("description") or entry.description,
-                "extension_class": entry.extension_cls.__name__,
-                "config_class": entry.config_cls.__name__ if entry.config_cls else "",
-                "executable": entry.executable,
-                "enabled": self._extension_enabled_state(ext_id),
-                "readme": self._extension_readme(ext_id),
-            })
+            data.append(
+                {
+                    "id": ext_id,
+                    "name": meta.get("name") or entry.name,
+                    "description": meta.get("description") or entry.description,
+                    "extension_class": entry.extension_cls.__name__,
+                    "config_class": entry.config_cls.__name__
+                    if entry.config_cls
+                    else "",
+                    "executable": entry.executable,
+                    "enabled": self._extension_enabled_state(ext_id),
+                    "readme": self._extension_readme(ext_id),
+                }
+            )
         return data
 
     @staticmethod
@@ -243,7 +259,11 @@ class AppContext:
             return False, Resources.extension_notFound(ext_id)
         config_cls = extension_registry.get_config_class(ext_id)
         config = self.extension_config_manager.get(ext_id)
-        if config_cls is None or config is None or "enabled" not in config_cls.model_fields:
+        if (
+            config_cls is None
+            or config is None
+            or "enabled" not in config_cls.model_fields
+        ):
             return False, Resources.extension_enableNotSupported(ext_id)
         data = config.model_dump(by_alias=True)
         data[config_cls.model_fields["enabled"].alias or "enabled"] = enabled
@@ -266,7 +286,9 @@ class AppContext:
         config = self.extension_config_manager.get(ext_id)
         return config.model_dump(by_alias=True) if config is not None else None
 
-    def extension_config_set(self, ext_id: str, data: dict[str, Any]) -> tuple[bool, str]:
+    def extension_config_set(
+        self, ext_id: str, data: dict[str, Any]
+    ) -> tuple[bool, str]:
         if not extension_registry.has_id(ext_id):
             return False, Resources.extension_notFound(ext_id)
         config_cls = extension_registry.get_config_class(ext_id)
@@ -280,7 +302,9 @@ class AppContext:
         self.extension_config_manager.save()
         return True, Resources.extension_configSaved(ext_id)
 
-    def extension_run(self, ext_id: str, config_name: str | None = None) -> tuple[bool, str]:
+    def extension_run(
+        self, ext_id: str, config_name: str | None = None
+    ) -> tuple[bool, str]:
         if not extension_registry.has_id(ext_id):
             return False, Resources.extension_notFoundHint(ext_id)
         if not extension_registry.is_executable(ext_id):
@@ -289,18 +313,28 @@ class AppContext:
             self.extension_config_manager.load(config_name)
         if extension_registry.is_background(ext_id):
             ok = self.extension_runner.start_extension(ext_id)
-            return ok, (Resources.extension_backgroundStarted(ext_id) if ok
-                        else Resources.extension_backgroundStartFailed(ext_id))
+            return ok, (
+                Resources.extension_backgroundStarted(ext_id)
+                if ok
+                else Resources.extension_backgroundStartFailed(ext_id)
+            )
         ok = self.extension_runner.run_in_thread(ext_id)
-        return ok, (Resources.extension_started(ext_id) if ok else Resources.extension_startFailed(ext_id))
+        return ok, (
+            Resources.extension_started(ext_id)
+            if ok
+            else Resources.extension_startFailed(ext_id)
+        )
 
     def extension_stop(self, ext_id: str) -> tuple[bool, str]:
         if not extension_registry.has_id(ext_id):
             return False, Resources.extension_notFound(ext_id)
         if extension_registry.is_background(ext_id):
             stopped = self.extension_runner.stop_extension(ext_id)
-            return True, (Resources.extension_backgroundStopped(ext_id) if stopped
-                          else Resources.extension_backgroundNotRunning(ext_id))
+            return True, (
+                Resources.extension_backgroundStopped(ext_id)
+                if stopped
+                else Resources.extension_backgroundNotRunning(ext_id)
+            )
         info = self.extension_runner.info
         if not self.extension_runner.is_thread_running():
             return False, Resources.extension_notRunning(ext_id)
@@ -313,7 +347,8 @@ class AppContext:
         if self.extension_runner.is_thread_running():
             return False, Resources.extension_reloadBusy
         active_background = [
-            ext_id for ext_id in self.extension_runner.extensions
+            ext_id
+            for ext_id in self.extension_runner.extensions
             if extension_registry.is_background(ext_id)
         ]
         for ext_id in active_background:
@@ -325,7 +360,9 @@ class AppContext:
 
         restarted = []
         for ext_id in active_background:
-            if extension_registry.has_id(ext_id) and self.extension_runner.start_extension(ext_id):
+            if extension_registry.has_id(
+                ext_id
+            ) and self.extension_runner.start_extension(ext_id):
                 restarted.append(ext_id)
 
         if not after:
@@ -334,24 +371,26 @@ class AppContext:
         removed = sorted(before - after)
         message = Resources.extension_reloaded(len(after), len(sorted(before & after)))
         if added:
-            message += Resources.extension_reloadAdded(', '.join(added))
+            message += Resources.extension_reloadAdded(", ".join(added))
         if removed:
-            message += Resources.extension_reloadRemoved(', '.join(removed))
+            message += Resources.extension_reloadRemoved(", ".join(removed))
         if restarted:
-            message += Resources.extension_reloadRestarted(', '.join(restarted))
+            message += Resources.extension_reloadRestarted(", ".join(restarted))
         return True, message
 
     # ── 扩展市场 ──
 
-    def extension_market_search(self, keyword: str, refresh: bool = False
-                                ) -> tuple[bool, str, list[dict[str, Any]]]:
+    def extension_market_search(
+        self, keyword: str, refresh: bool = False
+    ) -> tuple[bool, str, list[dict[str, Any]]]:
         """搜索扩展索引，并附带已安装版本信息。"""
         try:
             index = market.fetch_index(refresh=refresh)
         except market.MarketError as error:
             return False, str(error), []
-        items = market.search(index, keyword, Resources.lang,
-                              installed=market.read_installed())
+        items = market.search(
+            index, keyword, Resources.lang, installed=market.read_installed()
+        )
         if not items:
             return True, Resources.extension_searchEmpty, []
         return True, Resources.extension_searchTitle(len(items)), items
@@ -369,18 +408,25 @@ class AppContext:
         }
         return True, Resources.extension_updateIndexDone(count), data
 
-    def extension_market_install(self, identifier: str, version: str | None = None,
-                                 refresh: bool = False, proxy: str | None = None
-                                 ) -> tuple[bool, str, dict[str, Any] | None]:
+    def extension_market_install(
+        self,
+        identifier: str,
+        version: str | None = None,
+        refresh: bool = False,
+        proxy: str | None = None,
+    ) -> tuple[bool, str, dict[str, Any] | None]:
         """从索引安装指定扩展，失败时回滚到安装前状态。"""
         try:
             index = market.fetch_index(refresh=refresh)
         except market.MarketError as error:
             return False, str(error), None
-        return self._extension_install_from_index(index, identifier, version, proxy=proxy)
+        return self._extension_install_from_index(
+            index, identifier, version, proxy=proxy
+        )
 
-    def extension_market_uninstall(self, name: str
-                                   ) -> tuple[bool, str, dict[str, Any] | None]:
+    def extension_market_uninstall(
+        self, name: str
+    ) -> tuple[bool, str, dict[str, Any] | None]:
         """卸载已安装的扩展，`name` 可以是安装标识或扩展运行 id。"""
         installed = market.read_installed()
         identifier = name if name in installed else None
@@ -393,13 +439,22 @@ class AppContext:
         try:
             market.remove_installed(identifier)
         except OSError as error:
-            return False, Resources.extension_uninstallFailed(identifier, str(error)), None
+            return (
+                False,
+                Resources.extension_uninstallFailed(identifier, str(error)),
+                None,
+            )
 
         self.extension_reload()
-        return True, Resources.extension_uninstallDone(identifier), {"identifier": identifier}
+        return (
+            True,
+            Resources.extension_uninstallDone(identifier),
+            {"identifier": identifier},
+        )
 
-    def extension_market_updates(self, refresh: bool = False
-                                 ) -> tuple[bool, str, list[dict[str, Any]]]:
+    def extension_market_updates(
+        self, refresh: bool = False
+    ) -> tuple[bool, str, list[dict[str, Any]]]:
         """列出已安装且存在可用更新的扩展。"""
         try:
             index = market.fetch_index(refresh=refresh)
@@ -410,9 +465,13 @@ class AppContext:
             return True, Resources.extension_upgradableEmpty, []
         return True, Resources.extension_upgradableTitle(len(updates)), updates
 
-    def extension_market_update(self, name: str | None = None, all_: bool = False,
-                                refresh: bool = False, proxy: str | None = None
-                                ) -> tuple[bool, str, list[dict[str, Any]]]:
+    def extension_market_update(
+        self,
+        name: str | None = None,
+        all_: bool = False,
+        refresh: bool = False,
+        proxy: str | None = None,
+    ) -> tuple[bool, str, list[dict[str, Any]]]:
         """更新指定扩展或全部可更新扩展。"""
         try:
             index = market.fetch_index(refresh=refresh)
@@ -436,7 +495,8 @@ class AppContext:
         failures: list[str] = []
         for item in updates:
             ok, message, data = self._extension_install_from_index(
-                index, item["identifier"], item["latest"], proxy=proxy)
+                index, item["identifier"], item["latest"], proxy=proxy
+            )
             if ok and data is not None:
                 succeeded.append(data)
             else:
@@ -466,9 +526,13 @@ class AppContext:
             runner.stop_extension(identifier)
         return True, ""
 
-    def _extension_install_from_index(self, index: dict[str, Any], identifier: str,
-                                      version: str | None, proxy: str | None = None
-                                      ) -> tuple[bool, str, dict[str, Any] | None]:
+    def _extension_install_from_index(
+        self,
+        index: dict[str, Any],
+        identifier: str,
+        version: str | None,
+        proxy: str | None = None,
+    ) -> tuple[bool, str, dict[str, Any] | None]:
         try:
             resolved = market.resolve(index, identifier, version)
         except market.MarketError as error:
@@ -484,7 +548,11 @@ class AppContext:
         try:
             package = market.install_package(resolved, proxy=proxy)
         except market.MarketError as error:
-            return False, Resources.extension_installFailed(identifier, str(error)), None
+            return (
+                False,
+                Resources.extension_installFailed(identifier, str(error)),
+                None,
+            )
 
         ok, _ = self.extension_reload()
         if not ok or not extension_registry.has_id(package.identifier):
@@ -511,12 +579,7 @@ class AppContext:
         ``task stop`` 之后按键/点击会一直抛 ``ThreadStoppedError``。
         任务与扩展各自通过 ``OperatorFactory`` 注入自己的停止事件。
         """
-        optype = (
-            OperatorType.Browser
-            if self.settings.settings.General.isCloudGameEnabled
-            else OperatorType.Local
-        )
-        return OperatorFactory.get_operator(optype, self.settings.settings)
+        return OperatorFactory.for_settings(self.settings.settings)
 
     def operator_list(self) -> list[str]:
         return sorted(
@@ -553,7 +616,13 @@ class AppContext:
 
         fn = getattr(operator, method, None)
         if fn is None or not callable(fn):
-            return False, Resources.operator_methodNotFound(method, ', '.join(self.operator_list())), None
+            return (
+                False,
+                Resources.operator_methodNotFound(
+                    method, ", ".join(self.operator_list())
+                ),
+                None,
+            )
 
         if not isinstance(params, dict):
             params = {}
@@ -571,7 +640,11 @@ class AppContext:
         except Exception as e:
             return False, Resources.operator_executionFailed(str(e)), None
 
-        return True, Resources.operator_callSucceeded(method), self._serialize_operator_result(result, params)
+        return (
+            True,
+            Resources.operator_callSucceeded(method),
+            self._serialize_operator_result(result, params),
+        )
 
     @staticmethod
     def _serialize_operator_result(result: Any, params: dict[str, Any]) -> Any:
@@ -580,13 +653,26 @@ class AppContext:
         from SRACore.operators.model import Box
 
         if isinstance(result, PILImage):
-            return {"path": params.get("save_path"), "width": result.width, "height": result.height}
+            return {
+                "path": params.get("save_path"),
+                "width": result.width,
+                "height": result.height,
+            }
         # CLI 与 HTTP 两端都直接用 json.dumps（无 dataclass 编码器），
         # 因此 Box 及其列表必须在这里转成普通字典，否则输出会抛 TypeError。
         if isinstance(result, Box):
-            return {"left": result.left, "top": result.top,
-                    "width": result.width, "height": result.height,
-                    "center": list(result.center), "source": result.source}
-        if isinstance(result, list) and result and all(isinstance(item, Box) for item in result):
+            return {
+                "left": result.left,
+                "top": result.top,
+                "width": result.width,
+                "height": result.height,
+                "center": list(result.center),
+                "source": result.source,
+            }
+        if (
+            isinstance(result, list)
+            and result
+            and all(isinstance(item, Box) for item in result)
+        ):
             return [AppContext._serialize_operator_result(item, {}) for item in result]
         return result

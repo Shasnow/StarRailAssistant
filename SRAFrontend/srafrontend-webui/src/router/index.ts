@@ -1,7 +1,7 @@
 import { i18n } from '@/locales/index.ts'
 import { createRouter, createWebHistory } from 'vue-router'
 import type { Component } from 'vue'
-import { Document, HomeFilled, InfoFilled, Setting } from '@element-plus/icons-vue'
+import { Document, HomeFilled, InfoFilled, Monitor, Setting } from '@element-plus/icons-vue'
 import HomeView from '../views/HomeView.vue'
 import { clearStoredToken, setUnauthorizedHandler } from '@/api/http'
 
@@ -14,6 +14,8 @@ declare module 'vue-router' {
     icon?: Component
     /** 全屏独立页：不渲染导航栏 / Hero / 页脚（如登录页） */
     bare?: boolean
+    /** 隐藏全局 Hero，直接展示工具操作区 */
+    hideHero?: boolean
     /** 不在导航栏中展示（如登录页） */
     hideInNav?: boolean
   }
@@ -39,6 +41,16 @@ const router = createRouter({
       meta: {
         title: i18n.global.t('route.settings'),
         icon: Setting,
+      },
+    },
+    {
+      path: '/cloud-game',
+      name: '云游戏',
+      component: () => import('../views/CloudGameView.vue'),
+      meta: {
+        title: i18n.global.t('route.cloudGame'),
+        icon: Monitor,
+        hideHero: true,
       },
     },
     {

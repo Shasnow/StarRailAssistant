@@ -41,7 +41,14 @@ public interface IBackendService : INotifyPropertyChanged
                                   string? proxy = null, bool refresh = false);
     Task<R?> UninstallExtensionAsync(string identifier);
     Task<R?> OperatorCallAsync(string method, object? parameters);
+    Task<System.Text.Json.Nodes.JsonNode?> CloudGetAsync(string path);
+    string CloudBaseUrl { get; }
+    Task<System.Text.Json.Nodes.JsonNode?> CloudPostAsync(string path, object? body = null);
+    Task<System.Text.Json.Nodes.JsonNode?> CloudPutAsync(string path, object body);
+    Task CloudDeleteAsync(string path);
+    Task<byte[]> GetCloudScreenshotAsync();
+    Task<System.Text.Json.Nodes.JsonNode?> CallCloudOperatorAsync(string method, object parameters);
 }
 
 public record R<T>(bool Success, string Message, T Data);
-public record R(bool Success, string Message, object? Data=null);
+public record R(bool Success, string Message, object? Data = null);

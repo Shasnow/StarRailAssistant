@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -26,6 +27,7 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
 
     /// <summary>远程服务器基础地址，例如 http://192.168.1.100:5073</summary>
     public string BaseUrl { get; set; } = "http://localhost:5073";
+    public string CloudBaseUrl => BaseUrl;
 
     private HttpClient Client => httpClientFactory.CreateClient("GlobalClient");
 
@@ -238,6 +240,50 @@ public class RemoteBackendService(IHttpClientFactory httpClientFactory, ILogger<
     {
         logger.LogWarning("UninstallExtension is not implemented for remote backend");
         return Task.FromResult<R?>(new R(false, "远程后端暂不支持扩展市场"));
+    }
+
+    public async Task<JsonNode?> CloudGetAsync(string path)
+    {
+        using var response = await Client.GetAsync(new Uri(new Uri(BaseUrl.TrimEnd('/') + "/"), path.TrimStart('/')));
+        return await ReadCloudDataAsync(response);
+    }
+
+    public async Task<JsonNode?> CloudPostAsync(string path, object? body = null)
+    {
+        using var response = await Client.PostAsJsonAsync(new Uri(new Uri(BaseUrl.TrimEnd('/') + "/"), path.TrimStart('/')), body ?? new { });
+        return await ReadCloudDataAsync(response);
+    }
+
+    public async Task<JsonNode?> CloudPutAsync(string path, object body)
+    {
+        using var response = await Client.PutAsJsonAsync(new Uri(new Uri(BaseUrl.TrimEnd('/') + "/"), path.TrimStart('/')), body);
+        return await ReadCloudDataAsync(response);
+    }
+
+    public async Task CloudDeleteAsync(string path)
+    {
+        using var response = await Client.DeleteAsync(new Uri(new Uri(BaseUrl.TrimEnd('/') + "/"), path.TrimStart('/')));
+        await ReadCloudDataAsync(response);
+    }
+
+    public async Task<byte[]> GetCloudScreenshotAsync()
+    {
+        using var response = await Client.GetAsync(new Uri(new Uri(BaseUrl.TrimEnd('/') + "/"), "api/backend/screenshot"));
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync();
+    }
+
+    public Task<JsonNode?> CallCloudOperatorAsync(string method, object parameters) =>
+        CloudPostAsync("api/operator/call", new { method, @params = parameters });
+
+    private static async Task<JsonNode?> ReadCloudDataAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
+        var envelope = JsonNode.Parse(text);
+        if (envelope?["success"]?.GetValue<bool>() == false)
+            throw new InvalidOperationException(envelope["message"]?.GetValue<string>() ?? "CloudGame request failed.");
+        return envelope?["data"]?.DeepClone();
     }
 
     public Task<R?> OperatorCallAsync(string method, object? parameters)

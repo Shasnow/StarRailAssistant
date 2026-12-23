@@ -109,8 +109,8 @@ public class BackendServiceProxy(BundledBackendService bundledBackendService, Cu
     {
         return _currentBackend.TaskSingleAsync(taskName, configName);
     }
-    
-    
+
+
 
     public Task<string?> TaskListAsync()
     {
@@ -188,10 +188,14 @@ public class BackendServiceProxy(BundledBackendService bundledBackendService, Cu
         return _currentBackend.UninstallExtensionAsync(identifier);
     }
 
-    public Task<R?> OperatorCallAsync(string method, object? parameters)
-    {
-        return _currentBackend.OperatorCallAsync(method, parameters);
-    }
+    public Task<R?> OperatorCallAsync(string method, object? parameters) => _currentBackend.OperatorCallAsync(method, parameters);
+    public string CloudBaseUrl => _currentBackend.CloudBaseUrl;
+    public Task<System.Text.Json.Nodes.JsonNode?> CloudGetAsync(string path) => _currentBackend.CloudGetAsync(path);
+    public Task<System.Text.Json.Nodes.JsonNode?> CloudPostAsync(string path, object? body = null) => _currentBackend.CloudPostAsync(path, body);
+    public Task<System.Text.Json.Nodes.JsonNode?> CloudPutAsync(string path, object body) => _currentBackend.CloudPutAsync(path, body);
+    public Task CloudDeleteAsync(string path) => _currentBackend.CloudDeleteAsync(path);
+    public Task<byte[]> GetCloudScreenshotAsync() => _currentBackend.GetCloudScreenshotAsync();
+    public Task<System.Text.Json.Nodes.JsonNode?> CallCloudOperatorAsync(string method, object parameters) => _currentBackend.CallCloudOperatorAsync(method, parameters);
 
     private void ApplyBackendSettings()
     {

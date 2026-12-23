@@ -16,6 +16,7 @@ from tasks.img import CWIMG, IMG, DUIMG
 
 class Difficulty(enum.IntEnum):
     """难度模式枚举"""
+
     LOWEST = 0
     HIGHEST = 1
     CURRENT = 2
@@ -23,6 +24,7 @@ class Difficulty(enum.IntEnum):
 
 class CurrencyWarsPage(enum.IntEnum):
     """货币战争页面枚举"""
+
     START = 1
     PREPARATION = 2
     UNKNOWN = -1
@@ -30,18 +32,20 @@ class CurrencyWarsPage(enum.IntEnum):
 
 class StageName(enum.StrEnum):
     """关卡阶段名称枚举"""
-    REPLENISH_STAGE = '补给阶段'
-    ENCOUNTER_NODE = '遭遇节点'
-    FOLD = '无'
-    SELECT_INVEST_STRATEGY = '选择投资策略'
-    CLICK_BLANK = '点击空白处关闭'
-    GAME_OVER = '游戏结束'
-    MAIN_MENU = '主界面'
-    SELECT_EQUIPMENT = '选择装备'
+
+    REPLENISH_STAGE = "补给阶段"
+    ENCOUNTER_NODE = "遭遇节点"
+    FOLD = "无"
+    SELECT_INVEST_STRATEGY = "选择投资策略"
+    CLICK_BLANK = "点击空白处关闭"
+    GAME_OVER = "游戏结束"
+    MAIN_MENU = "主界面"
+    SELECT_EQUIPMENT = "选择装备"
 
 
-
-def _merge_ocr_lines(fragments: list[tuple[list[tuple[int, int]], str, float]]) -> list[str]:
+def _merge_ocr_lines(
+    fragments: list[tuple[list[tuple[int, int]], str, float]],
+) -> list[str]:
     """按文本框坐标把 OCR 片段拼成文本行，去掉检测框重叠处被重复识别的字。
 
     RapidOCR 有时会把同一行文本切成多个互相重叠的文本框（例如“知更鸟·晴歌”被切成
@@ -49,7 +53,10 @@ def _merge_ocr_lines(fragments: list[tuple[list[tuple[int, int]], str, float]]) 
     估算可重复字数上限，再比对文本实际重复的前缀（检测框边界不精确，且“·”等窄字符
     会拉偏平均字宽，所以只按几何估算会误删有效字符）；纵向不重叠的片段视为新的一行。
     """
-    ordered = sorted(fragments, key=lambda item: (min(p[1] for p in item[0]), min(p[0] for p in item[0])))
+    ordered = sorted(
+        fragments,
+        key=lambda item: (min(p[1] for p in item[0]), min(p[0] for p in item[0])),
+    )
     lines: list[str] = []
     line_right = line_top = line_bottom = 0
     for points, fragment, _ in ordered:
@@ -64,7 +71,11 @@ def _merge_ocr_lines(fragments: list[tuple[list[tuple[int, int]], str, float]]) 
                 char_width = (right - left) / len(fragment) if fragment else 0
                 if char_width > 0:
                     # 几何重叠字数只作为上限（再多容一个字符），实际去掉多少由重复文本决定
-                    limit = min(int(round((line_right - left) / char_width)) + 1, len(fragment), len(text))
+                    limit = min(
+                        int(round((line_right - left) / char_width)) + 1,
+                        len(fragment),
+                        len(text),
+                    )
                     for k in range(limit, 0, -1):
                         if fragment[:k] == text[-k:]:
                             fragment = fragment[k:]
@@ -81,7 +92,7 @@ def _merge_ocr_lines(fragments: list[tuple[list[tuple[int, int]], str, float]]) 
 
 def _merge_ocr_text(fragments: list[tuple[list[tuple[int, int]], str, float]]) -> str:
     """按文本框坐标拼接 OCR 片段（多行直接相连），去掉重叠处被重复识别的字。"""
-    return ''.join(_merge_ocr_lines(fragments))
+    return "".join(_merge_ocr_lines(fragments))
 
 
 class CurrencyWars(Executable):
@@ -110,26 +121,49 @@ class CurrencyWars(Executable):
         }
         self.is_continue = False  # 是否是继续挑战
         self.is_game_over = False
-        self.skip_current_round = False  # 前台无角色时跳过本轮剩余流程，直接刷新角色并开始新一轮
+        self.skip_current_round = (
+            False  # 前台无角色时跳过本轮剩余流程，直接刷新角色并开始新一轮
+        )
         self.difficulty: int = Difficulty.LOWEST
-        self.on_field_character: list[Character | None] = [None, None, None, None]  # 前台角色列表
+        self.on_field_character: list[Character | None] = [
+            None,
+            None,
+            None,
+            None,
+        ]  # 前台角色列表
         self.on_field_area: list[tuple[float, float]] = [
             (0.386, 0.365),
             (0.464, 0.365),
             (0.536, 0.365),
-            (0.611, 0.365)
+            (0.611, 0.365),
         ]
-        self.off_field_character: list[Character | None] = [None, None, None, None, None, None]  # 后台角色列表
+        self.off_field_character: list[Character | None] = [
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ]  # 后台角色列表
         self.off_field_area: list[tuple[float, float]] = [
             (0.3056, 0.620),
             (0.3806, 0.620),
             (0.4525, 0.620),
             (0.5264, 0.620),
             (0.6004, 0.620),
-            (0.6738, 0.620)
+            (0.6738, 0.620),
         ]
-        self.in_hand_character: list[Character | None] = [None, None, None, None, None, None, None, None,
-                                                          None]  # 备战席角色列表
+        self.in_hand_character: list[Character | None] = [
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ]  # 备战席角色列表
         self.in_hand_area: list[tuple[float, float]] = [
             (0.229, 0.844),
             (0.297, 0.844),
@@ -139,14 +173,14 @@ class CurrencyWars(Executable):
             (0.556, 0.844),
             (0.618, 0.844),
             (0.684, 0.844),
-            (0.749, 0.844)
+            (0.749, 0.844),
         ]  # 备战席区域
         self.store_area: list[tuple[float, float]] = [
             (0.25, 0.18),
             (0.40, 0.18),
             (0.55, 0.18),
             (0.68, 0.18),
-            (0.80, 0.18)
+            (0.80, 0.18),
         ]
         self.max_team_size = 3  # 最大队伍人数
         self.is_running = False
@@ -157,7 +191,9 @@ class CurrencyWars(Executable):
         self.strategy_code = ""  # 当前使用的攻略代码
         self.strategy_special_events: dict[str, str] = dict()  # 攻略中的特殊事件处理
         self.is_overclock = False  # 超频博弈
-        self.is_complex_invest_strategy_selection_enabled = False  # 是否启用复杂投资策略选择逻辑
+        self.is_complex_invest_strategy_selection_enabled = (
+            False  # 是否启用复杂投资策略选择逻辑
+        )
         # 高级设置：跳过指定流程
         self.skip_shop_refresh = False  # 跳过商店刷新
         self.skip_apply_strategy = False  # 跳过应用攻略
@@ -169,7 +205,7 @@ class CurrencyWars(Executable):
         if self.runtimes == 0:
             logger.warning("货币战争运行次数为 0 ，本次将跳过运行。")
             return True
-        
+
         for i in range(self.runtimes):
             if not self.is_running:
                 break
@@ -190,7 +226,7 @@ class CurrencyWars(Executable):
         return True
 
     def handle_ending(self):
-        """ 处理游戏结束逻辑，默认退出货币战争页面 """
+        """处理游戏结束逻辑，默认退出货币战争页面"""
         self.operator.wait_img(CWIMG.START_CURRENCY_WARS, timeout=30)
         self.operator.press_key("esc")
 
@@ -201,7 +237,7 @@ class CurrencyWars(Executable):
         if result:
             current = "".join(item[1] for item in result)
             logger.info(f"当前积分奖励: {current}")
-            if re.match(r'^18000.*18000$', current):
+            if re.match(r"^18000.*18000$", current):
                 return True
         return False
 
@@ -211,7 +247,7 @@ class CurrencyWars(Executable):
         self.operator.press_key("esc")
 
     def reset_character(self):
-        """ 重置所有角色信息 """
+        """重置所有角色信息"""
         for i, c in enumerate(self.on_field_character):
             if c is not None:
                 c.is_placed = False  # 重置放置状态
@@ -235,31 +271,39 @@ class CurrencyWars(Executable):
     def set_overclock(self, overclock: bool):
         self.is_overclock = overclock
 
-    def set_skip_options(self, *,
-                         shop_refresh: bool = False,
-                         apply_strategy: bool = False,
-                         harvest_crystals: bool = False,
-                         equip: bool = False):
+    def set_skip_options(
+        self,
+        *,
+        shop_refresh: bool = False,
+        apply_strategy: bool = False,
+        harvest_crystals: bool = False,
+        equip: bool = False,
+    ):
         """高级设置：跳过指定流程"""
         self.skip_shop_refresh = shop_refresh
         self.skip_apply_strategy = apply_strategy
         self.skip_harvest_crystals = harvest_crystals
         self.skip_equip = equip
 
-    def page_locate(self, depth = 0) -> CurrencyWarsPage:
+    def page_locate(self, depth=0) -> CurrencyWarsPage:
         """
         定位到货币战争页面
 
         :return: CurrencyWarsPage 枚举值，表示当前所在页面；如果未识别到任何目标页面，则返回 CurrencyWarsPage.UNKNOWN
         """
-        if depth>5:
+        if depth > 5:
             raise RuntimeError("页面定位递归过深，可能存在无限循环")
-        page, _ = self.operator.wait_any_img([IMG.ENTER,
-                                              CWIMG.START_CURRENCY_WARS,
-                                              CWIMG.PREPARATION_STAGE,
-                                              DUIMG.BONUS_POINTS], interval=0.5)
+        page, _ = self.operator.wait_any_img(
+            [
+                IMG.ENTER,
+                CWIMG.START_CURRENCY_WARS,
+                CWIMG.PREPARATION_STAGE,
+                DUIMG.BONUS_POINTS,
+            ],
+            interval=0.5,
+        )
         if page == 0:
-            if self.operator.locate(CWIMG.CURRENCY_WARS): # 货币战争门口
+            if self.operator.locate(CWIMG.CURRENCY_WARS):  # 货币战争门口
                 self.operator.press_key("f")
             else:
                 logger.info("[页面定位] 正在定位到货币战争开始页面")
@@ -341,33 +385,36 @@ class CurrencyWars(Executable):
         """
         # 等待开始按钮
         index, box = self.operator.wait_any_img(
-            [CWIMG.START_CURRENCY_WARS, CWIMG.INSTRUCTIONS],
-            timeout=30,
-            interval=0.5
+            [CWIMG.START_CURRENCY_WARS, CWIMG.INSTRUCTIONS], timeout=30, interval=0.5
         )
         if index == -1:
             logger.error("[进入流程] 未识别到开始按钮")
             return False
         if index == 1:
             self.operator.press_key("esc")  # 赛季扩充说明
-            box = self.operator.wait_img(CWIMG.START_CURRENCY_WARS, timeout=30)  # 重新获取开始游戏按钮
+            box = self.operator.wait_img(
+                CWIMG.START_CURRENCY_WARS, timeout=30
+            )  # 重新获取开始游戏按钮
         # 重试点击开始按钮直到LOGO消失
         self.operator.do_while(
             lambda: self.operator.click_box(box),  # NOQA  # pyright: ignore[reportArgumentType]
             lambda: self.operator.locate(CWIMG.LOGO) is None,
             interval=2,
-            max_iterations=10
+            max_iterations=10,
         )
         self.operator.sleep(1)  # 等待界面响应
         if self.is_overclock:
-            self.operator.click_point(0.15625, 0.4167, after_sleep=1, tag="点击超频博弈")
+            self.operator.click_point(
+                0.15625, 0.4167, after_sleep=1, tag="点击超频博弈"
+            )
         else:
-            self.operator.click_point(0.15625, 0.2315, after_sleep=1, tag="点击标准博弈")
+            self.operator.click_point(
+                0.15625, 0.2315, after_sleep=1, tag="点击标准博弈"
+            )
 
         # 选择进入方式（标准进入/继续进度）
         enter_type, enter_box = self.operator.wait_any_img(
-            [CWIMG.ENTER_GAME, CWIMG.CONTINUE_PROGRESS],
-            timeout=10
+            [CWIMG.ENTER_GAME, CWIMG.CONTINUE_PROGRESS], timeout=10
         )
         if enter_box is None:
             logger.error("[进入流程] 未识别到任何进入方式（标准/继续）")
@@ -429,10 +476,7 @@ class CurrencyWars(Executable):
     def _handle_boss_info_flow(self) -> bool:
         """处理Boss信息流程（抽离独立方法）"""
         # 等待下一步提示
-        next_step_box = self.operator.wait_img(
-            CWIMG.NEXT_STEP,
-            timeout=10
-        )
+        next_step_box = self.operator.wait_img(CWIMG.NEXT_STEP, timeout=10)
         if not next_step_box:
             logger.error("[Boss信息] 未识别到下一步提示")
             return False
@@ -444,7 +488,7 @@ class CurrencyWars(Executable):
             lambda: self.operator.click_box(next_step_box, after_sleep=1),
             lambda: self.operator.locate(CWIMG.NEXT_STEP) is not None,
             interval=1,
-            max_iterations=10
+            max_iterations=10,
         ):
             logger.error("[Boss信息] 点击下一步按钮失败")
             return False
@@ -480,10 +524,7 @@ class CurrencyWars(Executable):
         try:
             # 等待空白提示并点击
             self.operator.sleep(2)
-            click_blank_box = self.operator.wait_img(
-                CWIMG.CLICK_BLANK,
-                timeout=10
-            )
+            click_blank_box = self.operator.wait_img(CWIMG.CLICK_BLANK, timeout=10)
             if not click_blank_box:
                 logger.error("[继续进度] 未识别到点击空白提示")
                 return False
@@ -550,12 +591,14 @@ class CurrencyWars(Executable):
             self.operator.click_box(box, after_sleep=1)
         else:
             logger.warning("[应用策略] 未识别到应用策略按钮")
-        
+
         # 恢复到主界面
         self.operator.do_while(
-            lambda: self.operator.press_key('esc'),
+            lambda: self.operator.press_key("esc"),
             lambda: self.operator.locate(CWIMG.QUIT) is None,
-            interval=0.5,            max_iterations=5)
+            interval=0.5,
+            max_iterations=5,
+        )
         return True
 
     def handle_game_initialized(self) -> bool:  # NOQA
@@ -641,12 +684,12 @@ class CurrencyWars(Executable):
         return True
 
     def refresh_character(self):
-        """ 刷新角色信息，确保备战席中未放置的角色状态正确。 """
+        """刷新角色信息，确保备战席中未放置的角色状态正确。"""
         self.get_on_field_area(True)
         self.operator.sleep(0.3)
-        boxes = self.operator.rectangle_detect(120, 150, 130, 150,
-                                               from_x=0.1, from_y=0.52, to_x=0.86, to_y=0.7,
-                                               trace=True)
+        boxes = self.operator.rectangle_detect(
+            120, 150, 130, 150, from_x=0.1, from_y=0.52, to_x=0.86, to_y=0.7, trace=True
+        )
         if boxes:
             # 去重：中心距离小于 100 的矩形视为同一个位置
             unique_boxes: list[Box] = []
@@ -654,7 +697,10 @@ class CurrencyWars(Executable):
                 if all(b.distance(u) >= 100 for u in unique_boxes):
                     unique_boxes.append(b)
             self.off_field_area = [
-                (b.center[0] / self.operator.window_context.width, b.center[1] / self.operator.window_context.height)
+                (
+                    b.center[0] / self.operator.window_context.width,
+                    b.center[1] / self.operator.window_context.height,
+                )
                 for b in unique_boxes
             ]
             # 同步调整角色列表长度
@@ -682,13 +728,15 @@ class CurrencyWars(Executable):
         else:
             return 0
 
-    def _get_character_in_area(self,
-                               areas,
-                               target_character_list,
-                               force=False,
-                               equip=False,
-                               count_stars=False,
-                               use_backup_ocr=False):
+    def _get_character_in_area(
+        self,
+        areas,
+        target_character_list,
+        force=False,
+        equip=False,
+        count_stars=False,
+        use_backup_ocr=False,
+    ):
         """
         通用方法：获取指定区域的角色信息
         :param areas: 区域坐标列表（如 off_field_area）
@@ -701,7 +749,9 @@ class CurrencyWars(Executable):
 
         def get_stars(merge: int) -> int:
             # 获取角色星级 merge: 当 box 之间的距离小于此值时，将它们视为同一个box
-            boxes = self.operator.locate_all(CWIMG.STAR, from_x=0.83, from_y=0.15, to_x=0.87, to_y=0.17)
+            boxes = self.operator.locate_all(
+                CWIMG.STAR, from_x=0.83, from_y=0.15, to_x=0.87, to_y=0.17
+            )
             if not boxes:
                 return 0
             valid_boxes: list[Box] = []
@@ -727,21 +777,23 @@ class CurrencyWars(Executable):
 
                 # OCR识别角色名称
                 character_names = self.operator.ocr(
-                    from_x=ocr_from_x,
-                    from_y=ocr_from_y,
-                    to_x=ocr_to_x,
-                    to_y=ocr_to_y
+                    from_x=ocr_from_x, from_y=ocr_from_y, to_x=ocr_to_x, to_y=ocr_to_y
                 )
 
                 if not character_names and use_backup_ocr:
                     # 狸猫/佩佩等可能需要在另一个位置识别
-                    ocr_from_x2, ocr_from_y2, ocr_to_x2, ocr_to_y2 = (0.775, 0.445, 0.880, 0.486)
+                    ocr_from_x2, ocr_from_y2, ocr_to_x2, ocr_to_y2 = (
+                        0.775,
+                        0.445,
+                        0.880,
+                        0.486,
+                    )
                     # 尝试在备用区域识别角色名称
                     character_names = self.operator.ocr(
                         from_x=ocr_from_x2,
                         from_y=ocr_from_y2,
                         to_x=ocr_to_x2,
-                        to_y=ocr_to_y2
+                        to_y=ocr_to_y2,
                     )
 
                 # 更新角色列表
@@ -749,36 +801,50 @@ class CurrencyWars(Executable):
                 # 背景装饰还可能被识别成单个非汉字字母（如“V”），这类单字符片段同样丢弃。
                 # 不能要求“必须含汉字”：Archer、Saber 等角色名本身就是英文。
                 fragments = [
-                    item for item in character_names or ()
-                    if re.search(r"[^\W\d_]", item[1]) and (
-                        len(item[1].strip()) > 1 or re.search(r"[\u4e00-\u9fff]", item[1]))
+                    item
+                    for item in character_names or ()
+                    if re.search(r"[^\W\d_]", item[1])
+                    and (
+                        len(item[1].strip()) > 1
+                        or re.search(r"[\u4e00-\u9fff]", item[1])
+                    )
                 ]
                 if fragments:
                     # OCR 可能把名字切成多个重叠的文本框，也可能把下方标签一起识别进来：
                     # 逐行累加，优先采用能匹配角色表的组合（如“银狼LV.999”而不是“银狼LV.999前台”）
                     lines = _merge_ocr_lines(fragments)
-                    name, char = '', None
+                    name, char = "", None
                     for i in range(len(lines)):
-                        candidate = ''.join(lines[:i + 1])
+                        candidate = "".join(lines[: i + 1])
                         char = Characters.get_character(candidate)
                         if char is not None:
                             name = candidate
                             break
                     if char is None:
-                        name = ''.join(lines)
-                        logger.warning(f"OCR识别到角色名称：{name}，但未在角色列表中找到匹配项")
-                        target_character_list[index] = Characters.new_character(name)  # 新增临时角色
+                        name = "".join(lines)
+                        logger.warning(
+                            f"OCR识别到角色名称：{name}，但未在角色列表中找到匹配项"
+                        )
+                        target_character_list[index] = Characters.new_character(
+                            name
+                        )  # 新增临时角色
                         continue
                     if count_stars and not char.is_npc:
                         char.stars = get_stars(merge=3)
                     target_character_list[index] = char
                     if equip and not self.skip_equip and not char.is_npc:
                         if char.name in self.strategy_characters.keys():
-                            self.operator.click_point(0.77, 0.75, after_sleep=0.5, trace=False)  # 点击装备推荐按钮
-                            _, box = self.operator.locate_any([CWIMG.EQUIP, CWIMG.SYNTHESIS], confidence=0.8)
+                            self.operator.click_point(
+                                0.77, 0.75, after_sleep=0.5, trace=False
+                            )  # 点击装备推荐按钮
+                            _, box = self.operator.locate_any(
+                                [CWIMG.EQUIP, CWIMG.SYNTHESIS], confidence=0.8
+                            )
                             if box:
                                 self.operator.click_box(box, after_sleep=0.5)
-                    self.operator.click_point(0.3, 0.5, trace=True)  # 点击空白处关闭信息框
+                    self.operator.click_point(
+                        0.3, 0.5, trace=True
+                    )  # 点击空白处关闭信息框
                 else:
                     target_character_list[index] = None  # 未识别到角色
 
@@ -790,11 +856,14 @@ class CurrencyWars(Executable):
 
     def get_off_field_area(self, force=False):
         """获取后台角色信息"""
-        self._get_character_in_area(areas=self.off_field_area, target_character_list=self.off_field_character,
-                                    equip=True,
-                                    force=force,
-                                    count_stars=True,
-                                    use_backup_ocr=True)
+        self._get_character_in_area(
+            areas=self.off_field_area,
+            target_character_list=self.off_field_character,
+            equip=True,
+            force=force,
+            count_stars=True,
+            use_backup_ocr=True,
+        )
         for char in self.off_field_character:
             if char is not None:
                 char.is_placed = True
@@ -802,10 +871,13 @@ class CurrencyWars(Executable):
 
     def get_on_field_area(self, force=False):
         """获取前台角色信息"""
-        self._get_character_in_area(areas=self.on_field_area, target_character_list=self.on_field_character,
-                                    equip=True,
-                                    force=force,
-                                    count_stars=True)
+        self._get_character_in_area(
+            areas=self.on_field_area,
+            target_character_list=self.on_field_character,
+            equip=True,
+            force=force,
+            count_stars=True,
+        )
         for char in self.on_field_character:
             if char is not None:
                 char.is_placed = True
@@ -821,7 +893,11 @@ class CurrencyWars(Executable):
             self.operator.sleep(1)
             self.operator.click_point(0.8, 0.25, after_sleep=1)
             target = self.operator.locate(CWIMG.OPEN)
-        self._get_character_in_area(areas=self.in_hand_area, target_character_list=self.in_hand_character, force=force)
+        self._get_character_in_area(
+            areas=self.in_hand_area,
+            target_character_list=self.in_hand_character,
+            force=force,
+        )
         logger.info(f"当前备战席角色：{self.in_hand_character}")
 
     def harvest_crystals(self):
@@ -830,7 +906,7 @@ class CurrencyWars(Executable):
             logger.debug("已跳过收集晶矿")
             return
         logger.info("收集水晶")
-        if self.operator.type == "Local":
+        if self.operator.type in ("Local", "CloudDirect"):
             self.operator.drag_to(0.68, 0.20, 0.82, 0.18, trace=False)
             self.operator.sleep(0.3)
             self.operator.drag_to(0.68, 0.25, 0.82, 0.25, trace=False)
@@ -842,7 +918,6 @@ class CurrencyWars(Executable):
             self.operator.drag_to(0.68, 0.40, 0.83, 0.40, trace=False)
             self.operator.sleep(0.3)
         else:
-            # 浏览器不支持滑动，拖动可能无法正确触发收集
             for x in range(66, 85, 2):
                 for y in range(20, 41, 5):
                     self.operator.click_point(x / 100, y / 100, trace=False)
@@ -865,7 +940,9 @@ class CurrencyWars(Executable):
             attempt += 1
 
         # 超过最大尝试次数仍未成功出售时的逻辑
-        logger.warning(f"已尝试{max_attempts}次出售角色，备战席仍为满状态，将强制执行出售")
+        logger.warning(
+            f"已尝试{max_attempts}次出售角色，备战席仍为满状态，将强制执行出售"
+        )
         self._handle_sell_character(force=True)
         self.get_in_hand_area()  # 最后更新备战席状态
 
@@ -894,7 +971,10 @@ class CurrencyWars(Executable):
                 # 不在攻略中的角色
                 logger.info(f"出售非攻略角色：{character.name}")
                 characters_to_sell.append((i, character))
-            elif character.stars >= self.strategy_characters[character.name] and character.is_placed:
+            elif (
+                character.stars >= self.strategy_characters[character.name]
+                and character.is_placed
+            ):
                 # 已满足攻略要求的角色
                 logger.info(f"出售满足攻略要求的角色：{character.name}")
                 characters_to_sell.append((i, character))
@@ -963,31 +1043,45 @@ class CurrencyWars(Executable):
 
     def _population_withdraw_candidates(self) -> list[tuple[str, int]]:
         """按撤离代价从低到高列出场上角色：先后台、后前台，优先级低的先撤。"""
+
         def by_priority(characters: list[Character | None]) -> list[int]:
-            present = [(c.priority or 0, i) for i, c in enumerate(characters)
-                       if c is not None and not c.is_locked]
+            present = [
+                (c.priority or 0, i)
+                for i, c in enumerate(characters)
+                if c is not None and not c.is_locked
+            ]
             return [i for _, i in sorted(present)]
 
-        candidates = [('off_field', i) for i in by_priority(self.off_field_character)]
+        candidates = [("off_field", i) for i in by_priority(self.off_field_character)]
         on_field = by_priority(self.on_field_character)
         # 前台至少要留一名角色，否则无法出战
         if len(on_field) > 1:
-            candidates += [('on_field', i) for i in on_field[:-1]]
+            candidates += [("on_field", i) for i in on_field[:-1]]
         return candidates
 
     def _withdraw_character(self, area_type: str, index: int) -> bool:
         """把场上角色撤回备战席；备战席已满时改为出售该角色。"""
-        if area_type == 'off_field':
-            characters, areas, area_name = self.off_field_character, self.off_field_area, "后台"
+        if area_type == "off_field":
+            characters, areas, area_name = (
+                self.off_field_character,
+                self.off_field_area,
+                "后台",
+            )
         else:
-            characters, areas, area_name = self.on_field_character, self.on_field_area, "前台"
+            characters, areas, area_name = (
+                self.on_field_character,
+                self.on_field_area,
+                "前台",
+            )
         character = characters[index]
         if character is None:
             return False
         free_index = self._free_in_hand_index()
         if free_index is not None:
             logger.info(f"将{area_name}角色 {character.name} 撤回备战席以腾出人口")
-            return self.swap_character_between_areas(area_type, index, 'in_hand', free_index)
+            return self.swap_character_between_areas(
+                area_type, index, "in_hand", free_index
+            )
         logger.info(f"备战席已满，出售{area_name}角色 {character.name} 以腾出人口")
         self.operator.drag_to(areas[index][0], areas[index][1], 0.05, 0.86)
         self.operator.sleep(0.5)
@@ -997,11 +1091,15 @@ class CurrencyWars(Executable):
 
     def _free_in_hand_index(self) -> int | None:
         """找一个空的备战席位置；本地数据没有空位时重新识别一次。"""
-        free = next((i for i, c in enumerate(self.in_hand_character) if c is None), None)
+        free = next(
+            (i for i, c in enumerate(self.in_hand_character) if c is None), None
+        )
         if free is not None:
             return free
         self.get_in_hand_area(True)
-        return next((i for i, c in enumerate(self.in_hand_character) if c is None), None)
+        return next(
+            (i for i, c in enumerate(self.in_hand_character) if c is None), None
+        )
 
     def battle(self) -> bool:
         # 按钮偶现点击不生效：点击后需确认按钮消失，未消失则重试
@@ -1022,17 +1120,25 @@ class CurrencyWars(Executable):
                 self.ensure_population_allows_battle()
             for _ in range(3):
                 self.operator.click_box(box, after_sleep=1.5)
-                retry_box = self.operator.ocr_match(button_labels[index], **button_region)  # pyright: ignore[reportArgumentType]
+                retry_box = self.operator.ocr_match(
+                    button_labels[index], **button_region
+                )  # pyright: ignore[reportArgumentType]
                 if retry_box is None:  # 按钮已消失，点击生效
                     break
                 box = retry_box  # 用重新定位的位置重试
             else:
-                logger.warning(f"点击「{button_labels[index]}」后按钮未消失，点击可能未生效")
+                logger.warning(
+                    f"点击「{button_labels[index]}」后按钮未消失，点击可能未生效"
+                )
                 if index == 0:
                     if not self.ensure_population_allows_battle():
-                        raise RuntimeError(f"人口超出上限且无法腾出：{self.get_population()}")
+                        raise RuntimeError(
+                            f"人口超出上限且无法腾出：{self.get_population()}"
+                        )
                     # 腾出人口后再补点一次
-                    retry_box = self.operator.ocr_match(button_labels[index], **button_region)  # pyright: ignore[reportArgumentType]
+                    retry_box = self.operator.ocr_match(
+                        button_labels[index], **button_region
+                    )  # pyright: ignore[reportArgumentType]
                     if retry_box is not None:
                         self.operator.click_box(retry_box, after_sleep=1.5)
             if index != 3:  # 不是选择主角，继续后续战斗流程
@@ -1044,7 +1150,9 @@ class CurrencyWars(Executable):
             self.handle_tea_break()
             return True
         if index == 0:  # 出战：确认前台角色后等待战斗结束
-            ocr_i, _ = self.operator.ocr_match_any(["无角色", "未达上限"], from_x=0.36, from_y=0.44, to_x=0.64, to_y=0.5)
+            ocr_i, _ = self.operator.ocr_match_any(
+                ["无角色", "未达上限"], from_x=0.36, from_y=0.44, to_x=0.64, to_y=0.5
+            )
             # 检查前台区域是否有角色
             if ocr_i == 0:
                 logger.error("前台区域无角色，无法出战，跳过本轮剩余流程")
@@ -1063,8 +1171,12 @@ class CurrencyWars(Executable):
             waiting_templates = [CWIMG.SETTLE, CWIMG.CONTINUE]
         deadline = time.time() + 600
         while True:
-            result, _ = self.operator.wait_any_img(waiting_templates, timeout=max(deadline - time.time(), 0),
-                                                   interval=1, trace=False)
+            result, _ = self.operator.wait_any_img(
+                waiting_templates,
+                timeout=max(deadline - time.time(), 0),
+                interval=1,
+                trace=False,
+            )
             if result != 2:  # 结算/继续按钮或超时（跳过战斗时没有索引 2）
                 break
             self.operator.press_key("v")  # 按 V 开启自动战斗，继续等待
@@ -1072,13 +1184,13 @@ class CurrencyWars(Executable):
         if result == -1:
             logger.warning("等待挑战结束超时")
             for _ in range(5):
-                self.operator.press_key('esc')
+                self.operator.press_key("esc")
                 self.operator.sleep(1)
                 if self.operator.click_img(CWIMG.RETREAT):
                     break
             else:
                 raise RuntimeError("挑战结束超时，未能成功中止对局")
-            self.abort_and_return() # 挑战结束超时，尝试中止并返回开始页面
+            self.abort_and_return()  # 挑战结束超时，尝试中止并返回开始页面
             return False
         logger.info("挑战结束")
         self.operator.sleep(0.5)
@@ -1093,12 +1205,12 @@ class CurrencyWars(Executable):
             (
                 CWIMG.REPLENISH_STAGE,
                 StageName.REPLENISH_STAGE,
-                self.handle_replenish_stage
+                self.handle_replenish_stage,
             ),
             (
                 CWIMG.ENCOUNTER_NODE,
                 StageName.ENCOUNTER_NODE,
-                self.handle_encounter_node
+                self.handle_encounter_node,
             ),
             (
                 CWIMG.FOLD,
@@ -1108,27 +1220,17 @@ class CurrencyWars(Executable):
             (
                 CWIMG.SELECT_INVEST_STRATEGY,
                 StageName.SELECT_INVEST_STRATEGY,
-                self.handle_invest_strategy
+                self.handle_invest_strategy,
             ),
-            (
-                CWIMG.CLICK_BLANK,
-                StageName.CLICK_BLANK,
-                self.handle_click_blank
-            ),
-            (
-                CWIMG.NEXT_STEP,
-                StageName.GAME_OVER,
-                self.handle_game_over
-            ),
-            (
-                CWIMG.START_CURRENCY_WARS,
-                StageName.MAIN_MENU,
-                self.handle_main_menu
-            ),
+            (CWIMG.CLICK_BLANK, StageName.CLICK_BLANK, self.handle_click_blank),
+            (CWIMG.NEXT_STEP, StageName.GAME_OVER, self.handle_game_over),
+            (CWIMG.START_CURRENCY_WARS, StageName.MAIN_MENU, self.handle_main_menu),
             (
                 CWIMG.SELECT_EQUIPMENT,
                 StageName.SELECT_EQUIPMENT,
-                lambda prev_stage: self.operator.click_point(0.5, 0.2, after_sleep=0.5, tag="选择装备")
+                lambda prev_stage: self.operator.click_point(
+                    0.5, 0.2, after_sleep=0.5, tag="选择装备"
+                ),
             ),
         ]
 
@@ -1137,7 +1239,9 @@ class CurrencyWars(Executable):
         prev_stage_name: StageName | None = None
         no_stage_retries = 0  # 连续未识别到任何关卡的次数
         while True:  # 用无限循环 + 内部break控制退出
-            stage_index, _ = self.operator.wait_any_img(img_list, timeout=15, interval=1)
+            stage_index, _ = self.operator.wait_any_img(
+                img_list, timeout=15, interval=1
+            )
             self.operator.sleep(1.5)
             # 检查是否超时（未识别到任何状态）
             if stage_index == -1:
@@ -1149,7 +1253,8 @@ class CurrencyWars(Executable):
                 no_stage_retries += 1
                 if no_stage_retries > self.STAGE_DETECT_MAX_RETRIES:
                     raise RuntimeError(
-                        f"连续 {self.STAGE_DETECT_MAX_RETRIES} 次未识别到任何关卡状态，停止关卡切换")
+                        f"连续 {self.STAGE_DETECT_MAX_RETRIES} 次未识别到任何关卡状态，停止关卡切换"
+                    )
                 if self.operator.click_img(CWIMG.STORE):
                     continue
                 raise RuntimeError("关卡状态检测超时，未识别到任何图片")
@@ -1196,7 +1301,12 @@ class CurrencyWars(Executable):
 
     def handle_characters_updated(self):
         """角色信息更新后的处理逻辑（如有）。默认实现为无操作，可重写此方法以添加额外逻辑。"""
-        if all(c is None for c in self.on_field_character + self.off_field_character + self.in_hand_character):
+        if all(
+            c is None
+            for c in self.on_field_character
+            + self.off_field_character
+            + self.in_hand_character
+        ):
             # 如果所有角色信息均为None，打开商店界面购买角色
             self.operator.click_point(0.8438, 0.8481, after_sleep=1, tag="打开商店界面")
             self.shopping()
@@ -1210,7 +1320,9 @@ class CurrencyWars(Executable):
         next_page_box = self.operator.wait_img(CWIMG.NEXT_PAGE)
         if next_page_box is None:
             logger.warning("未识别到下一页按钮，无法继续")
-            self.operator.click_point(0.5, 0.82, after_sleep=1, tag="点击下一页")  # 兜底方案
+            self.operator.click_point(
+                0.5, 0.82, after_sleep=1, tag="点击下一页"
+            )  # 兜底方案
         else:
             self.operator.click_box(next_page_box, after_sleep=1)
         self.operator.click_point(0.5, 0.82, after_sleep=1, tag="点击返回货币战争")
@@ -1225,14 +1337,18 @@ class CurrencyWars(Executable):
     def handle_invest_strategy(self, prev_stage: StageName | None) -> bool:
         """处理投资策略选择界面的逻辑"""
         if not self.operator.click_img(CWIMG.COLLECTION):
-            self.operator.click_point(0.5, 0.3, after_sleep=0.5, tag="选择中间的投资策略")
+            self.operator.click_point(
+                0.5, 0.3, after_sleep=0.5, tag="选择中间的投资策略"
+            )
         self.operator.click_img(IMG.ENSURE2, after_sleep=1, retry=3)
         self.post_invest_strategy()
         return False
 
     def post_invest_strategy(self, strategy_name: str | None = None):
         """投资策略选择后的后续处理逻辑"""
-        if strategy_name == "阿哈大悦" or self.operator.locate(CWIMG.SELECT_SIMPLE_EQUIPMENT):
+        if strategy_name == "阿哈大悦" or self.operator.locate(
+            CWIMG.SELECT_SIMPLE_EQUIPMENT
+        ):
             self.operator.click_point(0.8, 0.25, after_sleep=1, tag="阿哈大悦选择装备4")
 
     def handle_replenish_stage(self, _: StageName | None):
@@ -1247,16 +1363,24 @@ class CurrencyWars(Executable):
         self.operator.click_point(0.50, 0.84, after_sleep=1)  # 点击确认钮
         return False
 
-    def _handle_selection_event(self, ocr_region: tuple[float, float, float, float],
-                                keyword: str, count: int = 1):
+    def _handle_selection_event(
+        self,
+        ocr_region: tuple[float, float, float, float],
+        keyword: str,
+        count: int = 1,
+    ):
         """
         通用事件选择处理
         :param ocr_region: OCR识别区域 (from_x, from_y, to_x, to_y)
         :param keyword: 目标关键词（空格分隔的多个关键词按顺序各匹配一个选项）
         :param count: 需要同时选中的选项数量（如“梦境交织”需要选择两个）
         """
-        boxes = self.operator.ocr_boxes(from_x=ocr_region[0], from_y=ocr_region[1],
-                                        to_x=ocr_region[2], to_y=ocr_region[3])
+        boxes = self.operator.ocr_boxes(
+            from_x=ocr_region[0],
+            from_y=ocr_region[1],
+            to_x=ocr_region[2],
+            to_y=ocr_region[3],
+        )
         if not boxes:
             return False
         # 每个关键词各匹配一个尚未选中的选项
@@ -1271,9 +1395,13 @@ class CurrencyWars(Executable):
             chosen = [len(boxes) - 1]
         if len(chosen) < count:
             # 需要多选时，按 OCR 顺序补齐未选中的选项
-            chosen += [index for index in range(len(boxes)) if index not in chosen][:count - len(chosen)]
+            chosen += [index for index in range(len(boxes)) if index not in chosen][
+                : count - len(chosen)
+            ]
         if len(chosen) < count:
-            logger.warning(f"事件选项不足：需要选择 {count} 个，仅识别到 {len(chosen)} 个")
+            logger.warning(
+                f"事件选项不足：需要选择 {count} 个，仅识别到 {len(chosen)} 个"
+            )
         for index in chosen:
             self.operator.click_box(boxes[index], after_sleep=1)
         # 确认按钮偶现点击不生效：点击后按钮应消失，仍在则重试
@@ -1287,17 +1415,21 @@ class CurrencyWars(Executable):
 
     def handle_the_planet_of_festivities(self):
         """处理盛会之星事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.29, 0.85, 0.35),
-                                            self.strategy_special_events.get("盛会之星", ""))
+        return self._handle_selection_event(
+            (0.22, 0.29, 0.85, 0.35), self.strategy_special_events.get("盛会之星", "")
+        )
 
     def handle_choose_partner(self):
         """处理领航员选择事件的逻辑"""
-        return self._handle_selection_event((0.25, 0.32, 0.85, 0.39),
-                                            self.strategy_special_events.get("领航员", ""))
+        return self._handle_selection_event(
+            (0.25, 0.32, 0.85, 0.39), self.strategy_special_events.get("领航员", "")
+        )
 
     def handle_wish_trial(self):
         """处理命运圣杯事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.42, 0.85, 0.465), self.strategy_special_events.get("命运圣杯", ""))
+        return self._handle_selection_event(
+            (0.22, 0.42, 0.85, 0.465), self.strategy_special_events.get("命运圣杯", "")
+        )
 
     def handle_trailblaze_store(self):
         """处理开拓银轨事件的逻辑"""
@@ -1307,19 +1439,23 @@ class CurrencyWars(Executable):
 
     def handle_beast_garden(self):
         """处理奇兽花园事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.34, 0.85, 0.4),
-                                            self.strategy_special_events.get("奇兽花园", ""))
+        return self._handle_selection_event(
+            (0.22, 0.34, 0.85, 0.4), self.strategy_special_events.get("奇兽花园", "")
+        )
 
     def handle_dream_interference(self):
         """处理梦境交织事件的逻辑（该事件需要同时选择两个选项）"""
-        return self._handle_selection_event((0.22, 0.3, 0.85, 0.36),
-                                            self.strategy_special_events.get("梦境交织", ""),
-                                            count=2)
+        return self._handle_selection_event(
+            (0.22, 0.3, 0.85, 0.36),
+            self.strategy_special_events.get("梦境交织", ""),
+            count=2,
+        )
 
     def handle_sea_trader(self):
         """处理巡海游侠事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.30, 0.85, 0.36),
-                                            self.strategy_special_events.get("巡海游侠", ""))
+        return self._handle_selection_event(
+            (0.22, 0.30, 0.85, 0.36), self.strategy_special_events.get("巡海游侠", "")
+        )
 
     def handle_black_market_manager(self):
         """处理黑市主理人事件的逻辑"""
@@ -1327,13 +1463,15 @@ class CurrencyWars(Executable):
 
     def handle_double_dragon(self):
         """处理双龙吟事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.30, 0.85, 0.35),
-                                            self.strategy_special_events.get("双龙吟", ""))
+        return self._handle_selection_event(
+            (0.22, 0.30, 0.85, 0.35), self.strategy_special_events.get("双龙吟", "")
+        )
 
     def handle_world_cleansing_dragon(self):
         """处理苍龙濯世事件的逻辑"""
-        return self._handle_selection_event((0.22, 0.12, 0.85, 0.17),
-                                            self.strategy_special_events.get("苍龙濯世", ""))
+        return self._handle_selection_event(
+            (0.22, 0.12, 0.85, 0.17), self.strategy_special_events.get("苍龙濯世", "")
+        )
 
     def _read_event_title(self) -> str:
         """OCR 事件标题区域，返回去噪后的标题文字（无文字时为空串）"""
@@ -1384,8 +1522,9 @@ class CurrencyWars(Executable):
             return False
 
     def handle_silver_wolf_lv999(self):
-        return self._handle_selection_event((0.22, 0.34, 0.85, 0.4),
-                                            self.strategy_special_events.get("头号玩家", ""))
+        return self._handle_selection_event(
+            (0.22, 0.34, 0.85, 0.4), self.strategy_special_events.get("头号玩家", "")
+        )
 
     def handle_special_event(self) -> bool:
         """处理特殊事件的逻辑，返回是否检测到并处理了事件"""
@@ -1431,35 +1570,61 @@ class CurrencyWars(Executable):
         def _drive_tea_break(_option: tuple[float, float]) -> bool:
             """推进茶歇事件：处理对话、特殊事件奖励与开箱，直到回到备战界面"""
             self.operator.do_while(
-                lambda : self.operator.click_point(*_option, after_sleep=1),
-                lambda : self.operator.ocr_match("幕后", from_x=0.46, from_y=0.13, to_x=0.53, to_y=0.18) is not None,
-                max_iterations=3
+                lambda: self.operator.click_point(*_option, after_sleep=1),
+                lambda: (
+                    self.operator.ocr_match(
+                        "幕后", from_x=0.46, from_y=0.13, to_x=0.53, to_y=0.18
+                    )
+                    is not None
+                ),
+                max_iterations=3,
             )
             logger.info("[幕后茶歇] 已选择茶歇选项，推进对话")
             self.operator.do_while(
-                lambda : self.operator.click_point(0.5, 0.5, after_sleep=1),
-                lambda : self.operator.ocr_match("返回", from_x=0.58, from_y=0.38, to_x=0.96, to_y=0.8) is None,
-                max_iterations=5
+                lambda: self.operator.click_point(0.5, 0.5, after_sleep=1),
+                lambda: (
+                    self.operator.ocr_match(
+                        "返回", from_x=0.58, from_y=0.38, to_x=0.96, to_y=0.8
+                    )
+                    is None
+                ),
+                max_iterations=5,
             )
-            return_box = self.operator.wait_ocr("返回", from_x=0.58, from_y=0.38, to_x=0.96, to_y=0.8, timeout=3)
+            return_box = self.operator.wait_ocr(
+                "返回", from_x=0.58, from_y=0.38, to_x=0.96, to_y=0.8, timeout=3
+            )
             if return_box is None:
                 logger.error("[幕后茶歇] 未识别到返回按钮，茶歇事件推进失败")
                 return False
-            self.operator.click_box(return_box, y_offset=-0.2, after_sleep=0.5)  # 点击返回选项的上一个选项
-            ensure_box = self.operator.wait_ocr("确认", from_x=0.58, from_y=0.38, to_x=0.96, to_y=0.8, timeout=3)
+            self.operator.click_box(
+                return_box, y_offset=-0.2, after_sleep=0.5
+            )  # 点击返回选项的上一个选项
+            ensure_box = self.operator.wait_ocr(
+                "确认", from_x=0.58, from_y=0.38, to_x=0.96, to_y=0.8, timeout=3
+            )
             if ensure_box is None:
                 logger.error("[幕后茶歇] 未识别到确认按钮，茶歇事件推进失败")
                 return False
             self.operator.click_box(ensure_box, after_sleep=0.5)
             self.operator.do_while(
-                lambda: self.operator.locate(CWIMG.CLICK_BLANK, from_x=0.65, from_y=0.8, to_x=0.9, to_y=0.9) is None,
+                lambda: (
+                    self.operator.locate(
+                        CWIMG.CLICK_BLANK, from_x=0.65, from_y=0.8, to_x=0.9, to_y=0.9
+                    )
+                    is None
+                ),
                 lambda: self.operator.click_point(0.5, 0.9, after_sleep=1),
                 interval=1,
-                max_iterations=5
+                max_iterations=5,
             )  # 点击空白处推进对话，直到出现「点击空白处继续」提示
             return True
 
-        if self.operator.wait_ocr("幕后", from_x=0.46, from_y=0.13, to_x=0.53, to_y=0.18) is None:
+        if (
+            self.operator.wait_ocr(
+                "幕后", from_x=0.46, from_y=0.13, to_x=0.53, to_y=0.18
+            )
+            is None
+        ):
             logger.error("[幕后茶歇] 未识别到茶歇事件界面")
             return False
         # 生命值偏低时优先享用茶歇回复生命，否则与奇遇伙伴对话获取特殊奖励
@@ -1473,18 +1638,25 @@ class CurrencyWars(Executable):
         self.operator.click_point(0.2, 0.3, after_sleep=1, tag="选择左侧效果")
         target = (0.5, 0.4)
         # 从前台角色中按优先级从高到低依次尝试
-        candidates = sorted(((i, c) for i, c in enumerate(self.on_field_character) if c is not None),
-                            key=lambda item: item[1].priority or 0, reverse=True)
+        candidates = sorted(
+            ((i, c) for i, c in enumerate(self.on_field_character) if c is not None),
+            key=lambda item: item[1].priority or 0,
+            reverse=True,
+        )
         if not candidates:
             raise RuntimeError("未检测到前台角色，无法选择主角")
         for index, character in candidates:
             logger.info(f"选择主角：{character.name}（优先级 {character.priority}）")
-            origin = (0.42+index*0.05, 0.56)
-            self.operator.drag_to(origin[0], origin[1], target[0], target[1])  # 拖动角色到主角位置
+            origin = (0.42 + index * 0.05, 0.56)
+            self.operator.drag_to(
+                origin[0], origin[1], target[0], target[1]
+            )  # 拖动角色到主角位置
             self.operator.sleep(0.5)
             self.operator.click_point(0.5, 0.888, after_sleep=1, tag="点击确认选择主角")
             # 该角色已有主角效果时会弹出替换光环提示，只识别提示文字所在的小块区域
-            if self.operator.ocr_match("替换", from_x=0.38, from_y=0.43, to_x=0.65, to_y=0.53):
+            if self.operator.ocr_match(
+                "替换", from_x=0.38, from_y=0.43, to_x=0.65, to_y=0.53
+            ):
                 # 该角色已有主角效果：关闭替换提示，换下一个角色重试
                 logger.warning(f"角色 {character.name} 已有主角效果，换下一个角色重试")
                 self.operator.press_key("esc")
@@ -1495,15 +1667,17 @@ class CurrencyWars(Executable):
 
     def handle_apprentice_selection(self) -> bool:
         """处理「从师」节点的逻辑（候选为角色卡牌，名字在同一行）"""
-        return self._handle_selection_event((0.24, 0.31, 0.85, 0.37),
-                                            self.strategy_special_events.get("从师", ""))
+        return self._handle_selection_event(
+            (0.24, 0.31, 0.85, 0.37), self.strategy_special_events.get("从师", "")
+        )
 
     def handle_machine_master(self) -> bool:
         """处理「机心巧匠」节点的逻辑"""
         # 强化效果卡牌标题较靠上（约 0.30），OCR 区域需上移才不影响识别；
         # 下界保持在 0.38 以内以避开卡牌下方的「详情」按钮
-        return self._handle_selection_event((0.24, 0.30, 0.86, 0.38),
-                                            self.strategy_special_events.get("机心巧匠", ""))
+        return self._handle_selection_event(
+            (0.24, 0.30, 0.86, 0.38), self.strategy_special_events.get("机心巧匠", "")
+        )
 
     def shopping(self):
         def scan_characters_in_store() -> list[Character] | None:
@@ -1521,7 +1695,7 @@ class CurrencyWars(Executable):
                     continue
                 if name.isdecimal():  # 跳过价格识别结果
                     continue
-                if '备' in name:  # 备战席已满
+                if "备" in name:  # 备战席已满
                     return None
                 char = Characters.get_character(name)
                 if char is not None:
@@ -1584,13 +1758,17 @@ class CurrencyWars(Executable):
             if not self.is_overclock:
                 # 最小保留数校验：当前金币 < 最小保留数 → 直接退出
                 if coins < self.min_coins:
-                    logger.info(f"当前金币 {coins} 小于最低保留数量 {self.min_coins}，退出购物循环")
+                    logger.info(
+                        f"当前金币 {coins} 小于最低保留数量 {self.min_coins}，退出购物循环"
+                    )
                     break
-                
+
             # 等级大于3且小于最低等级：升级
             if 3 < level < self.min_level:
-                logger.info(f"等级{level}大于3且小于最低等级{self.min_level}，执行升级操作")
-                self.operator.press_key('f')
+                logger.info(
+                    f"等级{level}大于3且小于最低等级{self.min_level}，执行升级操作"
+                )
+                self.operator.press_key("f")
                 self.operator.sleep(0.5)
                 continue
 
@@ -1600,13 +1778,15 @@ class CurrencyWars(Executable):
                 purchased = purchase_target_character(cs)
 
             # 执行刷新（仅当预判后金币足够时才会走到这里）
-            self.operator.press_key('d')
+            self.operator.press_key("d")
             self.operator.sleep(0.5)
 
             # 6. 等级<中级等级且未购买：升级（原有逻辑）
             if level < self.mid_level and not purchased:
-                logger.info(f"等级{level}<中级等级{self.mid_level}且未购买角色，执行升级操作")
-                self.operator.press_key('f')
+                logger.info(
+                    f"等级{level}<中级等级{self.mid_level}且未购买角色，执行升级操作"
+                )
+                self.operator.press_key("f")
                 self.operator.sleep(0.5)
 
         # 关闭商店
@@ -1636,7 +1816,7 @@ class CurrencyWars(Executable):
         level = self.operator.ocr(from_x=0.05, from_y=0.815, to_x=0.3, to_y=0.87)
         try:
             if level:
-                return int(level[0][1].split('.')[1])
+                return int(level[0][1].split(".")[1])
             else:
                 return self.max_team_size
         except (ValueError, IndexError):
@@ -1673,7 +1853,9 @@ class CurrencyWars(Executable):
             if path == default_path:
                 raise RuntimeError(f"默认攻略文件不可用：{default_path}（{e}）") from e
             logger.error(f"加载攻略失败，回退到默认攻略：{path}（{e}）")
-            logger.warning("攻略可能已被删除（例如升级后自定义攻略未迁移），请在配置中重新选择或重新导入。")
+            logger.warning(
+                "攻略可能已被删除（例如升级后自定义攻略未迁移），请在配置中重新选择或重新导入。"
+            )
             with open(default_path, "r", encoding="utf-8") as f:
                 strategy_data = json.load(f)
         strategy_title = strategy_data.get("title", "")
@@ -1693,7 +1875,9 @@ class CurrencyWars(Executable):
             if c is None:
                 logger.warning(f"攻略角色不存在，跳过：{cn}")
                 continue
-            c.priority = 99 - i  # 确保攻略中的前台角色优先级都大于其他角色，同时有所差别
+            c.priority = (
+                99 - i
+            )  # 确保攻略中的前台角色优先级都大于其他角色，同时有所差别
             c.position = Positioning.OnField
             on_field_names.add(c.name)
             self.strategy_characters[c.name] = strategy_on_field[cn]
@@ -1766,7 +1950,7 @@ class CurrencyWars(Executable):
         return self._place_to_target(
             character_in_hand,
             target_characters=self.on_field_character,
-            area_type="前台"
+            area_type="前台",
         )
 
     def place_off_field_character(self, character_in_hand: int) -> bool:
@@ -1774,7 +1958,7 @@ class CurrencyWars(Executable):
         return self._place_to_target(
             character_in_hand,
             target_characters=self.off_field_character,
-            area_type="后台"
+            area_type="后台",
         )
 
     def ensure_on_field_not_empty(self) -> bool:
@@ -1791,11 +1975,13 @@ class CurrencyWars(Executable):
         for off_index, char in enumerate(self.off_field_character):
             if char is None:
                 continue
-            logger.info(f"前台为空，提升后台角色 {char.name} (off_field[{off_index}]) 到前台 on_field[0]")
+            logger.info(
+                f"前台为空，提升后台角色 {char.name} (off_field[{off_index}]) 到前台 on_field[0]"
+            )
             return self.swap_character_between_areas(
-                source_area_type='off_field',
+                source_area_type="off_field",
                 source_index=off_index,
-                target_area_type='on_field',
+                target_area_type="on_field",
                 target_index=0,
             )
 
@@ -1803,17 +1989,19 @@ class CurrencyWars(Executable):
         return False
 
     def _place_to_target(
-            self,
-            character_in_hand: int,
-            target_characters: list[Character | None],
-            area_type: str
+        self,
+        character_in_hand: int,
+        target_characters: list[Character | None],
+        area_type: str,
     ) -> bool:
         """通用放置逻辑：适配前台/后台角色，处理空位放置和满员替换"""
         full_team = self.current_team_size >= self.max_team_size
 
         # 1. 基础有效性检查
         if not (0 <= character_in_hand < len(self.in_hand_character)):
-            logger.error(f"无效的备战席索引：{character_in_hand}（范围：0~{len(self.in_hand_character) - 1}）")
+            logger.error(
+                f"无效的备战席索引：{character_in_hand}（范围：0~{len(self.in_hand_character) - 1}）"
+            )
             return False
 
         character = self.in_hand_character[character_in_hand]
@@ -1822,7 +2010,7 @@ class CurrencyWars(Executable):
             return False
 
         # 确定目标区域类型
-        target_area_type = 'on_field' if area_type == "前台" else 'off_field'
+        target_area_type = "on_field" if area_type == "前台" else "off_field"
 
         # 2. 队伍不满时：优先填充空位（前台角色优先占名额）
         if not full_team:
@@ -1830,14 +2018,15 @@ class CurrencyWars(Executable):
                 if existing_char is None:
                     # 使用通用对换方法实现放置
                     success = self.swap_character_between_areas(
-                        source_area_type='in_hand',
+                        source_area_type="in_hand",
                         source_index=character_in_hand,
                         target_area_type=target_area_type,
-                        target_index=index
+                        target_index=index,
                     )
                     if success:
                         logger.info(
-                            f"角色 {character.name} 放置到{area_type}索引 {index}（空位）")
+                            f"角色 {character.name} 放置到{area_type}索引 {index}（空位）"
+                        )
                     return success
             logger.info(f"{area_type}无空位可放置")
 
@@ -1862,10 +2051,10 @@ class CurrencyWars(Executable):
                 return False
             # 使用通用对换方法实现替换
             success = self.swap_character_between_areas(
-                source_area_type='in_hand',
+                source_area_type="in_hand",
                 source_index=character_in_hand,
                 target_area_type=target_area_type,
-                target_index=min_priority_index
+                target_index=min_priority_index,
             )
             if success:
                 logger.info(
@@ -1878,11 +2067,11 @@ class CurrencyWars(Executable):
         return False
 
     def swap_character_between_areas(
-            self,
-            source_area_type: str,
-            source_index: int,
-            target_area_type: str,
-            target_index: int
+        self,
+        source_area_type: str,
+        source_index: int,
+        target_area_type: str,
+        target_index: int,
     ) -> bool:
         """
         通用方法：将两个任意区域的任意位置的内容进行对换
@@ -1895,14 +2084,16 @@ class CurrencyWars(Executable):
         """
         # 区域映射：区域类型 -> (角色列表, 坐标列表, 区域名称)
         area_mapping = {
-            'on_field': (self.on_field_character, self.on_field_area, "前台"),
-            'off_field': (self.off_field_character, self.off_field_area, "后台"),
-            'in_hand': (self.in_hand_character, self.in_hand_area, "备战席")
+            "on_field": (self.on_field_character, self.on_field_area, "前台"),
+            "off_field": (self.off_field_character, self.off_field_area, "后台"),
+            "in_hand": (self.in_hand_character, self.in_hand_area, "备战席"),
         }
 
         # 验证区域类型
         if source_area_type not in area_mapping or target_area_type not in area_mapping:
-            logger.error(f"无效的区域类型: source={source_area_type}, target={target_area_type}")
+            logger.error(
+                f"无效的区域类型: source={source_area_type}, target={target_area_type}"
+            )
             return False
 
         # 获取源区域信息
@@ -1912,10 +2103,14 @@ class CurrencyWars(Executable):
 
         # 验证索引范围
         if not (0 <= source_index < len(source_coords)):
-            logger.error(f"源区域索引超出范围: {source_index} (0~{len(source_coords) - 1})")
+            logger.error(
+                f"源区域索引超出范围: {source_index} (0~{len(source_coords) - 1})"
+            )
             return False
         if not (0 <= target_index < len(target_coords)):
-            logger.error(f"目标区域索引超出范围: {target_index} (0~{len(target_coords) - 1})")
+            logger.error(
+                f"目标区域索引超出范围: {target_index} (0~{len(target_coords) - 1})"
+            )
             return False
 
         # 获取源和目标角色
@@ -1923,7 +2118,9 @@ class CurrencyWars(Executable):
         target_char = target_chars[target_index]
 
         # 记录操作前的状态
-        logger.info(f"开始对换操作: {source_name}[{source_index}] <-> {target_name}[{target_index}]")
+        logger.info(
+            f"开始对换操作: {source_name}[{source_index}] <-> {target_name}[{target_index}]"
+        )
         logger.info(f"源角色: {source_char.name if source_char else 'None'}")
         logger.info(f"目标角色: {target_char.name if target_char else 'None'}")
 
@@ -1932,24 +2129,37 @@ class CurrencyWars(Executable):
         target_coord = target_coords[target_index]
 
         # 执行拖拽
-        self.operator.drag_to(source_coord[0], source_coord[1], target_coord[0], target_coord[1], trace=False)
+        self.operator.drag_to(
+            source_coord[0],
+            source_coord[1],
+            target_coord[0],
+            target_coord[1],
+            trace=False,
+        )
         self.operator.sleep(0.5)  # 等待操作完成
-        if self.operator.locate(CWIMG.CANNOT_BE_FIELDED, from_x=0.25, from_y=0.25, to_x=0.75, to_y=0.75):
+        if self.operator.locate(
+            CWIMG.CANNOT_BE_FIELDED, from_x=0.25, from_y=0.25, to_x=0.75, to_y=0.75
+        ):
             logger.warning("对换操作失败：目标位置无法放置该角色")
             self.operator.sleep(1)
             self.operator.click_point(0.5, 0.5, after_sleep=1)  # 点击空白处关闭提示.
             return False
 
         # 交换角色列表中的内容
-        source_chars[source_index], target_chars[target_index] = target_chars[target_index], source_chars[source_index]
+        source_chars[source_index], target_chars[target_index] = (
+            target_chars[target_index],
+            source_chars[source_index],
+        )
 
         # 更新角色的放置状态
         if source_char:
-            source_char.is_placed = (target_area_type != 'in_hand')
+            source_char.is_placed = target_area_type != "in_hand"
         if target_char:
-            target_char.is_placed = (source_area_type != 'in_hand')
+            target_char.is_placed = source_area_type != "in_hand"
 
-        logger.info(f"对换操作完成: {source_name}[{source_index}] <-> {target_name}[{target_index}]")
+        logger.info(
+            f"对换操作完成: {source_name}[{source_index}] <-> {target_name}[{target_index}]"
+        )
         return True
 
     def sort_characters_by_priority(self, area_type: str) -> bool:
@@ -1960,12 +2170,14 @@ class CurrencyWars(Executable):
         :return: 排序操作是否成功
         """
         # 验证区域类型
-        if area_type not in ['on_field', 'off_field']:
-            logger.error(f"无效的区域类型: {area_type}，只支持 'on_field' 或 'off_field'")
+        if area_type not in ["on_field", "off_field"]:
+            logger.error(
+                f"无效的区域类型: {area_type}，只支持 'on_field' 或 'off_field'"
+            )
             return False
 
         # 获取区域信息
-        if area_type == 'on_field':
+        if area_type == "on_field":
             characters = self.on_field_character
             area_name = "前台"
         else:  # off_field
@@ -1978,25 +2190,27 @@ class CurrencyWars(Executable):
         char_info_list = []
         for i, char in enumerate(characters):
             if char is not None:
-                char_info_list.append({
-                    'character': char,
-                    'index': i,
-                    'priority': char.priority
-                })
+                char_info_list.append(
+                    {"character": char, "index": i, "priority": char.priority}
+                )
             else:
-                char_info_list.append({
-                    'character': None,
-                    'index': i,
-                    'priority': -1  # 空位置优先级设为-1，排在最后
-                })
+                char_info_list.append(
+                    {
+                        "character": None,
+                        "index": i,
+                        "priority": -1,  # 空位置优先级设为-1，排在最后
+                    }
+                )
 
         # 按优先级降序排序（高优先级在前）
-        sorted_char_info = sorted(char_info_list, key=lambda x: x['priority'], reverse=True)
+        sorted_char_info = sorted(
+            char_info_list, key=lambda x: x["priority"], reverse=True
+        )
 
         # 执行排序交换
         success_count = 0
         for target_pos, target_info in enumerate(sorted_char_info):
-            current_pos = target_info['index']
+            current_pos = target_info["index"]
 
             # 如果已经在正确位置，跳过
             if current_pos == target_pos:
@@ -2005,31 +2219,34 @@ class CurrencyWars(Executable):
             # 找到目标位置当前的角色信息
             target_current_info: dict[str, Any] | None = None
             for info in char_info_list:
-                if info['index'] == target_pos:
+                if info["index"] == target_pos:
                     target_current_info = info
                     break
 
             # 如果目标位置为空或优先级较低，执行交换
-            if (target_current_info is None or
-                    target_current_info['character'] is None or
-                    target_current_info['priority'] <= target_info['priority']):
-
+            if (
+                target_current_info is None
+                or target_current_info["character"] is None
+                or target_current_info["priority"] <= target_info["priority"]
+            ):
                 # 执行交换
                 if self.swap_character_between_areas(
-                        source_area_type=area_type,
-                        source_index=current_pos,
-                        target_area_type=area_type,
-                        target_index=target_pos
+                    source_area_type=area_type,
+                    source_index=current_pos,
+                    target_area_type=area_type,
+                    target_index=target_pos,
                 ):
                     success_count += 1
-                    logger.info(f"{area_name}区域位置交换: [{current_pos}] <-> [{target_pos}]")
+                    logger.info(
+                        f"{area_name}区域位置交换: [{current_pos}] <-> [{target_pos}]"
+                    )
 
                     # 更新char_info_list中的索引信息
                     for info in char_info_list:
-                        if info['index'] == current_pos:
-                            info['index'] = target_pos
-                        elif info['index'] == target_pos:
-                            info['index'] = current_pos
+                        if info["index"] == current_pos:
+                            info["index"] = target_pos
+                        elif info["index"] == target_pos:
+                            info["index"] = current_pos
 
         logger.info(f"{area_name}区域优先级排序完成，成功交换 {success_count} 次")
         return success_count > 0
@@ -2042,8 +2259,8 @@ class CurrencyWars(Executable):
         """
         logger.info("开始对所有区域进行优先级排序")
 
-        field_success = self.sort_characters_by_priority('on_field')
-        offfield_success = self.sort_characters_by_priority('off_field')
+        field_success = self.sort_characters_by_priority("on_field")
+        offfield_success = self.sort_characters_by_priority("off_field")
 
         overall_success = field_success or offfield_success
 

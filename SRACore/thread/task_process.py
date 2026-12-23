@@ -49,13 +49,17 @@ class TaskManager(Runner):
         self._reset_info("run")
         return self.start_and_wait(self.run, *args)
 
-    def run_task_in_thread(self, task: int | str, config_name: str | None = None) -> bool:
+    def run_task_in_thread(
+        self, task: int | str, config_name: str | None = None
+    ) -> bool:
         """在线程中运行单个任务（非阻塞）"""
         self._reset_info("single")
         self._set_unit(str(task))
         return self.start_thread(self.run_task, task, config_name)
 
-    def run_task_and_wait(self, task: int | str, config_name: str | None = None) -> bool:
+    def run_task_and_wait(
+        self, task: int | str, config_name: str | None = None
+    ) -> bool:
         """启动单个任务并阻塞当前调用者，直到执行完成。"""
         self._reset_info("single")
         self._set_unit(str(task))
@@ -74,7 +78,7 @@ class TaskManager(Runner):
         self._recovery.reset()
         self._reset_info("run")
 
-        if len(args)==0:
+        if len(args) == 0:
             # 不指定配置时，加载缓存中的全部配置名称
             config_list = load_cache().get("ConfigNames", [])
         else:
@@ -98,7 +102,7 @@ class TaskManager(Runner):
                 tasks_to_run = self.get_tasks(config_name)
                 if tasks_to_run:
                     last_operator = tasks_to_run[0].operator
-                logger.debug(f'tasks_to_run: {tasks_to_run}')
+                logger.debug(f"tasks_to_run: {tasks_to_run}")
                 if not tasks_to_run:
                     logger.warning(Resources.task_noSelectedTasks(config_name))
                     continue
@@ -108,7 +112,7 @@ class TaskManager(Runner):
                 for ti, task in enumerate(tasks_to_run):
                     try:
                         # 运行任务，如果返回 False 表示任务失败
-                        logger.debug('running task: ' + str(task))
+                        logger.debug("running task: " + str(task))
                         self._set_unit(str(task))
                         self._set_progress(ti, len(tasks_to_run))
                         # 任务开始
@@ -154,7 +158,10 @@ class TaskManager(Runner):
                             return False
                         # 重试时需要确保游戏已启动
                         # 如果任务列表中没有 StartGameTask，则先执行它
-                        if not any(t.__class__.__name__ == 'StartGameTask' for t in tasks_to_run):
+                        if not any(
+                            t.__class__.__name__ == "StartGameTask"
+                            for t in tasks_to_run
+                        ):
                             logger.info("重试时需要启动游戏，自动执行启动游戏任务")
                             start_game_task = self._create_start_game_task(config_name)
                             if start_game_task:
@@ -189,7 +196,7 @@ class TaskManager(Runner):
             self.settings.settings.Notification,
             Resources.task_notificationTitle,
             Resources.task_notificationMessage,
-            image=screenshot
+            image=screenshot,
         )
         return True
 
@@ -199,8 +206,9 @@ class TaskManager(Runner):
         if config is None:
             return None
         try:
-            optype = OperatorType.Browser if self.settings.settings.General.isCloudGameEnabled else OperatorType.Local
-            operator = OperatorFactory.get_operator(optype, self.settings.settings, self.stop_event)
+            operator = OperatorFactory.for_settings(
+                self.settings.settings, self.stop_event
+            )
             self._last_operator = operator
             # StartGameTask 是第一个任务（index=0）
             if len(self.task_list) > 0:
@@ -229,19 +237,20 @@ class TaskManager(Runner):
         print_config = config.to_dict()
         print_config["startGame"]["password"] = "******"
         print_config["startGame"]["username"] = "******"
-        logger.debug('config: ' + str(print_config))
+        logger.debug("config: " + str(print_config))
         # 从配置中读取任务选择列表（如 [True, False, True]）
-        task_select = [config.StartGame.isEnabled,
-                       config.TrailblazePower.isEnabled,
-                       config.ReceiveRewards.isEnabled,
-                       config.CosmicStrife.isEnabled,
-                       config.MissionAccomplished.isEnabled]
-        logger.debug('task_select: ' + str(task_select))
+        task_select = [
+            config.StartGame.isEnabled,
+            config.TrailblazePower.isEnabled,
+            config.ReceiveRewards.isEnabled,
+            config.CosmicStrife.isEnabled,
+            config.MissionAccomplished.isEnabled,
+        ]
+        logger.debug("task_select: " + str(task_select))
         if not task_select:
             return []
         tasks = []
-        optype = OperatorType.Browser if self.settings.settings.General.isCloudGameEnabled else OperatorType.Local
-        operator = OperatorFactory.get_operator(optype, self.settings.settings, self.stop_event)
+        operator = OperatorFactory.for_settings(self.settings.settings, self.stop_event)
         self._last_operator = operator
 
         # 遍历 task_select，根据选择状态实例化对应任务
@@ -285,7 +294,7 @@ class TaskManager(Runner):
             return False
         self.stop_event.clear()
         try:
-            logger.debug('running task: ' + str(task_instance.__class__.__name__))
+            logger.debug("running task: " + str(task_instance.__class__.__name__))
             # 单次运行：开始通知
             task_instance.on_start()
             # 运行任务
@@ -330,7 +339,9 @@ class TaskManager(Runner):
                 task_class = task_registry.get_task_class(task)
             except KeyError:
                 try:
-                    task_class = importlib.import_module(f"tasks.{task}").__getattribute__(task)
+                    task_class = importlib.import_module(
+                        f"tasks.{task}"
+                    ).__getattribute__(task)
                 except (ModuleNotFoundError, AttributeError):
                     task_class = None
         if task_class is None:
@@ -343,12 +354,15 @@ class TaskManager(Runner):
             print_config = config.to_dict()
             print_config["startGame"]["password"] = "******"
             print_config["startGame"]["username"] = "******"
-            logger.debug('config: ' + str(print_config))
+            logger.debug("config: " + str(print_config))
             # 实例化任务类
-            optype = OperatorType.Browser if self.settings.settings.General.isCloudGameEnabled else OperatorType.Local
-            operator = OperatorFactory.get_operator(optype, self.settings.settings, self.stop_event)
+            operator = OperatorFactory.for_settings(
+                self.settings.settings, self.stop_event
+            )
             self._last_operator = operator
             return task_class(operator, config)
         except Exception as e:
-            logger.error(Resources.task_instantiateFailed(task, f'{e.__class__.__name__}: {e}'))
+            logger.error(
+                Resources.task_instantiateFailed(task, f"{e.__class__.__name__}: {e}")
+            )
             return None
