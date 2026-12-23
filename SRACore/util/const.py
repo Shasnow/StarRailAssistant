@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 # 基础的常量定义
-VERSION = "2.29.0-beta.1"  # 版本号
+VERSION = "2.29.0-beta.1"  # 版本号，此字段由脚本统一管理，不要手动修改
 CORE = f"{VERSION} on {sys.platform}"  # 核心版本信息
 
 AppRootDir = Path(__file__).parent.parent.parent.absolute()

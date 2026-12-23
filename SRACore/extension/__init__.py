@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from SRACore.localization import Resources
 from SRACore.models.app_settings import AppSettings
 from SRACore.notification import try_send_notification
-from SRACore.operators.factory import OperatorFactory, OperatorType
+from SRACore.operators.factory import OperatorFactory
 from SRACore.task import Executable, TaskRegistry, task_registry
 from SRACore.thread.runner import Runner
 from SRACore.util.const import AppDataDir, ConfigsDir
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from SRACore.services.setting_service import SettingsService
     from SRACore.operators.ioperator import IOperator
 
-T = TypeVar("T", bound=BaseModel | None)
+T = TypeVar('T', bound=BaseModel | None)
 
 
 class BaseExtension(Executable, Generic[T], ABC):
@@ -54,32 +54,20 @@ class BaseExtension(Executable, Generic[T], ABC):
     """
 
     config: T
-    operator: "IOperator"
+    operator: 'IOperator'
     settings: AppSettings
-    event_listener: "KeyboardListener | None" = None
+    event_listener: 'KeyboardListener | None' = None
 
     @overload
-    def __init__(
-        self,
-        operator: "IOperator",
-        config: T,
-        event_listener: "KeyboardListener | None" = None,
-    ) -> None: ...
+    def __init__(self, operator: 'IOperator', config: T,
+                 event_listener: 'KeyboardListener | None' = None) -> None: ...
 
     @overload
-    def __init__(
-        self: "BaseExtension[None]",
-        operator: "IOperator",
-        *,
-        event_listener: "KeyboardListener | None" = None,
-    ) -> None: ...
+    def __init__(self: 'BaseExtension[None]', operator: 'IOperator', *,
+                 event_listener: 'KeyboardListener | None' = None) -> None: ...
 
-    def __init__(
-        self,
-        operator: "IOperator",
-        config: Any = None,
-        event_listener: "KeyboardListener | None" = None,
-    ) -> None:
+    def __init__(self, operator: 'IOperator', config: Any = None,
+                 event_listener: 'KeyboardListener | None' = None) -> None:
         super().__init__(operator)
         self.config = config
         self.event_listener = event_listener
@@ -126,7 +114,7 @@ class BaseExtension(Executable, Generic[T], ABC):
             Resources.task_notificationTitle,
             message,
             result=result,
-            image=image,
+            image=image
         )
 
     def __str__(self):
@@ -139,7 +127,6 @@ class BaseExtension(Executable, Generic[T], ABC):
 @dataclass
 class ExtensionEntry:
     """注册表中单个扩展的完整元数据。"""
-
     extension_cls: type[BaseExtension[Any]]
     config_cls: type[BaseModel] | None = None
     name: str = ""
@@ -155,28 +142,16 @@ class ExtensionRegistry:
     def __init__(self):
         self._storage: dict[str, ExtensionEntry] = {}
 
-    def register(
-        self,
-        identifier: str,
-        extension_cls: type[BaseExtension[Any]],
-        config_cls: type[BaseModel] | None = None,
-        *,
-        name: str = "",
-        description: str = "",
-        is_background: bool = False,
-        package_dir: Path | None = None,
-        executable: bool = True,
-    ) -> None:
+    def register(self, identifier: str, extension_cls: type[BaseExtension[Any]],
+                 config_cls: type[BaseModel] | None = None, *, name: str = "", description: str = "",
+                 is_background: bool = False, package_dir: Path | None = None,
+                 executable: bool = True) -> None:
         if identifier in self._storage:
             raise KeyError(f"Extension '{identifier}' already exists")
         self._storage[identifier] = ExtensionEntry(
-            extension_cls=extension_cls,
-            config_cls=config_cls,
-            name=name,
-            description=description,
-            is_background=is_background,
-            package_dir=package_dir,
-            executable=executable,
+            extension_cls=extension_cls, config_cls=config_cls,
+            name=name, description=description, is_background=is_background,
+            package_dir=package_dir, executable=executable,
         )
 
     def get(self, identifier: str) -> ExtensionEntry:
@@ -204,16 +179,11 @@ class ExtensionRegistry:
         return self.get(identifier).executable
 
     def get_background_ids(self) -> list[str]:
-        return [
-            ext_id for ext_id, entry in self._storage.items() if entry.is_background
-        ]
+        return [ext_id for ext_id, entry in self._storage.items() if entry.is_background]
 
     def get_all_config_classes(self) -> dict[str, type[BaseModel]]:
-        return {
-            ext_id: entry.config_cls
-            for ext_id, entry in self._storage.items()
-            if entry.config_cls is not None
-        }
+        return {ext_id: entry.config_cls for ext_id, entry in self._storage.items()
+                if entry.config_cls is not None}
 
     def get_all_extension_classes(self) -> dict[str, type[BaseExtension[Any]]]:
         return {ext_id: entry.extension_cls for ext_id, entry in self._storage.items()}
@@ -320,10 +290,10 @@ def _import_extension_module(module_name: str, package_dir: Path) -> None:
 
 
 def _get_extension_dependencies(
-    package: str,
-    package_path: Path,
-    module_names: set[str],
-    current_module: str,
+        package: str,
+        package_path: Path,
+        module_names: set[str],
+        current_module: str,
 ) -> set[str]:
     """Return newly loaded modules that belong to the extension package."""
     package_root = package_path.resolve()
@@ -426,18 +396,16 @@ def _import_extension_modules(package: str, *, reload_existing: bool) -> None:
             else:
                 _import_extension_module(module_name, package_dir)
             _extension_dependencies[module_name] = (
-                known_dependencies
-                | _get_extension_dependencies(
-                    package,
-                    pkg_path,
-                    set(sys.modules) - modules_before,
-                    module_name,
-                )
+                    known_dependencies
+                    | _get_extension_dependencies(
+                package,
+                pkg_path,
+                set(sys.modules) - modules_before,
+                module_name,
             )
-            logger.debug(
-                f"Extension '{entry.name}' imported, dependencies: "
-                f"{_extension_dependencies[module_name]}"
             )
+            logger.debug(f"Extension '{entry.name}' imported, dependencies: "
+                         f"{_extension_dependencies[module_name]}")
         except Exception as e:
             action = "reload" if existing is not None and reload_existing else "import"
             logger.exception(f"Failed to {action} extension '{entry.name}': {e}")
@@ -453,10 +421,8 @@ def load_extensions(package: str = "extensions") -> None:
         package: 扩展所在目录名，默认为 ``"extensions"``。
     """
     _import_extension_modules(package, reload_existing=False)
-    logger.info(
-        f"Loaded {len(extension_registry.get_ids())} extension(s): "
-        f"{extension_registry.get_ids()}"
-    )
+    logger.info(f"Loaded {len(extension_registry.get_ids())} extension(s): "
+                f"{extension_registry.get_ids()}")
 
 
 def reload_extensions(package: str = "extensions") -> tuple[set[str], set[str]]:
@@ -477,11 +443,9 @@ def reload_extensions(package: str = "extensions") -> tuple[set[str], set[str]]:
     _import_extension_modules(package, reload_existing=True)
     after = set(extension_registry.get_ids())
     added, removed = sorted(after - before), sorted(before - after)
-    logger.info(
-        f"Reloaded {len(after)} extension(s): {sorted(after)}"
-        + (f", added: {added}" if added else "")
-        + (f", removed: {removed}" if removed else "")
-    )
+    logger.info(f"Reloaded {len(after)} extension(s): {sorted(after)}"
+                + (f", added: {added}" if added else "")
+                + (f", removed: {removed}" if removed else ""))
     return before, after
 
 
@@ -515,47 +479,26 @@ def _resolve_package_dir(cls: type) -> Path | None:
 
 
 @overload
-def extension(
-    _cls: _ExtCls,
-    /,
-    *,
-    identifier: str | None = None,
-    extension_id: str | None = None,
-    name: str | None = None,
-    description: str | None = None,
-    background: bool = False,
-    registry: ExtensionRegistry | None = None,
-    executable: bool = True,
-) -> _ExtCls: ...
+def extension(_cls: _ExtCls, /, *, identifier: str | None = None,
+              extension_id: str | None = None,
+              name: str | None = None, description: str | None = None,
+              background: bool = False, registry: ExtensionRegistry | None = None,
+              executable: bool = True) -> _ExtCls: ...
 
 
 @overload
-def extension(
-    _cls: None = None,
-    /,
-    *,
-    identifier: str | None = None,
-    extension_id: str | None = None,
-    name: str | None = None,
-    description: str | None = None,
-    background: bool = False,
-    registry: ExtensionRegistry | None = None,
-    executable: bool = True,
-) -> Callable[[_ExtCls], _ExtCls]: ...
+def extension(_cls: None = None, /, *, identifier: str | None = None,
+              extension_id: str | None = None,
+              name: str | None = None, description: str | None = None,
+              background: bool = False, registry: ExtensionRegistry | None = None,
+              executable: bool = True) -> Callable[[_ExtCls], _ExtCls]: ...
 
 
-def extension(
-    _cls: _ExtCls | None = None,
-    /,
-    *,
-    identifier: str | None = None,
-    extension_id: str | None = None,
-    name: str | None = None,
-    description: str | None = None,
-    background: bool = False,
-    registry: ExtensionRegistry | None = None,
-    executable: bool = True,
-) -> _ExtCls | Callable[[_ExtCls], _ExtCls]:
+def extension(_cls: _ExtCls | None = None, /, *, identifier: str | None = None,
+              extension_id: str | None = None,
+              name: str | None = None, description: str | None = None,
+              background: bool = False, registry: ExtensionRegistry | None = None,
+              executable: bool = True) -> _ExtCls | Callable[[_ExtCls], _ExtCls]:
     """扩展注册装饰器，将扩展类及其配置模型注册到注册表中。
 
     配置模型通过泛型参数声明::
@@ -584,8 +527,8 @@ def extension(
 
     def _resolve_config(cls: type[BaseExtension]) -> type[BaseModel] | None:
         """从泛型基类 ``BaseExtension[Config]`` 中提取配置类，无泛型参数则返回 None。"""
-        for base in getattr(cls, "__orig_bases__", []):
-            origin: type | None = getattr(base, "__origin__", None)
+        for base in getattr(cls, '__orig_bases__', []):
+            origin: type | None = getattr(base, '__origin__', None)
             if origin is None or not issubclass(origin, BaseExtension):
                 continue
             args = get_args(base)
@@ -597,32 +540,17 @@ def extension(
         if not issubclass(cls, BaseExtension):
             raise TypeError(f"Extension {cls.__name__} must inherit from BaseExtension")
         resolved_config = _resolve_config(cls)
-        _id = (
-            identifier
-            if identifier is not None
-            else cls.__name__.removesuffix("Extension")
-        )
+        _id = identifier if identifier is not None else cls.__name__.removesuffix("Extension")
         _name = name or cls.__name__
-        _desc = description or (
-            cls.__doc__.strip().splitlines()[0] if cls.__doc__ else ""
-        )
-        reg.register(
-            _id,
-            cls,
-            resolved_config,
-            name=_name,
-            description=_desc,
-            is_background=background,
-            package_dir=_resolve_package_dir(cls),
-            executable=executable,
-        )
+        _desc = description or (cls.__doc__.strip().splitlines()[0] if cls.__doc__ else "")
+        reg.register(_id, cls, resolved_config, name=_name, description=_desc,
+                     is_background=background, package_dir=_resolve_package_dir(cls),
+                     executable=executable)
         if executable and cls.run is BaseExtension.run:
             logger.warning(f"Extension '{_id}' 标记为可执行但没有重写 run()")
         _config_name = resolved_config.__name__ if resolved_config else "None"
-        logger.debug(
-            f"Registered extension: {_id} -> {cls.__name__} "
-            f"(config={_config_name}, background={background}, executable={executable})"
-        )
+        logger.debug(f"Registered extension: {_id} -> {cls.__name__} "
+                     f"(config={_config_name}, background={background}, executable={executable})")
         return cls
 
     if _cls is None:
@@ -644,9 +572,7 @@ class ExtensionConfigManager:
         self._extension_config_changed_callback: Callable[[str], None] | None = None
         self.load()
 
-    def set_extension_config_changed_callback(
-        self, callback: Callable[[str], None]
-    ) -> None:
+    def set_extension_config_changed_callback(self, callback: Callable[[str], None]) -> None:
         """设置扩展配置变更回调函数，当某个扩展的配置被修改时调用。
 
         Args:
@@ -659,10 +585,10 @@ class ExtensionConfigManager:
             if name is None:
                 self.path = self.DEFAULT_PATH
             elif ".json" in name:
-                self.path = name.replace('"', "")
+                self.path = name.replace('\"', '')
             else:
-                self.path = ConfigsDir / f"{name}.json"
-            with open(self.path, "r", encoding="utf-8") as f:
+                self.path = ConfigsDir / f'{name}.json'
+            with open(self.path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             self.name = data.get("name", name or "extensions")
             for ext_id, value in data.items():
@@ -694,7 +620,7 @@ class ExtensionConfigManager:
         data: dict[str, Any] = {"name": self.name, "version": self.version}
         for ext_id, model in self._configs.items():
             data[ext_id] = model.model_dump(by_alias=True)
-        with open(self.path, "w", encoding="utf-8") as f:
+        with open(self.path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
 
     def refresh(self) -> None:
@@ -707,19 +633,14 @@ class ExtensionConfigManager:
         直接操作底层字典，不触发单个扩展的配置变更回调。
         """
         for ext_id in list(self._configs.keys()):
-            config_cls = (
-                self._registry.get_config_class(ext_id)
-                if self._registry.has_id(ext_id)
-                else None
-            )
+            config_cls = self._registry.get_config_class(ext_id) if self._registry.has_id(ext_id) else None
             if config_cls is None:
                 self._configs.pop(ext_id, None)
                 continue
             old = self._configs[ext_id]
             if not isinstance(old, config_cls):
                 self._configs[ext_id] = config_cls.model_validate(
-                    old.model_dump(by_alias=True), by_alias=True
-                )
+                    old.model_dump(by_alias=True), by_alias=True)
 
         for ext_id in self._registry.get_ids():
             if ext_id in self._configs:
@@ -748,9 +669,8 @@ class ExtensionConfigManager:
         return list(self._configs.keys())
 
 
-def run_task_hooks(
-    config_manager: ExtensionConfigManager, registry: ExtensionRegistry | None = None
-) -> None:
+def run_task_hooks(config_manager: ExtensionConfigManager,
+                   registry: ExtensionRegistry | None = None) -> None:
     """对所有已注册扩展执行 ``on_tasks_registered``。
 
     扩展可在任务（重新）注册后读取/包装任务类；单个扩展的钩子失败只记录日志，
@@ -781,13 +701,10 @@ class ExtensionRunner(Runner):
         runner.run_in_thread("MyExtension")        # 运行单个扩展（后台线程）
     """
 
-    def __init__(
-        self,
-        config_manager: ExtensionConfigManager,
-        settings: "SettingsService",
-        registry: ExtensionRegistry | None = None,
-        event_listener: "KeyboardListener | None" = None,
-    ):
+    def __init__(self, config_manager: ExtensionConfigManager,
+                 settings: 'SettingsService',
+                 registry: ExtensionRegistry | None = None,
+                 event_listener: 'KeyboardListener | None' = None):
         super().__init__()
         self._config_manager = config_manager
         self._settings = settings
@@ -798,9 +715,7 @@ class ExtensionRunner(Runner):
         self._background_stop_event = threading.Event()
         # 最近一次创建的扩展 operator，供运行结束后统一释放其资源
         self._last_operator = None
-        self._config_manager.set_extension_config_changed_callback(
-            self.reload_extension
-        )
+        self._config_manager.set_extension_config_changed_callback(self.reload_extension)
 
     def _cleanup(self) -> None:
         """运行结束后释放操作器持有的资源（云游戏模式下由操作器安排浏览器空闲释放）。"""
@@ -808,8 +723,8 @@ class ExtensionRunner(Runner):
         if operator is not None:
             operator.dispose()
 
-    def _create_operator(self) -> "IOperator":
-        """根据设置创建 IOperator 实例。"""
+    def _create_operator(self) -> 'IOperator':
+        """根据设置创建 IOperator 实例"""
         settings = self._settings.settings
         return OperatorFactory.for_settings(settings, self.stop_event)
 
@@ -883,9 +798,7 @@ class ExtensionRunner(Runner):
         if self._background_thread is not None and self._background_thread.is_alive():
             return
         self._background_stop_event.clear()
-        self._background_thread = threading.Thread(
-            target=self._background_loop, daemon=True
-        )
+        self._background_thread = threading.Thread(target=self._background_loop, daemon=True)
         # noinspection unresolved-references
         self._background_thread.start()
 
@@ -916,9 +829,7 @@ class ExtensionRunner(Runner):
                 try:
                     instance.run()
                 except ThreadStoppedError:
-                    logger.warning(
-                        f"Background extension '{ext_id}' stopped by request"
-                    )
+                    logger.warning(f"Background extension '{ext_id}' stopped by request")
                     self.stop_extension(ext_id)
                 except Exception as e:
                     logger.exception(f"Background extension '{ext_id}' crashed: {e}")
