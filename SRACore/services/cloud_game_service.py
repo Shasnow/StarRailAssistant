@@ -133,7 +133,9 @@ class CloudGameService:
         ).start()
         return self._attempt_view(attempt)
 
-    def ensure_connected(self, force_password: bool = False) -> bool:
+    def ensure_connected(
+        self, force_password: bool = False, stop_event: Any = None
+    ) -> bool:
         account_id = self.store.selected_id()
         if account_id is None:
             raise CloudAccountError("请先在云游戏面板选择账户")
@@ -155,9 +157,11 @@ class CloudGameService:
                 attempt = self._new_attempt(account_id, force_password)
                 run_here = True
         if run_here:
-            self._run_attempt(attempt)
-        elif not attempt.done.wait(360):
-            raise CloudAccountError("等待云登录超时")
+            self._run_attempt(attempt, stop_event)
+        else:
+            while not attempt.done.wait(0.2):
+                if stop_event is not None and stop_event.is_set():
+                    raise CloudAccountError("云登录已取消")
         if attempt.state != "connected":
             raise CloudAccountError(attempt.message or "云直连未连接")
         return True
@@ -170,7 +174,7 @@ class CloudGameService:
             self._attempt = attempt
             return attempt
 
-    def _run_attempt(self, attempt: _LoginAttempt) -> None:
+    def _run_attempt(self, attempt: _LoginAttempt, stop_event: Any = None) -> None:
         runtime = None
         try:
             with self._operation_lock:
@@ -192,8 +196,9 @@ class CloudGameService:
                     attempt.state = "connecting"
                     attempt.message = "正在连接云游戏"
                 runtime.start()
-                deadline = time.monotonic() + 90
-                while time.monotonic() < deadline:
+                while True:
+                    if stop_event is not None and stop_event.is_set():
+                        attempt.cancelled = True
                     self._check_cancelled(attempt)
                     if runtime.ready:
                         attempt.state = "connected"
@@ -202,7 +207,6 @@ class CloudGameService:
                     if runtime.error is not None or not runtime.running:
                         raise CloudAccountError("云游戏连接失败；请检查网络与账户状态")
                     time.sleep(0.1)
-                raise CloudAccountError("等待云游戏连接超时")
         except Exception as exc:
             if runtime is not None:
                 runtime.close()

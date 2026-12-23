@@ -42,14 +42,20 @@ class CloudDirectOperator(_CloudDirectOperatorCore, IOperator):
 
     def launch(self, channel: int, path: str) -> bool:
         del channel, path
-        return self.service.ensure_connected()
+        return self.service.ensure_connected(stop_event=self.stop_event)
 
     def login(
         self, account: str, password: str, relogin: bool = False, account_tag: str = ""
     ) -> int:
         del account, password, account_tag
         try:
-            return 1 if self.service.ensure_connected(force_password=relogin) else -1
+            return (
+                1
+                if self.service.ensure_connected(
+                    force_password=relogin, stop_event=self.stop_event
+                )
+                else -1
+            )
         except CloudAccountError as error:
             logger.error("云直连登录失败：{}", error)
             return -1
