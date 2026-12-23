@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import random
 import re
 import threading
 import time
@@ -41,40 +40,6 @@ def _install_cloud_game_logging() -> None:
 
 
 _install_cloud_game_logging()
-
-
-# 与设备后端 release.py 保持一致的歌词横幅，仅在启动时输出一次。
-_LYRICS: tuple[tuple[str, ...], ...] = (
-    (
-        "文明寥落旧忆斑驳",
-        "残响凝结无人诉说",
-        "下个时代再相付托",
-        "信守如日升月落",
-        "守候你的方向",
-    ),
-    (
-        "梦中万年相随相看短暂",
-        "记忆黯淡茫茫星海",
-        "幻光定格孤影柔怀",
-        "都有你的长情告白",
-    ),
-    ("任命运 万般错 落红擦肩过", "你同我 篆新卷 提笔在此刻"),
-    ("I will wait until", "Wait' til I see you", "I will wait until"),
-    (
-        "梦中万年相随相看短暂",
-        "前尘褪色星海茫然",
-        "幻光定格孤影柔怀",
-        "都有你的长情告白",
-    ),
-    (
-        "左手冰川右手荒漠",
-        "汉谟拉比法典定夺",
-        "回溯浩渺斗转蹉跎",
-        "答案旧约中镌刻",
-        "我在源点等待",
-    ),
-    ("亘古的墨客 谱写着", "史册中又更迭几番因果", "爱游荡在时间长河", "潮起潮落"),
-)
 
 
 class CloudGameLike(Protocol):
@@ -213,7 +178,6 @@ class CloudGameRuntime:
             )
             self._thread = thread
             thread.start()
-            self.announce_load()
             self._start_debug_snapshots()
 
     def _run_loop(self) -> None:
@@ -401,14 +365,6 @@ class CloudGameRuntime:
                 except RuntimeError:
                     pass
             thread.join(0.5)
-
-    def announce_load(self) -> None:
-        """输出随机歌词横幅。"""
-        emit = self._log or logger.info
-        try:
-            emit("\n" + "\n".join("♪" + line for line in random.choice(_LYRICS)))
-        except Exception:
-            logger.exception("announce_load failed")
 
     def _start_debug_snapshots(self) -> None:
         """按 ``debug_interval`` 周期把云视频帧导出为 PNG，便于事后排查任务失败。"""

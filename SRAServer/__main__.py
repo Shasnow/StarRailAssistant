@@ -90,6 +90,9 @@ def create_server(
         host="127.0.0.1" if loopback else "0.0.0.0" if host else None,
         port=port,
         webui=False if webui is False else None,
+        # 桌面端内部使用的 loopback 辅助服务不携带外部访问令牌，也不应受访客模式限制
+        access_token="" if loopback else None,
+        visitor_mode=False if loopback else None,
     )
     app = create_app(config, core=ServerContext(config, context))
     server = uvicorn.Server(uvicorn.Config(app, host=config.host, port=config.port))

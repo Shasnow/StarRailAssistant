@@ -14,7 +14,7 @@ export type MouseButtonName = 'left' | 'middle' | 'right'
 export type InputEvent =
   | { type: 'move'; x: number; y: number }
   | { type: 'down'; x: number; y: number; button: MouseButtonName }
-  | { type: 'up'; button: MouseButtonName }
+  | { type: 'up'; x?: number; y?: number; button: MouseButtonName }
   | { type: 'wheel'; clicks: number }
   | { type: 'key_down'; key: string }
   | { type: 'key_up'; key: string }
@@ -53,9 +53,15 @@ export async function sendInputEvent(event: InputEvent, signal?: AbortSignal): P
         signal,
       )
       return
-    case 'up':
-      await callOperator('mouse_up', { button: event.button, trace: false }, signal)
+    case 'up': {
+      const params: Record<string, unknown> = { button: event.button, trace: false }
+      if (event.x !== undefined && event.y !== undefined) {
+        params.x = event.x
+        params.y = event.y
+      }
+      await callOperator('mouse_up', params, signal)
       return
+    }
     case 'wheel':
       // scroll 作用于当前光标位置，调用方需先发送 move
       await callOperator('scroll', { clicks: event.clicks, trace: false }, signal)

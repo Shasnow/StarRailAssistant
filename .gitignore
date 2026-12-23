@@ -15,6 +15,7 @@
 **/.idea/
 **/.workbuddy/
 **/output/
+.claude
 
 # .NET 构建输出
 **/bin/

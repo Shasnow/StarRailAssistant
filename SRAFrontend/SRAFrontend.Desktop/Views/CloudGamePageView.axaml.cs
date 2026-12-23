@@ -34,11 +34,13 @@ public partial class CloudGamePageView : UserControl
     private bool _live;
     private bool _mouseDown;
     private string _mouseButton = "left";
+    private readonly HashSet<string> _heldKeys = [];
     private string? _openedCaptchaAttempt;
 
     public CloudGamePageView()
     {
         InitializeComponent();
+        FrameBorder.LostFocus += async (_, _) => await ReleaseInputAsync();
         _timer.Tick += async (_, _) => await RefreshLiveAsync();
         _statusTimer.Tick += async (_, _) =>
         {
@@ -224,7 +226,20 @@ public partial class CloudGamePageView : UserControl
         LiveStopButton.IsVisible = false;
         (FrameImage.Source as Bitmap)?.Dispose();
         FrameImage.Source = null;
+        await ReleaseInputAsync();
+    }
+
+    private async Task ReleaseInputAsync()
+    {
         await ReleaseMouseAsync();
+        if (_heldKeys.Count == 0) return;
+        var keys = _heldKeys.ToArray();
+        _heldKeys.Clear();
+        foreach (var key in keys)
+        {
+            try { await Input("key_up", new { key, trace = false }); }
+            catch (Exception ex) { ShowError(ex); }
+        }
     }
 
     private async Task ReleaseMouseAsync()
@@ -275,6 +290,7 @@ public partial class CloudGamePageView : UserControl
     private async void FramePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         FrameBorder.Focus();
+        e.Pointer.Capture(FrameBorder);
         var p = Relative(e);
         var props = e.GetCurrentPoint(FrameImage).Properties;
         _mouseButton = props.IsRightButtonPressed ? "right" : props.IsMiddleButtonPressed ? "middle" : "left";
@@ -284,9 +300,11 @@ public partial class CloudGamePageView : UserControl
 
     private async void FramePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        e.Pointer.Capture(null);
         if (!_mouseDown) return;
         _mouseDown = false;
-        await Run(() => Input("mouse_up", new { button = _mouseButton, trace = false }));
+        var p = Relative(e);
+        await Run(() => Input("mouse_up", new { x = p.X, y = p.Y, button = _mouseButton, trace = false }));
     }
 
 
@@ -302,8 +320,19 @@ public partial class CloudGamePageView : UserControl
     }
 
 
-    private async void FrameKeyDown(object? sender, KeyEventArgs e) => await Run(() => Input("key_down", new { key = KeyName(e.Key), trace = false }));
-    private async void FrameKeyUp(object? sender, KeyEventArgs e) => await Run(() => Input("key_up", new { key = KeyName(e.Key), trace = false }));
+    private async void FrameKeyDown(object? sender, KeyEventArgs e)
+    {
+        var key = KeyName(e.Key);
+        _heldKeys.Add(key);
+        await Run(() => Input("key_down", new { key, trace = false }));
+    }
+
+    private async void FrameKeyUp(object? sender, KeyEventArgs e)
+    {
+        var key = KeyName(e.Key);
+        _heldKeys.Remove(key);
+        await Run(() => Input("key_up", new { key, trace = false }));
+    }
 
     private static string KeyName(Key key) => key switch
     {

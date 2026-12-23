@@ -11,6 +11,7 @@ from loguru import logger
 from PIL import Image
 
 from SRACore.cloudgame.accounts import CloudAccountError, CloudAccountStore
+from SRACore.cloudgame.cursor import CursorState
 from SRACore.cloudgame.core.auth import (
     PasswordLoginError,
     RETCODE_TOKEN_INVALID,
@@ -65,7 +66,13 @@ class CloudGameService:
         self._runtime: Any | None = None
         self._active_account_id: str | None = None
         self._attempt: _LoginAttempt | None = None
+        self._input_cursor = CursorState()
         self.input_runtime = _RuntimeProxy(self)
+
+    @property
+    def input_cursor(self) -> CursorState:
+        """跨 Operator 实例共享的鼠标位置，保证分次 HTTP 输入坐标一致。"""
+        return self._input_cursor
 
     @property
     def runtime(self) -> Any | None:
@@ -490,6 +497,7 @@ class CloudGameService:
             runtime = self._runtime
             self._runtime = None
             self._active_account_id = None
+        self._input_cursor.reset()
         if runtime is not None:
             runtime.close()
             if runtime.close_error is not None:

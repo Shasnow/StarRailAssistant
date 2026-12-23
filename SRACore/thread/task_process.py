@@ -239,8 +239,13 @@ class TaskManager(Runner):
         print_config["startGame"]["username"] = "******"
         logger.debug("config: " + str(print_config))
         # 从配置中读取任务选择列表（如 [True, False, True]）
+        # 云直连下由启动游戏任务建立云会话，即使配置里关闭过也必须执行
+        cloud_direct = bool(self.settings.settings.General.isCloudDirectEnabled)
+        start_game_enabled = config.StartGame.isEnabled or cloud_direct
+        if cloud_direct and not config.StartGame.isEnabled:
+            logger.info("云直连模式下自动启用启动游戏任务")
         task_select = [
-            config.StartGame.isEnabled,
+            start_game_enabled,
             config.TrailblazePower.isEnabled,
             config.ReceiveRewards.isEnabled,
             config.CosmicStrife.isEnabled,

@@ -60,7 +60,6 @@ public partial class SettingsPageViewModel : PageViewModel
         _backendService = backendService;
         _overlayService = overlayService;
         _reportService = reportService;
-        _backendService = backendService;
         // 任务通用设置中的 启动/停止 快捷键（非游戏内快捷键分组）
         StartStopKey = new CustomizableKey(hotkeyCaptureService)
         {
@@ -569,7 +568,7 @@ public partial class SettingsPageViewModel : PageViewModel
         var path = EffectiveDownloadPath;
         try
         {
-
+            Directory.CreateDirectory(path);
         }
         catch (Exception)
         {
