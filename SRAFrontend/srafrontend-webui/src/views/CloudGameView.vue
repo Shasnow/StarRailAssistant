@@ -110,6 +110,7 @@
               {{ t('cloudGame.passwordLogin') }}
             </el-button>
           </div>
+
         </template>
 
         <div v-if="status?.login?.challenge?.type === 'captcha'" class="challenge-box">
@@ -280,7 +281,6 @@ async function createAccount() {
     accountName.value = ''
   }
 }
-
 async function selectAccount(id: string) {
   if (id === selectedId.value) return
   await perform('select', () => selectCloudAccount(id), t('cloudGame.updated'))
@@ -340,6 +340,7 @@ async function passwordLogin() {
   })
   if (started) password.value = ''
 }
+
 
 async function disconnect() {
   await perform('disconnect', disconnectCloudGame, undefined, false)
@@ -524,6 +525,7 @@ onScopeDispose(() => {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 0.5rem;
 }
+
 
 .challenge-box {
   flex-wrap: wrap;

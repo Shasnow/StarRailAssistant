@@ -82,6 +82,7 @@ public partial class CloudGamePageView : UserControl
         }
         catch (Exception ex) { ShowError(ex); }
     }
+
     private void UpdateCoinQueuePreference()
     {
         _updatingAccountSelection = true;
@@ -101,7 +102,6 @@ public partial class CloudGamePageView : UserControl
             await LoadAsync();
         });
     }
-
 
     private async Task RefreshStatusAsync()
     {

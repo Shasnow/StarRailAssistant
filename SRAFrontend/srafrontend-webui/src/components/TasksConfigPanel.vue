@@ -289,6 +289,7 @@ defineExpose({
 .detail-alert {
   margin-bottom: 12px;
 }
+
 .panel-footer {
   display: flex;
   align-items: center;

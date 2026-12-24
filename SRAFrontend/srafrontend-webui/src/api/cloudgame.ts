@@ -1,5 +1,6 @@
 import { request } from './http'
 
+
 export interface CloudGameAccount {
   id: string
   name: string
@@ -34,6 +35,7 @@ export interface CloudLoginConfirmationRequired {
 }
 
 export type CloudLoginStartResult = CloudGameLogin | CloudLoginConfirmationRequired
+
 
 export interface CloudGameStatus {
   account_id: string | null
@@ -101,6 +103,7 @@ export async function resetCloudFingerprint(id: string): Promise<CloudGameAccoun
     method: 'post',
   })
 }
+
 
 export async function fetchCloudGameStatus(signal?: AbortSignal): Promise<CloudGameStatus> {
   return request<CloudGameStatus>({ url: '/cloudgame/status', method: 'get', signal })

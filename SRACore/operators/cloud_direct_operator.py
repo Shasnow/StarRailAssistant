@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -14,6 +15,7 @@ from SRACore.operators.ioperator import IOperator
 from SRACore.operators.model import WindowContext
 from SRACore.services.cloud_game_service import CloudGameService
 from SRACore.util.errors import CloudGameFrameError, ThreadStoppedError
+from SRACore.cloudgame.runtime import RECOVERY_TIMEOUT
 
 
 # 官方 HSR 网页 SDK 在 WebPC/WebKeyboard 下会把修饰键拆成
@@ -205,7 +207,21 @@ class CloudDirectOperator(IOperator):
             raise ThreadStoppedError("云直连操作中断", "线程已停止")
 
     def _send(self, action: dict[str, Any]) -> bool:
-        return bool(self.runtime.send_input(action))
+        deadline = time.monotonic() + RECOVERY_TIMEOUT
+        while True:
+            if (
+                action.get("type") in ("key_up", "up")
+                and self.stop_event is not None
+                and self.stop_event.is_set()
+            ):
+                # 取消也应尽力松键；若正在恢复，runtime 会在新通道先补发松开。
+                return bool(self.runtime.send_input(action))
+            self._check_stop()
+            if self.runtime.send_input(action):
+                return True
+            if not self.runtime.running or time.monotonic() >= deadline:
+                return False
+            self.sleep(0.05)
 
     def _size(self) -> tuple[float, float]:
         width = float(self.window_context.width)
@@ -242,8 +258,7 @@ class CloudDirectOperator(IOperator):
             return (
                 1
                 if self.service.ensure_connected(
-                    force_password=relogin,
-                    stop_event=self.stop_event,
+                    force_password=relogin, stop_event=self.stop_event,
                     account_id=account_id,
                 )
                 else -1
@@ -429,9 +444,11 @@ class CloudDirectOperator(IOperator):
             self.sleep(self.move_delay)
         if not self._send({"type": "down", "button": "left", "x": nx, "y": ny}):
             return False
-        if self.click_delay > 0:
-            self.sleep(self.click_delay)
-        ok = self._send({"type": "up", "button": "left", "x": nx, "y": ny})
+        try:
+            if self.click_delay > 0:
+                self.sleep(self.click_delay)
+        finally:
+            ok = self._send({"type": "up", "button": "left", "x": nx, "y": ny})
         self.sleep(max(float(after_sleep), self.post_click_delay))
         return ok
 
@@ -540,9 +557,12 @@ class CloudDirectOperator(IOperator):
             self._check_stop()
             if not self._send_keys_down(codes):
                 return False
-            if self.press_delay > 0:
-                self.sleep(self.press_delay)
-            if not self._send_keys_up(reversed(codes)):
+            try:
+                if self.press_delay > 0:
+                    self.sleep(self.press_delay)
+            finally:
+                released = self._send_keys_up(reversed(codes))
+            if not released:
                 return False
             if interval > 0 and index + 1 < presses:
                 self.sleep(interval)
@@ -609,7 +629,9 @@ class CloudDirectOperator(IOperator):
     ) -> Image.Image:
         del background
         self._check_stop()
-        frame = self.runtime.capture_frame()
+        frame = self.runtime.capture_frame(
+            timeout=RECOVERY_TIMEOUT, stop_event=self.stop_event
+        )
         self._check_stop()
         if frame is None:
             raise CloudGameFrameError("云直连视频帧不可用：连接已断开或等待新帧超时")
