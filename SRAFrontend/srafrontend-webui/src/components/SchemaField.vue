@@ -9,7 +9,8 @@
       <div v-if="description" class="field-desc" :title="descText">{{ descText }}</div>
     </div>
 
-    <el-switch v-if="kind === 'boolean'" :model-value="boolVal" @update:model-value="onUpdate" />
+    <slot v-if="$slots.default" :value="modelValue" :update="onUpdate" />
+    <el-switch v-else-if="kind === 'boolean'" :model-value="boolVal" @update:model-value="onUpdate" />
     <el-select v-else-if="kind === 'enum'" class="control-full" :model-value="modelValue" @update:model-value="onUpdate">
       <el-option v-for="choice in enumChoices" :key="String(choice.value)" :label="choice.label" :value="choice.value" />
     </el-select>

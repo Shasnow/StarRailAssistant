@@ -20,6 +20,7 @@ import argparse
 # C# 类型到 Python 类型的映射
 CSHARP_TYPE_MAPPING = {
     'string': 'str',
+    'string?': 'str | None',
     'int': 'int',
     'bool': 'bool',
     'double': 'float',

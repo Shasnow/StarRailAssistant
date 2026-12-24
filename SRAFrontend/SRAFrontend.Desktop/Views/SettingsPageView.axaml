@@ -28,53 +28,31 @@
                         <suki:SettingsLayoutItem Header="{x:Static lang:Resources.TaskSettingsText}">
                             <suki:SettingsLayoutItem.Content>
                                 <StackPanel>
-                                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ToolTip.Tip="{x:Static lang:Resources.AutoDetectGameText}">
-                                        <Label Classes="Icon">&#xe40c;</Label>
-                                        <Label Grid.Column="1" Content="{x:Static lang:Resources.GamePathText}" />
-                                        <ToggleSwitch OnContent="{x:Static lang:Resources.AutoDetectText}"
-                                                      Grid.Column="2"
-                                                      IsChecked="{Binding GeneralSettings.IsAutoDetectGamePath}"
-                                                      Command="{Binding DetectGamePathCommand}"
-                                                      Width="120"/>
-                                        <ComboBox Grid.Column="3"
-                                                  ItemsSource="{Binding GeneralSettings.GamePaths}"
-                                                  SelectedIndex="{Binding GeneralSettings.GamePathIndex}">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock x:CompileBindings="False" Text="{Binding}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                        <Button Grid.Column="4" Classes="Icon"
-                                                FontFamily="{StaticResource Phosphor}"
-                                                Content="&#xE256;"
-                                                Command="{Binding SelectedPathCommand}"
-                                                IsEnabled="{Binding !GeneralSettings.IsAutoDetectGamePath}"
-                                                ToolTip.Tip="{x:Static lang:Resources.BrowseFileText}" />
+                                    <Grid ColumnDefinitions="Auto, *, Auto" Margin="0,4,0,0">
+                                        <Label Classes="Icon">&#xE0DA;</Label>
+                                        <Label Grid.Column="1" Content="{x:Static lang:Resources.CloudGameText}" />
+                                        <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsCloudGameEnabled}" />
                                     </Grid>
-                                    
-                                    <Expander Header="{x:Static lang:Resources.CloudGameText}" Margin="0,4,0,0">
+                                    <Grid ColumnDefinitions="Auto, *, Auto">
+                                        <Label Classes="Icon">&#xE1AA;</Label>
+                                        <Label Grid.Column="1" Content="{x:Static lang:Resources.CloudGameDirectText}" />
+                                        <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsCloudDirectEnabled}" />
+                                    </Grid>
+                                    <TextBlock Margin="28,2,0,4" FontSize="12" Foreground="Gray" TextWrapping="Wrap"
+                                               Text="{Binding CloudModeNextLaunchText}" />
+                                    <Expander Header="{x:Static lang:Resources.CloudGameBrowserText}"
+                                              IsVisible="{Binding GeneralSettings.IsCloudGameEnabled}" Margin="0,4,0,0">
                                         <StackPanel Spacing="4">
-                                            <Grid ColumnDefinitions="Auto, *, Auto">
-                                                <Label Classes="Icon">&#xE1AA;</Label>
-                                                <Label Grid.Column="1" Content="{x:Static lang:Resources.CloudGameText}" />
-                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsCloudGameEnabled}"/>
-                                            </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto">
-                                                <Label Grid.Column="0" Content="{x:Static lang:Resources.CloudGameBrowserText}" />
-                                                <ComboBox Grid.Column="1" SelectedItem="{Binding GeneralSettings.CloudGameBrowser}">
-                                                    <system:String>Microsoft Edge</system:String>
-                                                    <system:String>Chrome for Testing</system:String>
-                                                    <system:String>Firefox</system:String>
-                                                </ComboBox>
-                                            </Grid>
+                                            <ComboBox SelectedItem="{Binding GeneralSettings.CloudGameBrowser}">
+                                                <system:String>Microsoft Edge</system:String>
+                                                <system:String>Chrome for Testing</system:String>
+                                                <system:String>Firefox</system:String>
+                                            </ComboBox>
                                             <Grid ColumnDefinitions="Auto, *, Auto">
                                                 <Label Grid.Column="0" Content="{x:Static lang:Resources.CloudGameBrowserPathText}" />
                                                 <TextBox Grid.Column="1" Text="{Binding GeneralSettings.CloudGameBrowserPath}" />
-                                                <Button Grid.Column="2" Classes="Icon"
-                                                        FontFamily="{StaticResource Phosphor}"
-                                                        Content="&#xE256;"
-                                                        Command="{Binding SelectBrowserPathCommand}"
+                                                <Button Grid.Column="2" Classes="Icon" FontFamily="{StaticResource Phosphor}"
+                                                        Content="&#xE256;" Command="{Binding SelectBrowserPathCommand}"
                                                         ToolTip.Tip="{x:Static lang:Resources.BrowseFileText}" />
                                             </Grid>
                                             <Grid ColumnDefinitions="Auto, *, Auto">
@@ -89,135 +67,122 @@
                                             </Grid>
                                         </StackPanel>
                                     </Expander>
-
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto"
+                                          ToolTip.Tip="{x:Static lang:Resources.AutoDetectGameText}"
+                                          IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
+                                        <Label Classes="Icon">&#xe40c;</Label>
+                                        <Label Grid.Column="1" Content="{x:Static lang:Resources.GamePathText}" />
+                                        <ToggleSwitch OnContent="{x:Static lang:Resources.AutoDetectText}" Grid.Column="2"
+                                                      IsChecked="{Binding GeneralSettings.IsAutoDetectGamePath}"
+                                                      Command="{Binding DetectGamePathCommand}" Width="120" />
+                                        <ComboBox Grid.Column="3" ItemsSource="{Binding GeneralSettings.GamePaths}"
+                                                  SelectedIndex="{Binding GeneralSettings.GamePathIndex}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate><TextBlock x:CompileBindings="False" Text="{Binding}" /></DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <Button Grid.Column="4" Classes="Icon" FontFamily="{StaticResource Phosphor}"
+                                                Content="&#xE256;" Command="{Binding SelectedPathCommand}"
+                                                IsEnabled="{Binding !GeneralSettings.IsAutoDetectGamePath}"
+                                                ToolTip.Tip="{x:Static lang:Resources.BrowseFileText}" />
+                                    </Grid>
+                                    <TextBlock Margin="28,2,0,6" FontSize="12" Foreground="Gray" TextWrapping="Wrap"
+                                               IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}"
+                                               Text="{Binding CloudDirectUnavailableText}" />
                                     <Grid ColumnDefinitions="Auto, *, Auto">
                                         <Label Classes="Icon">&#xee60;</Label>
                                         <Label Grid.Column="1" Content="{x:Static lang:Resources.ConfidenceText}" />
                                         <NumericUpDown Grid.Column="2" FormatString="0.00"
                                                        Value="{Binding GeneralSettings.TemplateMatchConfidence}"
-                                                       Increment="0.01" Minimum="0"
-                                                       Maximum="1" />
+                                                       Increment="0.01" Minimum="0" Maximum="1" />
                                     </Grid>
-
                                     <Expander Header="{x:Static lang:Resources.OverlayText}" Margin="0,4,0,0">
                                         <StackPanel Spacing="4">
                                             <Grid ColumnDefinitions="Auto, *, Auto">
                                                 <Label Classes="Icon">&#xE0F8;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.EnableOverlayText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding IsOverlayEnabled}"/>
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOverlayEnabled}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto"
-                                                  IsEnabled="{Binding IsOverlayEnabled}">
+                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding IsOverlayEnabled}">
                                                 <Label Classes="Icon">&#xE7C8;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.OverlayBorderText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding IsOverlayBorderEnabled}"/>
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOverlayBorderEnabled}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto"
-                                                  IsEnabled="{Binding IsOverlayEnabled}">
+                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding IsOverlayEnabled}">
                                                 <Label Classes="Icon">&#xE7C8;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.OverlayDebugInfoText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding IsOverlayDebugInfoEnabled}"/>
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOverlayDebugInfoEnabled}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto, *, Auto"
-                                                  IsEnabled="{Binding IsOverlayEnabled}">
+                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding IsOverlayEnabled}">
                                                 <Label Classes="Icon">&#xE8A5;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.OverlayLogText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding IsOverlayLogEnabled}"/>
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOverlayLogEnabled}" />
                                             </Grid>
                                         </StackPanel>
                                     </Expander>
-
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                                         <Label Classes="Icon">&#xE038;</Label>
                                         <TextBlock Grid.Column="1" Text="{x:Static lang:Resources.RetryAfterTaskFailureText}"
                                                    TextWrapping="Wrap" VerticalAlignment="Center" />
-                                        <ToggleSwitch Grid.Column="2"
-                                                      IsChecked="{Binding GeneralSettings.IsRetryOnTaskFailure}"/>
+                                        <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsRetryOnTaskFailure}" />
                                         <Label Grid.Column="3" Content="{x:Static lang:Resources.MaxRetryCountText}" Margin="0,0,4,0"
                                                IsEnabled="{Binding GeneralSettings.IsRetryOnTaskFailure}" />
-                                        <NumericUpDown Grid.Column="4"
-                                                       Value="{Binding GeneralSettings.MaxRetryCount}"
+                                        <NumericUpDown Grid.Column="4" Value="{Binding GeneralSettings.MaxRetryCount}"
                                                        Minimum="0" Maximum="10" Width="70"
                                                        IsEnabled="{Binding GeneralSettings.IsRetryOnTaskFailure}" />
                                     </Grid>
-                                    <!-- 启动/停止 快捷键（任务通用设置） -->
                                     <Grid ColumnDefinitions="Auto, *, Auto">
                                         <Label Classes="Icon">&#xE3E4;</Label>
                                         <Label Grid.Column="1" Content="{x:Static lang:Resources.StopHotkeyText}" />
-                                        <Button Grid.Column="2" MinWidth="100"
-                                                Content="{Binding StartStopKey.CurrentKey}"
+                                        <Button Grid.Column="2" MinWidth="100" Content="{Binding StartStopKey.CurrentKey}"
                                                 Command="{Binding StartStopKey.ModifyKeyCommand}" />
                                     </Grid>
-
                                     <Expander Header="{x:Static lang:Resources.GameLaunchArgumentsText}" IsExpanded="True">
-                                        <StackPanel>
-                                            <!-- 自动设置窗口：只控制下面的窗口尺寸、显示模式、无边框窗口 -->
+                                        <StackPanel IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
+                                            <TextBlock Margin="28,2,0,6" FontSize="12" Foreground="Gray" TextWrapping="Wrap"
+                                                       IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}"
+                                                       Text="{Binding CloudDirectUnavailableText}" />
                                             <Grid ColumnDefinitions="Auto, *, Auto" ToolTip.Tip="{x:Static lang:Resources.EnabledParametersHint}">
                                                 <Label Classes="Icon">&#xE47E;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.EnableGameArgsText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding GeneralSettings.IsGameArgsEnabled}" />
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsGameArgsEnabled}" />
                                             </Grid>
-
-                                            <!-- 窗口尺寸 -->
-                                            <Grid ColumnDefinitions="Auto, *, Auto"
-                                                  IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
+                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
                                                 <Label Classes="Icon">&#xED6E;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.WindowSizeText}" />
-                                                <ComboBox Grid.Column="2"
-                                                          SelectedItem="{Binding GeneralSettings.GameArgsWindowSize}">
+                                                <ComboBox Grid.Column="2" SelectedItem="{Binding GeneralSettings.GameArgsWindowSize}">
                                                     <system:String>1920x1080</system:String>
                                                 </ComboBox>
                                             </Grid>
-
-                                            <!-- 显示模式 -->
-                                            <Grid ColumnDefinitions="Auto, *, Auto"
-                                                  IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
+                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
                                                 <Label Classes="Icon">&#xE626;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.DisplayModeText}" />
-                                                <ComboBox Grid.Column="2"
-                                                          ItemsSource="{Binding FullScreenModeNames}"
+                                                <ComboBox Grid.Column="2" ItemsSource="{Binding FullScreenModeNames}"
                                                           SelectedIndex="{Binding FullScreenModeIndex}" />
                                             </Grid>
-
-                                            <!-- 无边框窗口 -->
-                                            <Grid ColumnDefinitions="Auto, *, Auto"
-                                                  IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
+                                            <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding GeneralSettings.IsGameArgsEnabled}">
                                                 <Label Classes="Icon">&#xE5DA;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.BorderlessWindowText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding GeneralSettings.IsGameArgsPopupWindow}" />
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsGameArgsPopupWindow}" />
                                             </Grid>
-                                            
-                                            <!-- 自动战斗 -->
                                             <Grid ColumnDefinitions="Auto, *, Auto">
                                                 <Label Classes="Icon">&#xE12C;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.AutoBattleText}" />
-                                                <ToggleSwitch Grid.Column="2"
-                                                              IsChecked="{Binding GeneralSettings.IsGameArgsAutoButtle}" />
+                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsGameArgsAutoButtle}" />
                                             </Grid>
-
-                                            <!-- 高级参数 -->
                                             <Grid ColumnDefinitions="Auto, *, Auto">
                                                 <Label Classes="Icon">&#xE12C;</Label>
                                                 <Label Grid.Column="1" Content="{x:Static lang:Resources.AdvancedParametersText}" />
-                                                <TextBox Grid.Column="2"
-                                                         MinWidth="300"
+                                                <TextBox Grid.Column="2" MinWidth="300"
                                                          PlaceholderText="{x:Static lang:Resources.GameArgsHintText}"
                                                          Text="{Binding GeneralSettings.GameArgsAdvanced}" />
                                             </Grid>
                                         </StackPanel>
                                     </Expander>
-                                    <!-- 使用 CMD 启动游戏 -->
-                                    <Grid ColumnDefinitions="Auto, *, Auto">
+                                    <Grid ColumnDefinitions="Auto, *, Auto" IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
                                         <Label Classes="Icon">&#xE272;</Label>
                                         <Label Grid.Column="1" Content="{x:Static lang:Resources.UseCmdLaunchText}" />
-                                        <ToggleSwitch Grid.Column="2"
-                                                      IsChecked="{Binding GeneralSettings.IsUseCmd}" />
+                                        <ToggleSwitch Grid.Column="2" IsChecked="{Binding GeneralSettings.IsUseCmd}" />
                                     </Grid>
                                     <Expander Header="{x:Static lang:Resources.HotkeysText}">
                                         <StackPanel>

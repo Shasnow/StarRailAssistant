@@ -31,6 +31,12 @@ dependencies = [
     "cmd2==4.1.2",
     "rapidocr==3.9.1",
     "onnxruntime==1.27.0",
+    "aiortc==1.14.0",
+    "cryptography==50.0.2",
+    "filelock==3.12.0",
+    "requests==2.32.5",
+    "websockets==15.0.1",
+    "qrcode==8.3.1",
     "pydantic==2.13.4",
 ]
 
@@ -51,7 +57,6 @@ server = [
     "uvicorn[standard]",
     "mcp",
     "anyio",
-    "cryptography",
 ]
 
 [project.scripts]
@@ -70,7 +75,8 @@ include = ["SRACore*", "SRAServer*"]
 SRACore = [
     "localization/*.toml",
     "localization/*.json",
-    "assets/*"
+    "assets/*",
+    "cloudgame/core/LICENSE",
 ]
 
 [tool.setuptools.dynamic]

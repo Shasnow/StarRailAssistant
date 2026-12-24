@@ -15,6 +15,7 @@
 **/.idea/
 **/.workbuddy/
 **/output/
+.claude
 
 # .NET 构建输出
 **/bin/
@@ -26,6 +27,7 @@
 **/__pycache__/
 
 # 打包 / 安装输出
+*.egg-info/
 /setup/output/
 /setup/SRA/
 /setup/install_info.txt

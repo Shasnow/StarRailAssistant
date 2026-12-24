@@ -25,7 +25,7 @@ public class SettingsService(ILogger<SettingsService> logger)
 
     private CancellationTokenSource? _autoSaveCts;
     private bool _loaded;
-    public AppSettings Settings { get; private set; } = new ();
+    public AppSettings Settings { get; private set; } = new();
     public event PropertyChangedEventHandler? SettingsPropertyChanged;
     public event NotifyCollectionChangedEventHandler? SettingsCollectionChanged;
 
@@ -47,6 +47,8 @@ public class SettingsService(ILogger<SettingsService> logger)
         try
         {
             Settings = JsonSerializer.Deserialize<AppSettings>(settingsJson)!;
+            if (Settings.General.IsCloudDirectEnabled && Settings.General.IsCloudGameEnabled)
+                Settings.General.IsCloudGameEnabled = false;
             DecryptSensitiveFields();
         }
         catch (Exception)
@@ -154,11 +156,18 @@ public class SettingsService(ILogger<SettingsService> logger)
     {
         notify.PropertyChanged += (sender, args) =>
         {
+            if (sender is GeneralSettings general)
+            {
+                if (args.PropertyName == nameof(GeneralSettings.IsCloudDirectEnabled) && general.IsCloudDirectEnabled)
+                    general.IsCloudGameEnabled = false;
+                else if (args.PropertyName == nameof(GeneralSettings.IsCloudGameEnabled) && general.IsCloudGameEnabled)
+                    general.IsCloudDirectEnabled = false;
+            }
             SettingsPropertyChanged?.Invoke(sender, args);
             ScheduleAutoSave();
         };
     }
-    
+
     private void SubscribeObservableCollection(ObservableCollection<string> collection)
     {
         collection.CollectionChanged += (sender, args) =>
@@ -167,7 +176,7 @@ public class SettingsService(ILogger<SettingsService> logger)
             ScheduleAutoSave();
         };
     }
-    
+
     private void ScheduleAutoSave()
     {
         var cts = new CancellationTokenSource();

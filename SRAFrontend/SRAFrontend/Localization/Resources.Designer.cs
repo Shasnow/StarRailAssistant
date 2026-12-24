@@ -899,20 +899,164 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use StarRail Cloud Game (Experimental).
+        ///   Looks up a localized string similar to Cloud Direct account.
         /// </summary>
-        public static string CloudGameText {
+        public static string CloudAccountConfig {
             get {
-                return ResourceManager.GetString("CloudGameText", resourceCulture);
+                return ResourceManager.GetString("CloudAccountConfig", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Browser.
+        ///   Looks up a localized string similar to Current global account: {0}.
         /// </summary>
-        public static string CloudGameBrowserText {
+        public static string CloudAccountCurrent {
             get {
-                return ResourceManager.GetString("CloudGameBrowserText", resourceCulture);
+                return ResourceManager.GetString("CloudAccountCurrent", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Account name.
+        /// </summary>
+        public static string CloudAccountName {
+            get {
+                return ResourceManager.GetString("CloudAccountName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Select account.
+        /// </summary>
+        public static string CloudAccountSelect {
+            get {
+                return ResourceManager.GetString("CloudAccountSelect", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cloud game accounts.
+        /// </summary>
+        public static string CloudAccountsTitle {
+            get {
+                return ResourceManager.GetString("CloudAccountsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cannot connect to the backend. Check its status in Console, then reopen Cloud game..
+        /// </summary>
+        public static string CloudBackendUnavailable {
+            get {
+                return ResourceManager.GetString("CloudBackendUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Coin minutes.
+        /// </summary>
+        public static string CloudCoinMinutes {
+            get {
+                return ResourceManager.GetString("CloudCoinMinutes", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Connected.
+        /// </summary>
+        public static string CloudConnected {
+            get {
+                return ResourceManager.GetString("CloudConnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cookie login.
+        /// </summary>
+        public static string CloudCookieLogin {
+            get {
+                return ResourceManager.GetString("CloudCookieLogin", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Create.
+        /// </summary>
+        public static string CloudCreate {
+            get {
+                return ResourceManager.GetString("CloudCreate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Delete.
+        /// </summary>
+        public static string CloudDelete {
+            get {
+                return ResourceManager.GetString("CloudDelete", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Delete this cloud account?.
+        /// </summary>
+        public static string CloudDeleteConfirm {
+            get {
+                return ResourceManager.GetString("CloudDeleteConfirm", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cloud Direct always exits the game after tasks finish without logging you out. Switching to another mode restores your settings for these options..
+        /// </summary>
+        public static string CloudDirectCompletionHint {
+            get {
+                return ResourceManager.GetString("CloudDirectCompletionHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This setting is unavailable in Cloud Direct mode..
+        /// </summary>
+        public static string CloudDirectUnavailableText {
+            get {
+                return ResourceManager.GetString("CloudDirectUnavailableText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Disconnect.
+        /// </summary>
+        public static string CloudDisconnect {
+            get {
+                return ResourceManager.GetString("CloudDisconnect", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Disconnected.
+        /// </summary>
+        public static string CloudDisconnected {
+            get {
+                return ResourceManager.GetString("CloudDisconnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Enable “Use direct Cloud Game connection” in Settings → Task Settings..
+        /// </summary>
+        public static string CloudEnableHint {
+            get {
+                return ResourceManager.GetString("CloudEnableHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Free minutes.
+        /// </summary>
+        public static string CloudFreeMinutes {
+            get {
+                return ResourceManager.GetString("CloudFreeMinutes", resourceCulture);
             }
         }
         
@@ -926,7 +1070,25 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Headless mode.
+        ///   Looks up a localized string similar to Browser.
+        /// </summary>
+        public static string CloudGameBrowserText {
+            get {
+                return ResourceManager.GetString("CloudGameBrowserText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use direct Cloud Game connection (Experimental).
+        /// </summary>
+        public static string CloudGameDirectText {
+            get {
+                return ResourceManager.GetString("CloudGameDirectText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Browser headless mode.
         /// </summary>
         public static string CloudGameHeadlessText {
             get {
@@ -935,11 +1097,272 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Mute audio.
+        ///   Looks up a localized string similar to Browser mute audio.
         /// </summary>
         public static string CloudGameMuteAudioText {
             get {
                 return ResourceManager.GetString("CloudGameMuteAudioText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use cloud game browser automation.
+        /// </summary>
+        public static string CloudGameText {
+            get {
+                return ResourceManager.GetString("CloudGameText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Idle.
+        /// </summary>
+        public static string CloudIdle {
+            get {
+                return ResourceManager.GetString("CloudIdle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Click the live frame, then use the keyboard or mouse. Input is sent to the active game window..
+        /// </summary>
+        public static string CloudInputHint {
+            get {
+                return ResourceManager.GetString("CloudInputHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Start live view.
+        /// </summary>
+        public static string CloudLiveStart {
+            get {
+                return ResourceManager.GetString("CloudLiveStart", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Stop live view.
+        /// </summary>
+        public static string CloudLiveStop {
+            get {
+                return ResourceManager.GetString("CloudLiveStop", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Live view.
+        /// </summary>
+        public static string CloudLiveTitle {
+            get {
+                return ResourceManager.GetString("CloudLiveTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Login account.
+        /// </summary>
+        public static string CloudLoginAccount {
+            get {
+                return ResourceManager.GetString("CloudLoginAccount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Login and connection.
+        /// </summary>
+        public static string CloudLoginTitle {
+            get {
+                return ResourceManager.GetString("CloudLoginTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cloud game.
+        /// </summary>
+        public static string CloudManageTitle {
+            get {
+                return ResourceManager.GetString("CloudManageTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Mode changes apply to new sessions; running instances are unaffected..
+        /// </summary>
+        public static string CloudModeNextLaunchText {
+            get {
+                return ResourceManager.GetString("CloudModeNextLaunchText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Go to settings.
+        /// </summary>
+        public static string CloudOpenSettings {
+            get {
+                return ResourceManager.GetString("CloudOpenSettings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cloud game.
+        /// </summary>
+        public static string CloudPanelText {
+            get {
+                return ResourceManager.GetString("CloudPanelText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Password.
+        /// </summary>
+        public static string CloudPassword {
+            get {
+                return ResourceManager.GetString("CloudPassword", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Password login.
+        /// </summary>
+        public static string CloudPasswordLogin {
+            get {
+                return ResourceManager.GetString("CloudPasswordLogin", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Play-card seconds.
+        /// </summary>
+        public static string CloudPlayCard {
+            get {
+                return ResourceManager.GetString("CloudPlayCard", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Prefer cloud coins for the queue.
+        /// </summary>
+        public static string CloudPreferCoinQueue {
+            get {
+                return ResourceManager.GetString("CloudPreferCoinQueue", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use cloud coins when the free queue exceeds 2 minutes or free time is exhausted..
+        /// </summary>
+        public static string CloudPreferCoinQueueDescription {
+            get {
+                return ResourceManager.GetString("CloudPreferCoinQueueDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Refresh wallet.
+        /// </summary>
+        public static string CloudRefreshWallet {
+            get {
+                return ResourceManager.GetString("CloudRefreshWallet", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rename.
+        /// </summary>
+        public static string CloudRename {
+            get {
+                return ResourceManager.GetString("CloudRename", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to An existing cloud login or session is active. Continue to cancel or disconnect it and replace it?.
+        /// </summary>
+        public static string CloudReplaceConfirm {
+            get {
+                return ResourceManager.GetString("CloudReplaceConfirm", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Replace active login?.
+        /// </summary>
+        public static string CloudReplaceLogin {
+            get {
+                return ResourceManager.GetString("CloudReplaceLogin", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reset fingerprint.
+        /// </summary>
+        public static string CloudResetFingerprint {
+            get {
+                return ResourceManager.GetString("CloudResetFingerprint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reset the device fingerprint for “{0}”?.
+        /// </summary>
+        public static string CloudResetFingerprintConfirm {
+            get {
+                return ResourceManager.GetString("CloudResetFingerprintConfirm", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Select an account first..
+        /// </summary>
+        public static string CloudSelectFirst {
+            get {
+                return ResourceManager.GetString("CloudSelectFirst", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to SMS code.
+        /// </summary>
+        public static string CloudSmsCode {
+            get {
+                return ResourceManager.GetString("CloudSmsCode", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Stage.
+        /// </summary>
+        public static string CloudStage {
+            get {
+                return ResourceManager.GetString("CloudStage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Submit.
+        /// </summary>
+        public static string CloudSubmit {
+            get {
+                return ResourceManager.GetString("CloudSubmit", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Total remaining minutes.
+        /// </summary>
+        public static string CloudWalletRemaining {
+            get {
+                return ResourceManager.GetString("CloudWalletRemaining", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Wallet data unavailable..
+        /// </summary>
+        public static string CloudWalletUnavailable {
+            get {
+                return ResourceManager.GetString("CloudWalletUnavailable", resourceCulture);
             }
         }
         
@@ -980,7 +1403,7 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Search commands....
+        ///   Looks up a localized string similar to Search commands, &gt; to run backend commands.
         /// </summary>
         public static string CommandPalettePlaceholder {
             get {
@@ -1070,7 +1493,7 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Press Ctrl+Shift+P to open the command palette; prefix a command with &quot;&gt;&quot; to run it on the backend..
+        ///   Looks up a localized string similar to Press Ctrl+Shift+P to open the command palette; prefix a command with &gt; to run it on the backend..
         /// </summary>
         public static string ConsoleCommandPaletteHintText {
             get {
@@ -1084,24 +1507,6 @@ namespace SRAFrontend.Localization {
         public static string ConsoleLogTabText {
             get {
                 return ResourceManager.GetString("ConsoleLogTabText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Standard output.
-        /// </summary>
-        public static string ConsoleStdoutTabText {
-            get {
-                return ResourceManager.GetString("ConsoleStdoutTabText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Display mode.
-        /// </summary>
-        public static string ConsoleStdoutModeLabelText {
-            get {
-                return ResourceManager.GetString("ConsoleStdoutModeLabelText", resourceCulture);
             }
         }
         
@@ -1120,6 +1525,24 @@ namespace SRAFrontend.Localization {
         public static string ConsoleStdoutModeDetailedText {
             get {
                 return ResourceManager.GetString("ConsoleStdoutModeDetailedText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Display mode.
+        /// </summary>
+        public static string ConsoleStdoutModeLabelText {
+            get {
+                return ResourceManager.GetString("ConsoleStdoutModeLabelText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Standard output.
+        /// </summary>
+        public static string ConsoleStdoutTabText {
+            get {
+                return ResourceManager.GetString("ConsoleStdoutTabText", resourceCulture);
             }
         }
         
@@ -1304,20 +1727,20 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Skip shop refresh (buy current shop only, no reroll or level-up).
-        /// </summary>
-        public static string CurrencyWarsSkipShopRefreshText {
-            get {
-                return ResourceManager.GetString("CurrencyWarsSkipShopRefreshText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Skip applying strategy (do not paste the strategy code).
         /// </summary>
         public static string CurrencyWarsSkipApplyStrategyText {
             get {
                 return ResourceManager.GetString("CurrencyWarsSkipApplyStrategyText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Skip equipping gear automatically.
+        /// </summary>
+        public static string CurrencyWarsSkipEquipText {
+            get {
+                return ResourceManager.GetString("CurrencyWarsSkipEquipText", resourceCulture);
             }
         }
         
@@ -1331,11 +1754,11 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Skip equipping gear automatically.
+        ///   Looks up a localized string similar to Skip shop refresh (buy current shop only, no reroll or level-up).
         /// </summary>
-        public static string CurrencyWarsSkipEquipText {
+        public static string CurrencyWarsSkipShopRefreshText {
             get {
-                return ResourceManager.GetString("CurrencyWarsSkipEquipText", resourceCulture);
+                return ResourceManager.GetString("CurrencyWarsSkipShopRefreshText", resourceCulture);
             }
         }
         
@@ -2141,6 +2564,96 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Extension operation failed.
+        /// </summary>
+        public static string ExtensionMarketActionFailedTitle {
+            get {
+                return ResourceManager.GetString("ExtensionMarketActionFailedTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Working….
+        /// </summary>
+        public static string ExtensionMarketBusyText {
+            get {
+                return ResourceManager.GetString("ExtensionMarketBusyText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No extensions found.
+        /// </summary>
+        public static string ExtensionMarketEmptyText {
+            get {
+                return ResourceManager.GetString("ExtensionMarketEmptyText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Failed to load extension market.
+        /// </summary>
+        public static string ExtensionMarketLoadFailedTitle {
+            get {
+                return ResourceManager.GetString("ExtensionMarketLoadFailedTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to https://gh-proxy.com/.
+        /// </summary>
+        public static string ExtensionMarketProxyHint {
+            get {
+                return ResourceManager.GetString("ExtensionMarketProxyHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Only used to download extension artifacts; leave empty to connect directly.
+        /// </summary>
+        public static string ExtensionMarketProxyTooltip {
+            get {
+                return ResourceManager.GetString("ExtensionMarketProxyTooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Search name, identifier or author.
+        /// </summary>
+        public static string ExtensionMarketSearchHint {
+            get {
+                return ResourceManager.GetString("ExtensionMarketSearchHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extension Market.
+        /// </summary>
+        public static string ExtensionMarketTabText {
+            get {
+                return ResourceManager.GetString("ExtensionMarketTabText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Uninstall {0}? The extension configuration will be kept..
+        /// </summary>
+        public static string ExtensionMarketUninstallMessage {
+            get {
+                return ResourceManager.GetString("ExtensionMarketUninstallMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Uninstall extension.
+        /// </summary>
+        public static string ExtensionMarketUninstallTitle {
+            get {
+                return ResourceManager.GetString("ExtensionMarketUninstallTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Make sure the backend is running, then click Refresh to reload.
         /// </summary>
         public static string ExtensionsBackendHint {
@@ -2611,6 +3124,24 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Installed.
+        /// </summary>
+        public static string InstalledExtensionsTabText {
+            get {
+                return ResourceManager.GetString("InstalledExtensionsTabText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installed {0}.
+        /// </summary>
+        public static string InstalledVersionFormat {
+            get {
+                return ResourceManager.GetString("InstalledVersionFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to You canceled the installer download.
         /// </summary>
         public static string InstallerDownloadCanceledMessage {
@@ -2643,6 +3174,15 @@ namespace SRAFrontend.Localization {
         public static string InstallerSha256PassedMessage {
             get {
                 return ResourceManager.GetString("InstallerSha256PassedMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Install.
+        /// </summary>
+        public static string InstallText {
+            get {
+                return ResourceManager.GetString("InstallText", resourceCulture);
             }
         }
         
@@ -2769,33 +3309,6 @@ namespace SRAFrontend.Localization {
         public static string LaunchWaitTimeText {
             get {
                 return ResourceManager.GetString("LaunchWaitTimeText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Login method.
-        /// </summary>
-        public static string LoginMethodText {
-            get {
-                return ResourceManager.GetString("LoginMethodText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Account &amp; password.
-        /// </summary>
-        public static string LoginMethodPasswordText {
-            get {
-                return ResourceManager.GetString("LoginMethodPasswordText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to QR code (cloud game).
-        /// </summary>
-        public static string LoginMethodQrcodeText {
-            get {
-                return ResourceManager.GetString("LoginMethodQrcodeText", resourceCulture);
             }
         }
         
@@ -2941,6 +3454,33 @@ namespace SRAFrontend.Localization {
         public static string LogExportWriteErrorMessage {
             get {
                 return ResourceManager.GetString("LogExportWriteErrorMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Account &amp; password.
+        /// </summary>
+        public static string LoginMethodPasswordText {
+            get {
+                return ResourceManager.GetString("LoginMethodPasswordText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to QR code (cloud game).
+        /// </summary>
+        public static string LoginMethodQrcodeText {
+            get {
+                return ResourceManager.GetString("LoginMethodQrcodeText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Login method.
+        /// </summary>
+        public static string LoginMethodText {
+            get {
+                return ResourceManager.GetString("LoginMethodText", resourceCulture);
             }
         }
         
@@ -3310,6 +3850,15 @@ namespace SRAFrontend.Localization {
         public static string NotificationText {
             get {
                 return ResourceManager.GetString("NotificationText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Not installed.
+        /// </summary>
+        public static string NotInstalledText {
+            get {
+                return ResourceManager.GetString("NotInstalledText", resourceCulture);
             }
         }
         
@@ -4133,6 +4682,15 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Search.
+        /// </summary>
+        public static string SearchText {
+            get {
+                return ResourceManager.GetString("SearchText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Select all.
         /// </summary>
         public static string SelectAllText {
@@ -4673,6 +5231,15 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Drag items to reorder, right-click to delete.
+        /// </summary>
+        public static string TaskListOpHintText {
+            get {
+                return ResourceManager.GetString("TaskListOpHintText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Task Name.
         /// </summary>
         public static string TaskNameText {
@@ -4943,6 +5510,15 @@ namespace SRAFrontend.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Uninstall.
+        /// </summary>
+        public static string UninstallText {
+            get {
+                return ResourceManager.GetString("UninstallText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Unknown command: {0}.
         /// </summary>
         public static string UnknownCommandMessage {
@@ -5110,6 +5686,24 @@ namespace SRAFrontend.Localization {
         public static string UpdateText {
             get {
                 return ResourceManager.GetString("UpdateText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrade all.
+        /// </summary>
+        public static string UpgradeAllText {
+            get {
+                return ResourceManager.GetString("UpgradeAllText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrade.
+        /// </summary>
+        public static string UpgradeText {
+            get {
+                return ResourceManager.GetString("UpgradeText", resourceCulture);
             }
         }
         
@@ -5425,177 +6019,6 @@ namespace SRAFrontend.Localization {
         public static string ZipFileMissingError {
             get {
                 return ResourceManager.GetString("ZipFileMissingError", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Installed.
-        /// </summary>
-        public static string InstalledExtensionsTabText {
-            get {
-                return ResourceManager.GetString("InstalledExtensionsTabText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Extension Market.
-        /// </summary>
-        public static string ExtensionMarketTabText {
-            get {
-                return ResourceManager.GetString("ExtensionMarketTabText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Search.
-        /// </summary>
-        public static string SearchText {
-            get {
-                return ResourceManager.GetString("SearchText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Search name, identifier or author.
-        /// </summary>
-        public static string ExtensionMarketSearchHint {
-            get {
-                return ResourceManager.GetString("ExtensionMarketSearchHint", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to https://gh-proxy.com/.
-        /// </summary>
-        public static string ExtensionMarketProxyHint {
-            get {
-                return ResourceManager.GetString("ExtensionMarketProxyHint", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Only used to download extension artifacts; leave empty to connect directly.
-        /// </summary>
-        public static string ExtensionMarketProxyTooltip {
-            get {
-                return ResourceManager.GetString("ExtensionMarketProxyTooltip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Install.
-        /// </summary>
-        public static string InstallText {
-            get {
-                return ResourceManager.GetString("InstallText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Upgrade.
-        /// </summary>
-        public static string UpgradeText {
-            get {
-                return ResourceManager.GetString("UpgradeText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Uninstall.
-        /// </summary>
-        public static string UninstallText {
-            get {
-                return ResourceManager.GetString("UninstallText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Upgrade all.
-        /// </summary>
-        public static string UpgradeAllText {
-            get {
-                return ResourceManager.GetString("UpgradeAllText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Not installed.
-        /// </summary>
-        public static string NotInstalledText {
-            get {
-                return ResourceManager.GetString("NotInstalledText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Installed {0}.
-        /// </summary>
-        public static string InstalledVersionFormat {
-            get {
-                return ResourceManager.GetString("InstalledVersionFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to No extensions found.
-        /// </summary>
-        public static string ExtensionMarketEmptyText {
-            get {
-                return ResourceManager.GetString("ExtensionMarketEmptyText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Failed to load extension market.
-        /// </summary>
-        public static string ExtensionMarketLoadFailedTitle {
-            get {
-                return ResourceManager.GetString("ExtensionMarketLoadFailedTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Extension operation failed.
-        /// </summary>
-        public static string ExtensionMarketActionFailedTitle {
-            get {
-                return ResourceManager.GetString("ExtensionMarketActionFailedTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Uninstall extension.
-        /// </summary>
-        public static string ExtensionMarketUninstallTitle {
-            get {
-                return ResourceManager.GetString("ExtensionMarketUninstallTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Uninstall {0}? The extension configuration will be kept..
-        /// </summary>
-        public static string ExtensionMarketUninstallMessage {
-            get {
-                return ResourceManager.GetString("ExtensionMarketUninstallMessage", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Working….
-        /// </summary>
-        public static string ExtensionMarketBusyText {
-            get {
-                return ResourceManager.GetString("ExtensionMarketBusyText", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Drag items to reorder, right-click to delete.
-        /// </summary>
-        public static string TaskListOpHintText {
-            get {
-                return ResourceManager.GetString("TaskListOpHintText", resourceCulture);
             }
         }
     }

@@ -222,6 +222,10 @@ class ThreadStoppedError(SRAError):
         super().__init__(ErrorCode.THREAD_STOPPED, message, details)
 
 
+class CloudGameFrameError(RuntimeError):
+    """云直连视频帧不可用；识图入口必须向任务层传播，不能视为未匹配。"""
+
+
 def format_error(error: Exception) -> str:
     """格式化错误信息"""
     if isinstance(error, SRAError):
@@ -234,5 +238,6 @@ __all__ = [
     'ErrorCode',
     'SRAError',
     'ThreadStoppedError',
+    'CloudGameFrameError',
     'format_error'
 ]

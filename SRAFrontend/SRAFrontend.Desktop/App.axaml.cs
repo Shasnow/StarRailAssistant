@@ -35,7 +35,7 @@ public class App : Application
         settingsService.Load();
         serviceProvider.GetRequiredService<CacheService>().Load();
         serviceProvider.GetRequiredService<ConfigService>().Load();
-        
+
         ConfigureCulture(settingsService.Settings.Display.Language);
 
         global::SRAFrontend.Desktop.Styles.RussianTypography.Apply(this, settingsService.Settings.Display.Language);
@@ -93,6 +93,7 @@ public class App : Application
         services.AddTransient<PageViewModel, ExtensionPageViewModel>();
         services.AddTransient<PageViewModel, ConsolePageViewModel>();
         services.AddTransient<PageViewModel, SettingsPageViewModel>();
+        services.AddTransient<PageViewModel, CloudGamePageViewModel>();
         services.AddTransient<UpdateService>();
         services.AddTransient<HotfixService>();
         services.AddTransient<AnnService>();
@@ -147,7 +148,7 @@ public class App : Application
             Log.CloseAndFlush();
         };
     }
-    
+
     /// <summary>
     /// 界面语言对应的资源文化；也用于在切换语言后按新语言取提示文案。
     /// </summary>

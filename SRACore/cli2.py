@@ -721,6 +721,7 @@ class SRACli(cmd2.Cmd):
         parser.add_argument('--host', action='store_true', help=Resources.cli_argHelp_serverHost)
         parser.add_argument('--port', type=int, default=None, help=Resources.cli_argHelp_serverPort)
         parser.add_argument('--no-webui', action='store_true', help=Resources.cli_argHelp_serverNoWebui)
+        parser.add_argument('--loopback', action='store_true', help='强制只监听 127.0.0.1')
         return parser
 
     def _is_serve_running(self) -> bool:
@@ -774,6 +775,7 @@ class SRACli(cmd2.Cmd):
                 port=args.port,
                 webui=False if args.no_webui else None,
                 context=self.context,
+                loopback=args.loopback,
             )
         except SystemExit:
             # create_server 已打印缺失依赖的安装提示

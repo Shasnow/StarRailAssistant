@@ -64,7 +64,7 @@ RUNTIME_IMPORT_CHECKS = (
     "cv2", "PIL", "pyscreeze", "psutil", "rich", "loguru", "selenium", "cmd2",
     "rapidocr", "onnxruntime", "pydantic", "plyer", "pynput", "pyautogui",
     "pyperclip", "win32api", "pygetwindow", "litestar", "uvicorn", "mcp",
-    "anyio", "cryptography",
+    "anyio", "cryptography", "aiortc", "websockets", "filelock", "requests", "qrcode",
 )
 # R2 自定义域名（绑定到上传桶的公开访问基址），CLI init 从此处下载 WebUI 包与资源包
 R2_PUBLIC_BASE_URL = "https://resource.starrailassistant.top"

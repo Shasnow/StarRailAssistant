@@ -335,7 +335,8 @@ function onPointerUp(event: PointerEvent) {
   if (!inputMode.value) return
   const button = mapMouseButton(event.button)
   if (!button || !heldButtons.delete(button)) return
-  queue.push({ type: 'up', button })
+  const point = pointerToRelative(event)
+  queue.push(point ? { type: 'up', x: point.x, y: point.y, button } : { type: 'up', button })
   void pump()
 }
 

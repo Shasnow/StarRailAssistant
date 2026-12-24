@@ -13,14 +13,17 @@ from SRACore.util import encryption
 from SRACore.util.logger import logger
 from tasks.img import IMG, SGIMG
 
+
 class LoginStatus(enum.IntEnum):
     """登录状态枚举"""
+
     UNKNOWN_PAGE = -1
     LOGIN_PAGE = 0
     WELCOME_PAGE = 1
     ENTER_GAME_PAGE = 2
     IN_GAME_PAGE = 3
     NEW_VERSION_PAGE = 4
+
 
 @task(order=0)
 class StartGameTask(BaseTask):
@@ -59,19 +62,25 @@ class StartGameTask(BaseTask):
                 logger.error("未知登录状态")
                 return False
         self.start_game_click()
-        res, _ = self.operator.wait_any_img([
-            IMG.ENTER,
-            SGIMG.TRAIN_SUPPLY,
-            SGIMG.TASK_RESOURCES_MANAGE,
-            SGIMG.RESTART_FOR_UPDATE
-        ], timeout=120, interval=2)
+        res, _ = self.operator.wait_any_img(
+            [
+                IMG.ENTER,
+                SGIMG.TRAIN_SUPPLY,
+                SGIMG.TASK_RESOURCES_MANAGE,
+                SGIMG.RESTART_FOR_UPDATE,
+            ],
+            timeout=120,
+            interval=2,
+        )
         if res == 0:
             # 月卡界面可能因网络波动或设备性能延迟弹出，等待确认
             if self.operator.wait_img(SGIMG.TRAIN_SUPPLY, timeout=3, interval=1):
                 self._collect_monthly_card()
                 return True
             if self.operator.type == "Browser":
-                self.operator.change_auto_battle(True)  # 云游戏需要在进入游戏后切换自动战斗模式  # pyright: ignore[reportAttributeAccessIssue]
+                self.operator.change_auto_battle(
+                    True
+                )  # 云游戏需要在进入游戏后切换自动战斗模式  # pyright: ignore[reportAttributeAccessIssue]
             return True
         elif res == 1:
             self._collect_monthly_card()
@@ -85,7 +94,9 @@ class StartGameTask(BaseTask):
                 return False
             logger.info("需要重启游戏以完成更新，正在重启游戏...")
             self.operator.click_img(IMG.ENSURE2)
-            return self.login_and_enter_game(_retry_count=_retry_count + 1)  # 递归调用重新登录进入游戏
+            return self.login_and_enter_game(
+                _retry_count=_retry_count + 1
+            )  # 递归调用重新登录进入游戏
         else:
             logger.error(f"未知游戏状态，当前状态码: {res}，预期状态码: 0~3")
             return False
@@ -98,14 +109,20 @@ class StartGameTask(BaseTask):
         self.operator.click_point(0.5, 0.5, y_offset=+400)
 
     def launch_game(self):
-        """启动游戏"""
+        """启动所选游戏运行环境。"""
         if self.operator.type == "Browser":
             self.operator.launch(0, "")
+            return
+        if self.operator.type == "CloudDirect":
             return
         if self.config.StartGame.isUseGlobalGamePath:
             game_path_index = self.settings.General.gamePathIndex
             game_paths: list[str] = self.settings.General.gamePaths
-            raw_path = game_paths[game_path_index] if game_path_index < len(game_paths) else None
+            raw_path = (
+                game_paths[game_path_index]
+                if game_path_index < len(game_paths)
+                else None
+            )
         else:
             raw_path = self.config.StartGame.gamePath
         if not raw_path:
@@ -114,24 +131,26 @@ class StartGameTask(BaseTask):
         self.operator.launch(channel=self.config.StartGame.gameChannel, path=raw_path)
 
     def login(self) -> int:
-        """登录游戏
+        """登录游戏。
 
         Returns:
             int: -1 登录失败，1 登录成功，2 欢迎界面，3 已在游戏中
         """
         if self.operator.type == OperatorType.Browser:
             return self._browser_login()
+        if self.operator.type == "CloudDirect":
+            return self.operator.login("", "", relogin=False,
+                account_tag=self.config.StartGame.cloudAccountId or "")
         status = self._detect_login_state()
-        if status is None:  # 等待登录界面超时
+        if status is None:
             return -1
-        if status != LoginStatus.LOGIN_PAGE:  # 不在登录界面，说明已经登录过
+        if status != LoginStatus.LOGIN_PAGE:
             logger.info(f"登录状态 {status}")
             if status == LoginStatus.NEW_VERSION_PAGE:
                 logger.error("游戏需要更新，请手动更新游戏后重试")
                 return -1
             if self.config.StartGame.isReLogin and status != LoginStatus.IN_GAME_PAGE:
-                # 登出失败时沿用当前登录状态，避免在残留弹窗遮挡的界面上继续走账号登录
-                if not self.logout():  # 登出后走账号密码登录
+                if not self.logout():
                     logger.warning("登出失败，沿用当前登录状态继续")
                     return status
             else:
@@ -144,12 +163,17 @@ class StartGameTask(BaseTask):
         account_tag = self.config.Name
         if self.config.StartGame.loginMethod == 1:
             logger.info("使用扫码登录云游戏")
-            return self.operator.qrcode_login(relogin=self.config.StartGame.isReLogin,
-                                              account_tag=account_tag)
+            return self.operator.qrcode_login(
+                relogin=self.config.StartGame.isReLogin, account_tag=account_tag
+            )
         user = encryption.decryptor(self.config.StartGame.EncryptedUsername)
         passwd = encryption.decryptor(self.config.StartGame.EncryptedPassword)
-        return self.operator.login(user, passwd, relogin=self.config.StartGame.isReLogin,
-                                   account_tag=account_tag)
+        return self.operator.login(
+            user,
+            passwd,
+            relogin=self.config.StartGame.isReLogin,
+            account_tag=account_tag,
+        )
 
     def _detect_login_state(self) -> LoginStatus | None:
         """检测当前登录状态，遇到隐私协议界面自动点击同意并重新检测（最多 3 次）
@@ -157,29 +181,35 @@ class StartGameTask(BaseTask):
         Returns:
             LoginStatus | None: 当前登录状态；等待登录界面超时返回 None
         """
-        login_pages = [
-                SGIMG.SETTINGS,
-                IMG.ENTER,
-                SGIMG.NEW_VERSION]
+        login_pages = [SGIMG.SETTINGS, IMG.ENTER, SGIMG.NEW_VERSION]
         # 顺序即优先级：滑块验证码需最先识别，避免被同屏的「登录」按钮抢先命中
         login_texts: list[str | StrMatcher] = [
             self.SLIDER_CAPTCHA_TEXT,
             "登录",
             "欢迎",
             EqualsMatcher("同意"),
-            "开始游戏"]
+            "开始游戏",
+        ]
         for _ in range(3):
-            index, result = self.operator.wait_any([
-                lambda: self.operator.locate_any(login_pages),
-                lambda: self.operator.ocr_match_any(login_texts)],
-                timeout=60, interval=1)
+            index, result = self.operator.wait_any(
+                [
+                    lambda: self.operator.locate_any(login_pages),
+                    lambda: self.operator.ocr_match_any(login_texts),
+                ],
+                timeout=60,
+                interval=1,
+            )
             match index:
                 case -1:
                     logger.error("等待登录界面超时，请检查游戏状态")
                     return None
                 case 0:  # 特征图片定位
                     page_index: int = typing.cast(int, result[0])  # pyright: ignore[reportOptionalSubscript, reportIndexIssue]
-                    return (LoginStatus.ENTER_GAME_PAGE, LoginStatus.IN_GAME_PAGE, LoginStatus.NEW_VERSION_PAGE)[page_index]
+                    return (
+                        LoginStatus.ENTER_GAME_PAGE,
+                        LoginStatus.IN_GAME_PAGE,
+                        LoginStatus.NEW_VERSION_PAGE,
+                    )[page_index]
                 case 1:  # OCR 匹配
                     ocr_index, box = typing.cast(tuple, result)
                     match ocr_index:
@@ -191,7 +221,9 @@ class StartGameTask(BaseTask):
                         case 2:  # "欢迎"
                             return LoginStatus.WELCOME_PAGE
                         case 3:  # "同意" - 隐私协议界面，点击后重新检测
-                            self.operator.click_box(typing.cast('Box', box), after_sleep=1)
+                            self.operator.click_box(
+                                typing.cast("Box", box), after_sleep=1
+                            )
                         case 4:  # "开始游戏" - 已保存登录记录，可直接进入
                             return LoginStatus.ENTER_GAME_PAGE
         return LoginStatus.UNKNOWN_PAGE
@@ -232,7 +264,14 @@ class StartGameTask(BaseTask):
                 return -1
         else:
             logger.info("未启用自动登录，请手动完成登录")
-        if self.operator.wait_ocr_any(["欢迎", "开始游戏", "点击进入"], from_x=0.44, from_y=0.07, to_x=0.6, to_y=0.9, timeout=180):
+        if self.operator.wait_ocr_any(
+            ["欢迎", "开始游戏", "点击进入"],
+            from_x=0.44,
+            from_y=0.07,
+            to_x=0.6,
+            to_y=0.9,
+            timeout=180,
+        ):
             return 1
         logger.warning("登录后等待欢迎界面超时，请检查游戏状态")
         return -1
@@ -253,9 +292,11 @@ class StartGameTask(BaseTask):
         deadline = time.time() + timeout
         while time.time() < deadline:
             # 顺序即优先级：账号输入框的占位符「输入手机号/邮箱」是判断登录界面最稳定的依据
-            index, box = self.operator.wait_ocr_any(["邮箱", "其他账号", "账号密码"],
-                                                    interval=1,
-                                                    timeout=max(deadline - time.time(), 1))
+            index, box = self.operator.wait_ocr_any(
+                ["邮箱", "其他账号", "账号密码"],
+                interval=1,
+                timeout=max(deadline - time.time(), 1),
+            )
             match index:
                 case 0:
                     return True
@@ -321,7 +362,10 @@ class StartGameTask(BaseTask):
     def select_global_server(self):
         """Select and confirm the configured global server before login."""
         labels = ["Asia", "Europe", "America", "TW,HK,MO"]
-        server_index = max(0, min(int(getattr(self.config.StartGame, "gameServer", 0)), len(labels) - 1))
+        server_index = max(
+            0,
+            min(int(getattr(self.config.StartGame, "gameServer", 0)), len(labels) - 1),
+        )
         target = labels[server_index]
         # All four bounds are required for cropped OCR so the returned box is
         # offset back into window coordinates correctly before click_box().
@@ -336,7 +380,9 @@ class StartGameTask(BaseTask):
         if index < 0 or box is None:
             logger.warning("未检测到国际服区服选择器，跳过区服切换")
             return False
-        logger.info(f"打开国际服区服选择器，当前区服: {labels[index]}，目标区服: {target}")
+        logger.info(
+            f"打开国际服区服选择器，当前区服: {labels[index]}，目标区服: {target}"
+        )
         self.operator.click_box(box, after_sleep=1)
         index, _ = self.operator.wait_ocr_any(["服务器列表", "Server List"], timeout=10)
         if index < 0:
@@ -362,8 +408,15 @@ class StartGameTask(BaseTask):
             bool: 是否已处于登录界面（登出成功或本身无需登出）
         """
         logger.info("登出账号")
-        idx, box = self.operator.wait_ocr_any(["登出", "登入"], interval=1, timeout=60, from_x=0.9375, from_y=0.1204,
-                                              to_x=0.96875, to_y=0.3935)
+        idx, box = self.operator.wait_ocr_any(
+            ["登出", "登入"],
+            interval=1,
+            timeout=60,
+            from_x=0.9375,
+            from_y=0.1204,
+            to_x=0.96875,
+            to_y=0.3935,
+        )
         if idx == 1:
             # 已经在登录界面，无需登出
             return True
@@ -385,7 +438,13 @@ class StartGameTask(BaseTask):
             bool: 弹窗是否已关闭
         """
         for _ in range(3):
-            box = self.operator.ocr_match(self.LOGOUT_CONFIRM_BUTTON, from_x=0.325,from_y=0.3, to_x=0.675, to_y=0.7)
+            box = self.operator.ocr_match(
+                self.LOGOUT_CONFIRM_BUTTON,
+                from_x=0.325,
+                from_y=0.3,
+                to_x=0.675,
+                to_y=0.7,
+            )
             if box is None:
                 return True
             self.operator.click_box(box, after_sleep=1)
@@ -394,11 +453,26 @@ class StartGameTask(BaseTask):
     def start_game_click(self):
         if self.config.StartGame.gameChannel == 2:
             self.select_global_server()
-        result, _ = self.operator.wait_ocr_any(["开始游戏", "点击进入"], interval=1, timeout=60, from_x=0.44,
-                                               from_y=0.74, to_x=0.57, to_y=0.97)
+        result, _ = self.operator.wait_ocr_any(
+            ["开始游戏", "点击进入"],
+            interval=1,
+            timeout=60,
+            from_x=0.44,
+            from_y=0.74,
+            to_x=0.57,
+            to_y=0.97,
+        )
         if result == 0:
             self.operator.click_point(0.5, 0.6, after_sleep=1.5)
-            self.operator.wait_ocr("点击进入", interval=1, timeout=20, from_x=0.44, from_y=0.74, to_x=0.57, to_y=0.97)
+            self.operator.wait_ocr(
+                "点击进入",
+                interval=1,
+                timeout=20,
+                from_x=0.44,
+                from_y=0.74,
+                to_x=0.57,
+                to_y=0.97,
+            )
             self.operator.click_point(0.5, 0.5)
             return True
         elif result == 1:

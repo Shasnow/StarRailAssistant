@@ -28,9 +28,30 @@
                 class="dirty-dot" :title="t('common.unsaved')" /></span>
           </template>
           <div class="tab-pane-body">
+            <el-alert v-if="tab.key === 'missionAccomplished' && modeLoadFailed" class="detail-alert"
+              type="warning" :title="t('config.cloudModeLoadFailed')" :closable="false">
+              <el-button size="small" @click="loadCloudMode">{{ t('common.retry') }}</el-button>
+            </el-alert>
             <SchemaForm :schema="tab.schema" :doc="doc" :model-value="configModel[tab.key]"
               :baseline="baselineModel ? baselineModel[tab.key] : undefined"
-              @update:model-value="configModel[tab.key] = $event" />
+              @update:model-value="configModel[tab.key] = $event">
+              <template v-if="tab.key === 'startGame'" #cloudAccountId="{ value, update }">
+                <el-select :model-value="value ?? ''" :empty-values="[null, undefined]"
+                  :aria-label="t('cloudGame.accountsTitle')" @update:model-value="update($event || null)">
+                  <el-option :label="t('cloudGame.accountDefault')" value="" />
+                  <el-option v-for="account in cloudAccounts" :key="account.id"
+                    :label="account.name" :value="account.id" />
+                </el-select>
+              </template>
+              <template v-for="(forced, field) in tab.key === 'missionAccomplished' && cloudDirect !== false ? cloudCompletion : undefined"
+                :key="field" #[field]="{ value }">
+                <div class="locked-switch">
+                  <el-switch disabled :aria-label="field" :model-value="cloudDirect ? forced : value === true"
+                    :loading="cloudDirect === undefined && !modeLoadFailed" />
+                  <span v-if="cloudDirect">{{ t(forced ? 'config.cloudForcedOn' : 'config.cloudForcedOff') }}</span>
+                </div>
+              </template>
+            </SchemaForm>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -53,7 +74,9 @@ import { useI18n } from 'vue-i18n'
 
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { fetchCloudAccounts, type CloudGameAccount } from '@/api/cloudgame'
 import { fetchOpenApiSpec } from '@/api/openapi'
+import { fetchSettings } from '@/api/settings'
 import type { TasksConfigPayload } from '@/api/configs'
 import { useConfigsStore } from '@/stores/configs'
 import type { OpenApiDocument, SchemaNode } from '@/utils/schemaForm'
@@ -76,6 +99,22 @@ const props = withDefaults(
 )
 
 const configsStore = useConfigsStore()
+const cloudAccounts = ref<CloudGameAccount[]>([])
+
+// 仅在插槽中展示云直连的实际行为，不改动配置、保存基线或提交值。
+const cloudCompletion = { enabled: true, exitGame: true, logout: false } as const
+const cloudDirect = ref<boolean>()
+const modeLoadFailed = ref(false)
+
+async function loadCloudMode() {
+  modeLoadFailed.value = false
+  try {
+    const settings = await fetchSettings()
+    cloudDirect.value = settings.general?.['cloudGame.direct'] === true
+  } catch {
+    modeLoadFailed.value = true
+  }
+}
 
 const doc = ref<OpenApiDocument | null>(null)
 const loading = ref(true)
@@ -137,6 +176,10 @@ async function load() {
       configModel[key] = buildDefaultModel(spec, node)
     }
     activeTab.value = tabs.value[0]?.key ?? ''
+    if (tabs.value.some(tab => tab.key === 'missionAccomplished')) void loadCloudMode()
+    if (!__IS_DEMO__ && tabs.value.some(tab => tab.key === 'startGame' && tab.schema.properties?.cloudAccountId)) {
+      void loadCloudAccounts()
+    }
     await applyBackendValues()
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : String(err)
@@ -182,6 +225,15 @@ async function save(): Promise<boolean> {
   return ok
 }
 
+async function loadCloudAccounts() {
+  try {
+    const { accounts } = await fetchCloudAccounts()
+    cloudAccounts.value = accounts.filter(account => !account.corrupt)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
+
 onMounted(load)
 
 // 供父组件（HomeView）在切换配置前检查未保存更改并触发保存
@@ -224,6 +276,14 @@ defineExpose({
 
 .tab-pane-body {
   min-height: 160px;
+}
+
+.locked-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-text);
 }
 
 .detail-alert {

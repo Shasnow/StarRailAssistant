@@ -12,7 +12,12 @@
         <suki:GroupBox>
             <suki:GroupBox.Header>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                    <CheckBox Content="{x:Static lang:Resources.AfterTasksCompleteText}" IsChecked="{Binding MissionAccomplishedConfig.IsEnabled}"/>
+                    <CheckBox Content="{x:Static lang:Resources.AfterTasksCompleteText}"
+                              IsVisible="{Binding !GeneralSettings.IsCloudDirectEnabled}"
+                              IsChecked="{Binding MissionAccomplishedConfig.IsEnabled}" />
+                    <CheckBox Content="{x:Static lang:Resources.AfterTasksCompleteText}"
+                              IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}"
+                              IsEnabled="False" IsChecked="True" />
                     <Button Content="&#xE3D0;" Classes="Flat Icon" Height="20" FontSize="14"
                             Command="{Binding SingleTaskCommand}"
                             CommandParameter="MissionAccomplishTask"
@@ -22,8 +27,15 @@
             </suki:GroupBox.Header>
             <ScrollViewer>
                 <StackPanel Margin="10" Spacing="20">
-                    <CheckBox IsChecked="{Binding MissionAccomplishedConfig.IsLogout}" Content="{x:Static lang:Resources.LogoutAccountText}" />
-                    <CheckBox IsChecked="{Binding MissionAccomplishedConfig.IsExitGame}" Content="{x:Static lang:Resources.ExitGameText}" />
+                    <StackPanel Spacing="20" IsVisible="{Binding !GeneralSettings.IsCloudDirectEnabled}">
+                        <CheckBox IsChecked="{Binding MissionAccomplishedConfig.IsLogout}" Content="{x:Static lang:Resources.LogoutAccountText}" />
+                        <CheckBox IsChecked="{Binding MissionAccomplishedConfig.IsExitGame}" Content="{x:Static lang:Resources.ExitGameText}" />
+                    </StackPanel>
+                    <StackPanel Spacing="20" IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}">
+                        <TextBlock Text="{Binding CloudDirectCompletionHint}" TextWrapping="Wrap" FontSize="12" />
+                        <CheckBox IsEnabled="False" IsChecked="False" Content="{x:Static lang:Resources.LogoutAccountText}" />
+                        <CheckBox IsEnabled="False" IsChecked="True" Content="{x:Static lang:Resources.ExitGameText}" />
+                    </StackPanel>
                     <CheckBox IsChecked="{Binding MissionAccomplishedConfig.IsExitApp}" Content="{x:Static lang:Resources.CloseProgramText}" />
                     <RadioButton IsChecked="{Binding MissionAccomplishedConfig.IsShutdown}" Content="{x:Static lang:Resources.ShutdownText}" />
                     <RadioButton IsChecked="{Binding MissionAccomplishedConfig.IsSleep}" Content="{x:Static lang:Resources.SleepText}" />

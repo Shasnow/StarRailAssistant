@@ -11,10 +11,14 @@ from tasks.img import IMG, MAIMG
 class MissionAccomplishTask(BaseTask):
     """任务完成任务"""
     def run(self):
-        if self.config.MissionAccomplished.isLogout:
-            self.logout()
-        if self.config.MissionAccomplished.isExitGame:
-            self.quit_game()
+        if self.operator.type == "CloudDirect":
+            logger.info("云直连：退出云游戏，保留账号登录状态")
+            self.operator.kill()
+        else:
+            if self.config.MissionAccomplished.isLogout:
+                self.logout()
+            if self.config.MissionAccomplished.isExitGame:
+                self.quit_game()
         if self.config.MissionAccomplished.isShutdown:
             self.shutdown()
         elif self.config.MissionAccomplished.isSleep:

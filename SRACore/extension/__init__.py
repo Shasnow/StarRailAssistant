@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from SRACore.localization import Resources
 from SRACore.models.app_settings import AppSettings
 from SRACore.notification import try_send_notification
-from SRACore.operators.factory import OperatorFactory, OperatorType
+from SRACore.operators.factory import OperatorFactory
 from SRACore.task import Executable, TaskRegistry, task_registry
 from SRACore.thread.runner import Runner
 from SRACore.util.const import AppDataDir, ConfigsDir
@@ -290,10 +290,10 @@ def _import_extension_module(module_name: str, package_dir: Path) -> None:
 
 
 def _get_extension_dependencies(
-    package: str,
-    package_path: Path,
-    module_names: set[str],
-    current_module: str,
+        package: str,
+        package_path: Path,
+        module_names: set[str],
+        current_module: str,
 ) -> set[str]:
     """Return newly loaded modules that belong to the extension package."""
     package_root = package_path.resolve()
@@ -396,13 +396,13 @@ def _import_extension_modules(package: str, *, reload_existing: bool) -> None:
             else:
                 _import_extension_module(module_name, package_dir)
             _extension_dependencies[module_name] = (
-                known_dependencies
-                | _get_extension_dependencies(
-                    package,
-                    pkg_path,
-                    set(sys.modules) - modules_before,
-                    module_name,
-                )
+                    known_dependencies
+                    | _get_extension_dependencies(
+                package,
+                pkg_path,
+                set(sys.modules) - modules_before,
+                module_name,
+            )
             )
             logger.debug(f"Extension '{entry.name}' imported, dependencies: "
                          f"{_extension_dependencies[module_name]}")
@@ -544,8 +544,8 @@ def extension(_cls: _ExtCls | None = None, /, *, identifier: str | None = None,
         _name = name or cls.__name__
         _desc = description or (cls.__doc__.strip().splitlines()[0] if cls.__doc__ else "")
         reg.register(_id, cls, resolved_config, name=_name, description=_desc,
-                    is_background=background, package_dir=_resolve_package_dir(cls),
-                    executable=executable)
+                     is_background=background, package_dir=_resolve_package_dir(cls),
+                     executable=executable)
         if executable and cls.run is BaseExtension.run:
             logger.warning(f"Extension '{_id}' 标记为可执行但没有重写 run()")
         _config_name = resolved_config.__name__ if resolved_config else "None"
@@ -726,10 +726,7 @@ class ExtensionRunner(Runner):
     def _create_operator(self) -> 'IOperator':
         """根据设置创建 IOperator 实例"""
         settings = self._settings.settings
-        optype = (OperatorType.Browser
-                  if settings.General.isCloudGameEnabled
-                  else OperatorType.Local)
-        return OperatorFactory.get_operator(optype, settings, self.stop_event)
+        return OperatorFactory.for_settings(settings, self.stop_event)
 
     def apply_task_hooks(self) -> None:
         """对所有已注册扩展执行任务注册后钩子（见 ``run_task_hooks``）。"""

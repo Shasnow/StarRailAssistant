@@ -73,6 +73,11 @@ public partial class StartGameConfig : ObservableObject
     [property: Description("登录方式，0-账号密码，1-扫码登录（仅云游戏）")]
     private int _loginMethod;
 
+    [ObservableProperty]
+    [property: JsonPropertyName("cloudAccountId")]
+    [property: Description("云直连账户；留空时使用当前选择的账户")]
+    private string? _cloudAccountId;
+
     [ObservableProperty] [property: JsonIgnore]
     private string _password = "";
 

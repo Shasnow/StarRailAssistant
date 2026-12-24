@@ -4815,7 +4815,7 @@ class CurrencyWars(Executable):
         # 保留既有身份、星级和读取时效，交给原有购后局部复核/常规扫描更新，
         # 不因未知奖励清空全场记录，也不增加领取专用的全场复核。
         logger.info("收集水晶")
-        if self.operator.type == "Local":
+        if self.operator.type in ("Local", "CloudDirect"):
             for points in ((0.68, 0.20, 0.82, 0.18), (0.68, 0.25, 0.82, 0.25),
                            (0.68, 0.30, 0.83, 0.30), (0.68, 0.35, 0.84, 0.35),
                            (0.68, 0.40, 0.83, 0.40)):

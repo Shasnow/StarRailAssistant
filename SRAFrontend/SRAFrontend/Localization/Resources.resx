@@ -293,8 +293,13 @@
         <value>Working Directory</value>
     </data>
     <data name="CloudGameText" xml:space="preserve">
-        <value>Use StarRail Cloud Game (Experimental)</value>
+        <value>Use cloud game browser automation</value>
     </data>
+    <data name="CloudGameDirectText" xml:space="preserve">
+        <value>Use direct Cloud Game connection (Experimental)</value>
+    </data>
+    <data name="CloudDirectUnavailableText" xml:space="preserve"><value>This setting is unavailable in Cloud Direct mode.</value></data>
+    <data name="CloudModeNextLaunchText" xml:space="preserve"><value>Mode changes apply to new sessions; running instances are unaffected.</value></data>
     <data name="CloudGameBrowserText" xml:space="preserve">
         <value>Browser</value>
     </data>
@@ -307,6 +312,49 @@
     <data name="CloudGameMuteAudioText" xml:space="preserve">
         <value>Browser mute audio</value>
     </data>
+    <data name="CloudManageTitle" xml:space="preserve"><value>Cloud game</value></data>
+    <data name="CloudPanelText" xml:space="preserve"><value>Cloud game</value></data>
+    <data name="CloudEnableHint" xml:space="preserve"><value>Enable “Use direct Cloud Game connection” in Settings → Task Settings.</value></data>
+    <data name="CloudOpenSettings" xml:space="preserve"><value>Go to settings</value></data>
+    <data name="CloudAccountsTitle" xml:space="preserve"><value>Cloud game accounts</value></data>
+    <data name="CloudLoginTitle" xml:space="preserve"><value>Login and connection</value></data>
+    <data name="CloudLiveTitle" xml:space="preserve"><value>Live view</value></data>
+    <data name="CloudDisconnected" xml:space="preserve"><value>Disconnected</value></data>
+    <data name="CloudBackendUnavailable" xml:space="preserve"><value>Cannot connect to the backend. Check its status in Console, then reopen Cloud game.</value></data>
+    <data name="CloudAccountSelect" xml:space="preserve"><value>Select account</value></data>
+    <data name="CloudAccountName" xml:space="preserve"><value>Account name</value></data>
+    <data name="CloudCreate" xml:space="preserve"><value>Create</value></data>
+    <data name="CloudRename" xml:space="preserve"><value>Rename</value></data>
+    <data name="CloudDelete" xml:space="preserve"><value>Delete</value></data>
+    <data name="CloudResetFingerprint" xml:space="preserve"><value>Reset fingerprint</value></data>
+    <data name="CloudResetFingerprintConfirm" xml:space="preserve"><value>Reset the device fingerprint for “{0}”?</value></data>
+    <data name="CloudLoginAccount" xml:space="preserve"><value>Login account</value></data>
+    <data name="CloudPassword" xml:space="preserve"><value>Password</value></data>
+    <data name="CloudCookieLogin" xml:space="preserve"><value>Cookie login</value></data>
+    <data name="CloudPasswordLogin" xml:space="preserve"><value>Password login</value></data>
+    <data name="CloudDisconnect" xml:space="preserve"><value>Disconnect</value></data>
+    <data name="CloudRefreshWallet" xml:space="preserve"><value>Refresh wallet</value></data>
+    <data name="CloudConnected" xml:space="preserve"><value>Connected</value></data>
+    <data name="CloudStage" xml:space="preserve"><value>Stage</value></data>
+    <data name="CloudIdle" xml:space="preserve"><value>Idle</value></data>
+    <data name="CloudSmsCode" xml:space="preserve"><value>SMS code</value></data>
+    <data name="CloudSubmit" xml:space="preserve"><value>Submit</value></data>
+    <data name="CloudInputHint" xml:space="preserve"><value>Click the live frame, then use the keyboard or mouse. Input is sent to the active game window.</value></data>
+    <data name="CloudDeleteConfirm" xml:space="preserve"><value>Delete this cloud account?</value></data>
+    <data name="CloudReplaceLogin" xml:space="preserve"><value>Replace active login?</value></data>
+    <data name="CloudReplaceConfirm" xml:space="preserve"><value>An existing cloud login or session is active. Continue to cancel or disconnect it and replace it?</value></data>
+    <data name="CloudSelectFirst" xml:space="preserve"><value>Select an account first.</value></data>
+    <data name="CloudWalletUnavailable" xml:space="preserve"><value>Wallet data unavailable.</value></data>
+    <data name="CloudFreeMinutes" xml:space="preserve"><value>Free minutes</value></data>
+    <data name="CloudCoinMinutes" xml:space="preserve"><value>Coin minutes</value></data>
+    <data name="CloudPlayCard" xml:space="preserve"><value>Play-card seconds</value></data>
+    <data name="CloudWalletRemaining" xml:space="preserve"><value>Total remaining minutes</value></data>
+    <data name="CloudAccountConfig" xml:space="preserve"><value>Cloud Direct account</value></data>
+    <data name="CloudAccountCurrent" xml:space="preserve"><value>Current global account: {0}</value></data>
+    <data name="CloudPreferCoinQueue" xml:space="preserve"><value>Prefer cloud coins for the queue</value></data>
+    <data name="CloudPreferCoinQueueDescription" xml:space="preserve"><value>Use cloud coins when the free queue exceeds 2 minutes or free time is exhausted.</value></data>
+    <data name="CloudLiveStart" xml:space="preserve"><value>Start live view</value></data>
+    <data name="CloudLiveStop" xml:space="preserve"><value>Stop live view</value></data>
     <data name="EnableOverlayText" xml:space="preserve">
         <value>Enable Overlay</value>
     </data>
@@ -1550,6 +1598,9 @@ Please choose another folder.</value>
     </data>
     <data name="AfterTasksCompleteText" xml:space="preserve">
         <value>After tasks complete</value>
+    </data>
+    <data name="CloudDirectCompletionHint" xml:space="preserve">
+        <value>Cloud Direct always exits the game after tasks finish without logging you out. Switching to another mode restores your settings for these options.</value>
     </data>
     <data name="LogoutAccountText" xml:space="preserve">
         <value>Log out of the current account</value>

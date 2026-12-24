@@ -15,7 +15,7 @@ public enum UiLanguage
 
 public class AppSettings
 {
-    public const string Version = "2.28.1"; // 应用版本号
+    public const string Version = "2.29.0-beta.1"; // 应用版本号
 
     [JsonPropertyName("general"), Description("通用设置")] public GeneralSettings General { get; init; } = new();
 
@@ -121,7 +121,7 @@ public partial class GeneralSettings : ObservableObject
 
     [ObservableProperty]
     [property: JsonPropertyName("cloudGame.enabled")]
-    [property: Description("是否使用云游戏")]
+    [property: Description("是否使用云游戏浏览器自动化")]
     private bool _isCloudGameEnabled;
 
     [ObservableProperty]
@@ -143,6 +143,11 @@ public partial class GeneralSettings : ObservableObject
     [property: JsonPropertyName("cloudGame.browser.muteAudio")]
     [property: Description("云游戏使用的浏览器是否静音")]
     private bool _isCloudGameBrowserMuteAudio;
+
+    [ObservableProperty]
+    [property: JsonPropertyName("cloudGame.direct")]
+    [property: Description("是否使用云协议直连")]
+    private bool _isCloudDirectEnabled;
 
     [ObservableProperty]
     [property: JsonPropertyName("keybindings.e")]
@@ -492,7 +497,8 @@ public partial class NotificationSettings : ObservableObject
     [Description("SMTP 授权码（加密存储）")]
     public string EncryptedSmtpAuthCode { get; set; } = "";
 
-    [ObservableProperty] [property: JsonIgnore]
+    [ObservableProperty]
+    [property: JsonIgnore]
     private string _smtpAuthCode = "";
 
     [ObservableProperty]

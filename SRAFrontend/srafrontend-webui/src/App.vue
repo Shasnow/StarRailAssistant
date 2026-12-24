@@ -24,7 +24,7 @@ const bare = computed(() => route.meta.bare === true)
       <NavBar />
 
       <!-- 全局 Hero：所有页面共用，内容区紧随其后 -->
-      <HeroSection />
+      <HeroSection v-if="route.meta.hideHero !== true" />
     </template>
 
     <main id="page-content" class="page-content">

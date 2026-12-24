@@ -138,6 +138,12 @@ public partial class SettingsPageViewModel : PageViewModel
     private AppSettings Settings => _settingsService.Settings;
     public GeneralSettings GeneralSettings => Settings.General;
 
+    public string CloudModeNextLaunchText =>
+        Resources.ResourceManager.GetString("CloudModeNextLaunchText", Resources.Culture) ?? string.Empty;
+
+    public string CloudDirectUnavailableText =>
+        Resources.ResourceManager.GetString("CloudDirectUnavailableText", Resources.Culture) ?? string.Empty;
+
     // 显示模式在配置里以中文值保存，展示文案按界面语言取资源。
     private static readonly string[] FullScreenModeValues = ["窗口化", "全屏幕"];
 
@@ -191,65 +197,65 @@ public partial class SettingsPageViewModel : PageViewModel
         get => Settings.Notification.OnStart.Contains("StartGameTask");
         set => ToggleNotification("StartGameTask", value, Settings.Notification.OnStart);
     }
-    
+
     public bool StartGameOnComplete
     {
         get => Settings.Notification.OnCompleted.Contains("StartGameTask");
         set => ToggleNotification("StartGameTask", value, Settings.Notification.OnCompleted);
     }
-    
+
     // 清体力
     public bool TrailblazePowerOnStart
     {
         get => Settings.Notification.OnStart.Contains("TrailblazePowerTask");
         set => ToggleNotification("TrailblazePowerTask", value, Settings.Notification.OnStart);
     }
-    
+
     public bool TrailblazePowerOnComplete
     {
         get => Settings.Notification.OnCompleted.Contains("TrailblazePowerTask");
         set => ToggleNotification("TrailblazePowerTask", value, Settings.Notification.OnCompleted);
     }
-    
+
     // 领取奖励
     public bool ReceiveRewardsOnStart
     {
         get => Settings.Notification.OnStart.Contains("ReceiveRewardsTask");
         set => ToggleNotification("ReceiveRewardsTask", value, Settings.Notification.OnStart);
     }
-    
+
     public bool ReceiveRewardsOnComplete
     {
         get => Settings.Notification.OnCompleted.Contains("ReceiveRewardsTask");
         set => ToggleNotification("ReceiveRewardsTask", value, Settings.Notification.OnCompleted);
     }
-    
+
     // 旷宇纷争
     public bool CosmicStrifeOnStart
     {
         get => Settings.Notification.OnStart.Contains("CosmicStrifeTask");
         set => ToggleNotification("CosmicStrifeTask", value, Settings.Notification.OnStart);
     }
-    
+
     public bool CosmicStrifeOnComplete
     {
         get => Settings.Notification.OnCompleted.Contains("CosmicStrifeTask");
         set => ToggleNotification("CosmicStrifeTask", value, Settings.Notification.OnCompleted);
     }
-    
+
     // 任务完成
     public bool MissionAccomplishOnStart
     {
         get => Settings.Notification.OnStart.Contains("MissionAccomplishTask");
         set => ToggleNotification("MissionAccomplishTask", value, Settings.Notification.OnStart);
     }
-    
+
     public bool MissionAccomplishOnComplete
     {
         get => Settings.Notification.OnCompleted.Contains("MissionAccomplishTask");
         set => ToggleNotification("MissionAccomplishTask", value, Settings.Notification.OnCompleted);
     }
-    
+
     private void ToggleNotification(string taskName, bool value, ObservableCollection<string> collection)
     {
         if (value)
@@ -577,7 +583,7 @@ public partial class SettingsPageViewModel : PageViewModel
     {
         _ = _commonModel.CheckDesktopShortcut(true);
     }
-    
+
     [RelayCommand]
     private void OpenFolder(string folder)
     {
@@ -840,7 +846,7 @@ public partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>
-    ///     发送测试通知的通用方法
+    /// 发送测试通知的通用方法。
     /// </summary>
     /// <param name="title">测试标题</param>
     /// <param name="validation">验证条件，返回 true 表示验证通过；对于需要提前发送命令的情况，可在此执行命令</param>
@@ -856,7 +862,7 @@ public partial class SettingsPageViewModel : PageViewModel
             _commonModel.ShowErrorToast(title, errorMessage);
             return;
         }
-        
+
         var success = await _backendService.SendInputAsync(command);
 
         if (success)

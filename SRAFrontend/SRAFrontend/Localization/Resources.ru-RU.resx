@@ -293,8 +293,13 @@
     <value>Рабочая папка</value>
   </data>
   <data name="CloudGameText" xml:space="preserve">
-    <value>Облачная версия игры (экспериментально)</value>
+    <value>Облачная игра через браузер</value>
   </data>
+  <data name="CloudGameDirectText" xml:space="preserve">
+    <value>Прямое подключение к облачной игре (экспериментально)</value>
+  </data>
+    <data name="CloudDirectUnavailableText" xml:space="preserve"><value>Этот параметр недоступен в режиме прямого облачного подключения.</value></data>
+    <data name="CloudModeNextLaunchText" xml:space="preserve"><value>Изменения режима применяются к новым сеансам; запущенные экземпляры не затрагиваются.</value></data>
   <data name="CloudGameBrowserText" xml:space="preserve">
     <value>Браузер</value>
   </data>
@@ -307,6 +312,49 @@
   <data name="CloudGameMuteAudioText" xml:space="preserve">
     <value>Без звука в браузере</value>
   </data>
+  <data name="CloudManageTitle" xml:space="preserve"><value>Облачная игра</value></data>
+  <data name="CloudPanelText" xml:space="preserve"><value>Облачная игра</value></data>
+  <data name="CloudEnableHint" xml:space="preserve"><value>Включите «Прямое подключение к облачной игре» в разделе «Настройки → Настройки задач».</value></data>
+  <data name="CloudOpenSettings" xml:space="preserve"><value>Перейти в настройки</value></data>
+  <data name="CloudAccountsTitle" xml:space="preserve"><value>Аккаунты облачной игры</value></data>
+  <data name="CloudLoginTitle" xml:space="preserve"><value>Вход и подключение</value></data>
+  <data name="CloudLiveTitle" xml:space="preserve"><value>Трансляция</value></data>
+  <data name="CloudDisconnected" xml:space="preserve"><value>Нет подключения</value></data>
+  <data name="CloudBackendUnavailable" xml:space="preserve"><value>Не удалось подключиться к серверу. Проверьте его состояние в консоли и снова откройте вкладку «Облачная игра».</value></data>
+  <data name="CloudAccountSelect" xml:space="preserve"><value>Выберите аккаунт</value></data>
+  <data name="CloudAccountName" xml:space="preserve"><value>Имя аккаунта</value></data>
+  <data name="CloudCreate" xml:space="preserve"><value>Создать</value></data>
+  <data name="CloudRename" xml:space="preserve"><value>Переименовать</value></data>
+  <data name="CloudDelete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="CloudResetFingerprint" xml:space="preserve"><value>Сбросить отпечаток</value></data>
+  <data name="CloudResetFingerprintConfirm" xml:space="preserve"><value>Сбросить отпечаток устройства для аккаунта «{0}»?</value></data>
+  <data name="CloudLoginAccount" xml:space="preserve"><value>Аккаунт для входа</value></data>
+  <data name="CloudPassword" xml:space="preserve"><value>Пароль</value></data>
+  <data name="CloudCookieLogin" xml:space="preserve"><value>Вход по cookie</value></data>
+  <data name="CloudPasswordLogin" xml:space="preserve"><value>Вход по паролю</value></data>
+  <data name="CloudDisconnect" xml:space="preserve"><value>Отключить</value></data>
+  <data name="CloudRefreshWallet" xml:space="preserve"><value>Обновить кошелёк</value></data>
+  <data name="CloudConnected" xml:space="preserve"><value>Подключено</value></data>
+  <data name="CloudStage" xml:space="preserve"><value>Этап</value></data>
+  <data name="CloudIdle" xml:space="preserve"><value>Ожидание</value></data>
+  <data name="CloudSmsCode" xml:space="preserve"><value>Код из SMS</value></data>
+  <data name="CloudSubmit" xml:space="preserve"><value>Отправить</value></data>
+  <data name="CloudInputHint" xml:space="preserve"><value>Щёлкните по кадру, затем используйте клавиатуру или мышь. Ввод отправляется активному окну игры.</value></data>
+  <data name="CloudDeleteConfirm" xml:space="preserve"><value>Удалить этот облачный аккаунт?</value></data>
+  <data name="CloudReplaceLogin" xml:space="preserve"><value>Заменить текущий вход?</value></data>
+  <data name="CloudReplaceConfirm" xml:space="preserve"><value>Уже выполняется вход или активен облачный сеанс. Продолжение отменит или отключит его и заменит. Продолжить?</value></data>
+  <data name="CloudSelectFirst" xml:space="preserve"><value>Сначала выберите аккаунт.</value></data>
+  <data name="CloudWalletUnavailable" xml:space="preserve"><value>Данные кошелька недоступны.</value></data>
+  <data name="CloudFreeMinutes" xml:space="preserve"><value>Бесплатные минуты</value></data>
+  <data name="CloudCoinMinutes" xml:space="preserve"><value>Минуты за монеты</value></data>
+  <data name="CloudPlayCard" xml:space="preserve"><value>Остаток карты (сек.)</value></data>
+  <data name="CloudWalletRemaining" xml:space="preserve"><value>Всего осталось, мин.</value></data>
+  <data name="CloudAccountConfig" xml:space="preserve"><value>Аккаунт Cloud Direct</value></data>
+  <data name="CloudAccountCurrent" xml:space="preserve"><value>Текущий глобальный аккаунт: {0}</value></data>
+  <data name="CloudPreferCoinQueue" xml:space="preserve"><value>Использовать облачные монеты в очереди</value></data>
+  <data name="CloudPreferCoinQueueDescription" xml:space="preserve"><value>Использовать облачные монеты, если бесплатная очередь длится более 2 минут или бесплатное время исчерпано.</value></data>
+  <data name="CloudLiveStart" xml:space="preserve"><value>Начать просмотр</value></data>
+  <data name="CloudLiveStop" xml:space="preserve"><value>Остановить просмотр</value></data>
   <data name="EnableOverlayText" xml:space="preserve">
     <value>Оверлей</value>
   </data>
@@ -1550,6 +1598,9 @@
     </data>
     <data name="AfterTasksCompleteText" xml:space="preserve">
         <value>После выполнения задач</value>
+    </data>
+    <data name="CloudDirectCompletionHint" xml:space="preserve">
+        <value>В режиме прямого облачного подключения игра автоматически закрывается после выполнения задач без выхода из учётной записи. При смене режима эти настройки вернутся к прежним значениям.</value>
     </data>
     <data name="LogoutAccountText" xml:space="preserve">
         <value>Выйти из учётной записи игры</value>

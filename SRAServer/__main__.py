@@ -30,7 +30,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="sra-server",
         description="StarRailAssistant 服务端（基于 Litestar，进程内托管 SRACore）",
     )
-    parser.add_argument("--host", action="store_true", help="暴露到公网（绑定 0.0.0.0）")
+    parser.add_argument(
+        "--host", action="store_true", help="暴露到公网（绑定 0.0.0.0）"
+    )
     parser.add_argument(
         "--port",
         type=int,
@@ -45,7 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def missing_server_dependencies() -> list[str]:
     """返回缺失的服务端依赖模块名（未安装 `[server]` extra 时非空）。"""
-    return [name for name in _SERVER_REQUIREMENTS if importlib.util.find_spec(name) is None]
+    return [
+        name for name in _SERVER_REQUIREMENTS if importlib.util.find_spec(name) is None
+    ]
 
 
 def create_server(
@@ -54,6 +58,7 @@ def create_server(
     port: int | None = None,
     webui: bool | None = None,
     context: AppContext | None = None,
+    loopback: bool = False,
 ) -> uvicorn.Server:
     """构造 uvicorn 服务实例（不启动），供后台线程或 :func:`run_server` 使用。
 
@@ -69,8 +74,8 @@ def create_server(
             "缺少服务端依赖：" + ", ".join(missing) + "\n"
             "请安装服务端依赖后再启动：\n"
             "  uv tool install starrailassistant --extra server\n"
-            "  pip install \"starrailassistant[server]\"\n"
-            "  pipx install \"starrailassistant[server]\"",
+            '  pip install "starrailassistant[server]"\n'
+            '  pipx install "starrailassistant[server]"',
             file=sys.stderr,
         )
         raise SystemExit(1)
@@ -82,9 +87,12 @@ def create_server(
     from SRAServer.context import ServerContext
 
     config = ServerConfig.load(
-        host="0.0.0.0" if host else None,
+        host="127.0.0.1" if loopback else "0.0.0.0" if host else None,
         port=port,
         webui=False if webui is False else None,
+        # 桌面端内部使用的 loopback 辅助服务不携带外部访问令牌，也不应受访客模式限制
+        access_token="" if loopback else None,
+        visitor_mode=False if loopback else None,
     )
     app = create_app(config, core=ServerContext(config, context))
     server = uvicorn.Server(uvicorn.Config(app, host=config.host, port=config.port))

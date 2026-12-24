@@ -830,7 +830,7 @@ class CurrencyWars(Executable):
             logger.debug("已跳过收集晶矿")
             return
         logger.info("收集水晶")
-        if self.operator.type == "Local":
+        if self.operator.type in ("Local", "CloudDirect"):
             self.operator.drag_to(0.68, 0.20, 0.82, 0.18, trace=False)
             self.operator.sleep(0.3)
             self.operator.drag_to(0.68, 0.25, 0.82, 0.25, trace=False)

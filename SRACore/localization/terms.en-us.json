@@ -72,6 +72,7 @@
     "cloudGame.browser.path": "Path to the browser used for cloud gaming",
     "cloudGame.browser.headless": "Whether the cloud gaming browser runs headless",
     "cloudGame.browser.muteAudio": "Whether the cloud gaming browser is muted",
+    "cloudGame.direct": "Use protocol-based cloud direct instead of browser automation",
     "keybindings.e": "Hotkey for casting Technique",
     "keybindings.f1": "Hotkey for opening the events screen",
     "keybindings.f2": "Hotkey for opening the Nameless Honor screen",
@@ -181,6 +182,7 @@
     "autologin": "Whether to log in automatically",
     "relogin": "Whether to log in again automatically after a login failure",
     "loginMethod": "Login method, 0=account & password, 1=QR code (cloud game only)",
+    "cloudAccountId": "Cloud Direct account; leave empty to use the currently selected account",
     "password": "Account password stored encrypted",
     "username": "Account username stored encrypted"
   },

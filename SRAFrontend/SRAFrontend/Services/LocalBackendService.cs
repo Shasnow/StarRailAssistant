@@ -3,8 +3,13 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -17,6 +22,10 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
     : IBackendService
 {
     private readonly SemaphoreSlim _commandLock = new(1, 1);
+    private readonly SemaphoreSlim _cloudServerLock = new(1, 1);
+    private static readonly HttpClient CloudClient = new() { Timeout = TimeSpan.FromSeconds(20) };
+    public string CloudBaseUrl => $"http://127.0.0.1:{_cloudPort}";
+    private int _cloudPort;
     private Process? _backendProcess;
     private TaskCompletionSource<string>? _outputTcs;
     public abstract string FileName { get; set; }
@@ -191,7 +200,7 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
 
     public Task<bool> TaskSingleAsync(string taskName, string? configName)
     {
-        return SendInputAsync(string.IsNullOrEmpty(configName) 
+        return SendInputAsync(string.IsNullOrEmpty(configName)
             ? $"task single {taskName}"
             : $"task single {taskName} --config {configName}");
     }
@@ -393,7 +402,102 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
         var command = $"operator call {method} '{JsonSerializer.Serialize(parameters)}' --json";
         return SendInputAndWaitObjectAsync(command);
     }
-    
+
+    public async Task<JsonNode?> CloudGetAsync(string path)
+    {
+        var root = await EnsureCloudServerAsync();
+        using var response = await CloudClient.GetAsync(new Uri(root, path.TrimStart('/')));
+        return await ReadCloudDataAsync(response);
+    }
+
+    public async Task<JsonNode?> CloudPostAsync(string path, object? body = null)
+    {
+        var root = await EnsureCloudServerAsync();
+        using var response = await CloudClient.PostAsJsonAsync(new Uri(root, path.TrimStart('/')), body ?? new { });
+        return await ReadCloudDataAsync(response);
+    }
+
+    public async Task<JsonNode?> CloudPutAsync(string path, object body)
+    {
+        var root = await EnsureCloudServerAsync();
+        using var response = await CloudClient.PutAsJsonAsync(new Uri(root, path.TrimStart('/')), body);
+        return await ReadCloudDataAsync(response);
+    }
+
+    public async Task CloudDeleteAsync(string path)
+    {
+        var root = await EnsureCloudServerAsync();
+        using var response = await CloudClient.DeleteAsync(new Uri(root, path.TrimStart('/')));
+        await ReadCloudDataAsync(response);
+    }
+
+    public async Task<byte[]> GetCloudScreenshotAsync()
+    {
+        var root = await EnsureCloudServerAsync();
+        using var response = await CloudClient.GetAsync(new Uri(root, "api/backend/screenshot"));
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync();
+    }
+
+    public Task<JsonNode?> CallCloudOperatorAsync(string method, object parameters) =>
+        CloudPostAsync("api/operator/call", new { method, @params = parameters });
+
+    private async Task<Uri> EnsureCloudServerAsync()
+    {
+        await _cloudServerLock.WaitAsync();
+        try
+        {
+            if (_cloudPort == 0)
+            {
+                var process = _backendProcess;
+                if (process is null || process.HasExited)
+                    throw new InvalidOperationException(Resources.CloudBackendUnavailable);
+
+                using var listener = new TcpListener(IPAddress.Loopback, 0);
+                listener.Start();
+                var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                listener.Stop();
+                if (!await SendInputAsync($"serve --loopback --no-webui --port {port}"))
+                    throw new InvalidOperationException(Resources.CloudBackendUnavailable);
+
+                var root = new Uri($"http://127.0.0.1:{port}/");
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+                while (process == _backendProcess && !timeout.IsCancellationRequested)
+                {
+                    try
+                    {
+                        using var response = await CloudClient.GetAsync(new Uri(root, "api/cloudgame/status"), timeout.Token);
+                        if (response.IsSuccessStatusCode)
+                        {
+                            var envelope = JsonNode.Parse(await response.Content.ReadAsStringAsync());
+                            if (envelope?["data"]?["connected"] is null || process != _backendProcess)
+                                throw new InvalidOperationException(Resources.CloudBackendUnavailable);
+                            _cloudPort = port;
+                            return root;
+                        }
+                    }
+                    catch (HttpRequestException) { }
+                    catch (OperationCanceledException) when (timeout.IsCancellationRequested) { break; }
+                    await Task.Delay(200);
+                }
+                throw new InvalidOperationException(Resources.CloudBackendUnavailable);
+            }
+            return new Uri(CloudBaseUrl + "/");
+        }
+        finally { _cloudServerLock.Release(); }
+    }
+
+    private static async Task<JsonNode?> ReadCloudDataAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
+        var envelope = JsonNode.Parse(text);
+        if (envelope?["success"]?.GetValue<bool>() == false)
+            throw new InvalidOperationException(envelope["message"]?.GetValue<string>() ?? "CloudGame request failed.");
+        return envelope?["data"]?.DeepClone();
+    }
+
+
     private void OnBackendProcessExited(object? sender, EventArgs e)
     {
         var processId = _backendProcess?.Id ?? -1;
@@ -446,6 +550,7 @@ public abstract class LocalBackendService(ILogger<LocalBackendService> logger)
         _backendProcess.Dispose();
         _backendProcess = null;
         IsTaskRunning = false;
+        _cloudPort = 0;
 
         _outputTcs?.TrySetCanceled();
         _outputTcs = null;

@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -23,6 +28,7 @@ public partial class TaskPageViewModel : PageViewModel
     private readonly CacheService _cacheService;
     private readonly CommonModel _commonModel;
     private readonly ConfigService _configService;
+    private readonly SettingsService _settingsService;
 
     private bool _isAccountTextBoxFocused;
     private TpTask[] _tpTasks = [];
@@ -33,6 +39,7 @@ public partial class TaskPageViewModel : PageViewModel
         ConfigService configService,
         CacheService cacheService,
         IBackendService backendService,
+        SettingsService settingsService,
         CommandPaletteService commandPaletteService) : base(
         PageName.Task, "\uE1BC")
     {
@@ -41,6 +48,7 @@ public partial class TaskPageViewModel : PageViewModel
         _configService = configService;
         _cacheService = cacheService;
         _backendService = backendService;
+        _settingsService = settingsService;
         CurrentConfig = _configService.TasksConfig!;
 
         _cacheService.Cache.PropertyChanged += OnCachePropertyChanged;
@@ -48,7 +56,7 @@ public partial class TaskPageViewModel : PageViewModel
         commandPaletteService.Register(
             new PaletteCommand("cw.importStrategy", "货币战争：导入攻略", PaletteCategory.Tools),
             () => InstallStrategyCommand.Execute(null));
-        
+
         if (Cache.Strategies.Count == 0) _ = RefreshStrategies();
         return;
 
@@ -60,12 +68,19 @@ public partial class TaskPageViewModel : PageViewModel
         }
     }
 
+    public GeneralSettings GeneralSettings => _settingsService.Settings.General;
+    public string CloudDirectUnavailableText =>
+        Resources.ResourceManager.GetString("CloudDirectUnavailableText", Resources.Culture) ?? string.Empty;
+    public string CloudDirectCompletionHint =>
+        Resources.ResourceManager.GetString(nameof(CloudDirectCompletionHint), Resources.Culture) ?? string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(CosmicStrifeConfig),
         nameof(MissionAccomplishedConfig),
         nameof(ReceiveRewardsConfig),
         nameof(StartGameConfig),
+        nameof(CloudAccountSelection),
         nameof(TrailblazePowerConfig),
         nameof(SelectedGardenOfPlentyLevels1Index),
         nameof(SelectedGardenOfPlentyLevels2Index),
@@ -170,6 +185,48 @@ public partial class TaskPageViewModel : PageViewModel
     public ReceiveRewardsConfig ReceiveRewardsConfig => CurrentConfig.ReceiveRewards;
     public StartGameConfig StartGameConfig => CurrentConfig.StartGame;
     public TrailblazePowerConfig TrailblazePowerConfig => CurrentConfig.TrailblazePower;
+    public ObservableCollection<CloudAccountOption> CloudAccountOptions { get; } = [];
+
+    public CloudAccountOption? CloudAccountSelection
+    {
+        get => StartGameConfig.CloudAccountId is { } id
+            ? CloudAccountOptions.FirstOrDefault(option => option.Id == id)
+            : CloudAccountOptions.FirstOrDefault();
+        set
+        {
+            if (value is not null && StartGameConfig.CloudAccountId != value.Id)
+                StartGameConfig.CloudAccountId = value.Id;
+        }
+    }
+
+    public async Task LoadCloudAccountsAsync()
+    {
+        try
+        {
+            var response = await _backendService.CloudGetAsync("api/cloudgame/accounts");
+            var accounts = response?.Deserialize<CloudAccountList>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Accounts ?? [];
+            var selected = accounts.FirstOrDefault(account => account.Selected && !account.Corrupt);
+            CloudAccountOptions.Clear();
+            CloudAccountOptions.Add(new CloudAccountOption(null, selected is null
+                ? Resources.CloudAccountSelect
+                : string.Format(Resources.Culture, Resources.ResourceManager.GetString("CloudAccountCurrent", Resources.Culture)!, selected.Name)));
+            foreach (var account in accounts.Where(account => !account.Corrupt))
+                CloudAccountOptions.Add(new CloudAccountOption(account.Id, account.Name));
+        }
+        catch (Exception)
+        {
+            CloudAccountOptions.Clear();
+        }
+        OnPropertyChanged(nameof(CloudAccountSelection));
+    }
+
+    public record CloudAccountOption(string? Id, string Name);
+    private sealed record CloudAccountList([property: JsonPropertyName("accounts")] List<CloudAccountItem>? Accounts);
+    private sealed record CloudAccountItem(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("corrupt")] bool Corrupt,
+        [property: JsonPropertyName("selected")] bool Selected);
 
     public string AccountText
     {

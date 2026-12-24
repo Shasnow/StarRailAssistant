@@ -1874,7 +1874,11 @@
           },
           "cloudGame.enabled": {
             "type": "boolean",
-            "description": "是否使用云游戏"
+            "description": "是否使用云游戏浏览器自动化"
+          },
+          "cloudGame.direct": {
+            "type": "boolean",
+            "description": "是否使用云协议直连"
           },
           "cloudGame.browser": {
             "type": "string",
