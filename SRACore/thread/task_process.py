@@ -249,7 +249,7 @@ class TaskManager(Runner):
             config.TrailblazePower.isEnabled,
             config.ReceiveRewards.isEnabled,
             config.CosmicStrife.isEnabled,
-            config.MissionAccomplished.isEnabled,
+            cloud_direct or config.MissionAccomplished.isEnabled,
         ]
         logger.debug("task_select: " + str(task_select))
         if not task_select:

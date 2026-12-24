@@ -43,6 +43,9 @@
     "unsaved": "有未保存的更改"
   },
   "config": {
+    "cloudForcedOff": "云直连：强制关闭",
+    "cloudForcedOn": "云直连：强制开启",
+    "cloudModeLoadFailed": "无法读取云直连设置，暂时不能修改任务完成后操作的总开关、退出游戏和登出账号。",
     "create": "创建",
     "createFailed": "新建配置失败",
     "createTitle": "新建配置",

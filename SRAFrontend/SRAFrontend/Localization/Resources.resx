@@ -1590,6 +1590,9 @@ Please choose another folder.</value>
     <data name="AfterTasksCompleteText" xml:space="preserve">
         <value>After tasks complete</value>
     </data>
+    <data name="CloudDirectCompletionHint" xml:space="preserve">
+        <value>Cloud Direct always exits the game after tasks finish without logging you out. Switching to another mode restores your settings for these options.</value>
+    </data>
     <data name="LogoutAccountText" xml:space="preserve">
         <value>Log out of the current account</value>
     </data>

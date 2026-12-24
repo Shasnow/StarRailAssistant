@@ -71,6 +71,8 @@ public partial class TaskPageViewModel : PageViewModel
     public GeneralSettings GeneralSettings => _settingsService.Settings.General;
     public string CloudDirectUnavailableText =>
         Resources.ResourceManager.GetString("CloudDirectUnavailableText", Resources.Culture) ?? string.Empty;
+    public string CloudDirectCompletionHint =>
+        Resources.ResourceManager.GetString(nameof(CloudDirectCompletionHint), Resources.Culture) ?? string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(

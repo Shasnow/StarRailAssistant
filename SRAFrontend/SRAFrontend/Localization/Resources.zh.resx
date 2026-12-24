@@ -1586,6 +1586,9 @@
     <data name="AfterTasksCompleteText" xml:space="preserve">
         <value>任务完成后</value>
     </data>
+    <data name="CloudDirectCompletionHint" xml:space="preserve">
+        <value>云直连模式下，任务完成后会自动退出游戏，不会登出账号。切换回其他模式后，这些选项会恢复原设置。</value>
+    </data>
     <data name="LogoutAccountText" xml:space="preserve">
         <value>登出当前账号</value>
     </data>

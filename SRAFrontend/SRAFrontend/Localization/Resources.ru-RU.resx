@@ -1590,6 +1590,9 @@
     <data name="AfterTasksCompleteText" xml:space="preserve">
         <value>После выполнения задач</value>
     </data>
+    <data name="CloudDirectCompletionHint" xml:space="preserve">
+        <value>В режиме прямого облачного подключения игра автоматически закрывается после выполнения задач без выхода из учётной записи. При смене режима эти настройки вернутся к прежним значениям.</value>
+    </data>
     <data name="LogoutAccountText" xml:space="preserve">
         <value>Выйти из учётной записи игры</value>
     </data>

@@ -43,6 +43,9 @@
     "unsaved": "Unsaved changes"
   },
   "config": {
+    "cloudForcedOff": "Cloud Direct: always off",
+    "cloudForcedOn": "Cloud Direct: always on",
+    "cloudModeLoadFailed": "Could not load Cloud Direct settings. The main switch, Exit game and Log out are temporarily read-only.",
     "create": "Create",
     "createFailed": "Could not create configuration",
     "createTitle": "New configuration",
