@@ -58,13 +58,22 @@ class _RuntimeProxy:
         runtime = self._service.runtime
         return bool(runtime and runtime.ready)
 
+    @property
+    def running(self) -> bool:
+        runtime = self._service.runtime
+        return bool(runtime and runtime.running)
+
     def send_input(self, action: dict[str, Any]) -> bool:
         runtime = self._service.runtime
         return bool(runtime and runtime.send_input(action))
 
-    def capture_frame(self, timeout: float = 5.0) -> Image.Image | None:
+    def capture_frame(
+        self, timeout: float = 5.0, *, stop_event: Any = None
+    ) -> Image.Image | None:
         runtime = self._service.runtime
-        return runtime.capture_frame(timeout) if runtime else None
+        return (
+            runtime.capture_frame(timeout, stop_event=stop_event) if runtime else None
+        )
 
 
 class CloudGameService:
@@ -163,13 +172,22 @@ class CloudGameService:
             raise CloudAccountError("请先在云游戏面板选择账户")
         with self._lock:
             runtime = self._runtime
-            if (
+            reuse = (
                 not force_password
                 and self._active_account_id == account_id
                 and runtime is not None
-                and runtime.ready
-            ):
-                return True
+                and runtime.running
+            )
+        if reuse:
+            # 恢复中的现有实例仍归当前账户所有，不能另起登录/调度取代它。
+            while runtime is self.runtime and runtime.running:
+                if stop_event is not None and stop_event.is_set():
+                    raise CloudAccountError("云登录已取消")
+                if runtime.ready:
+                    return True
+                time.sleep(0.1)
+            raise CloudAccountError("云游戏连接恢复失败；请检查网络与账户状态")
+        with self._lock:
             attempt = self._attempt
             if attempt and not attempt.done.is_set():
                 if attempt.account_id != account_id or force_password:
@@ -475,12 +493,20 @@ class CloudGameService:
             runtime = self._runtime
             attempt = self._attempt
             connected = bool(runtime and runtime.ready)
-            # A completed login is active only while its runtime is ready.
-            login = (
-                self._attempt_view(attempt)
-                if attempt and (attempt.state != "connected" or connected)
-                else None
-            )
+            # 已完成的登录跟随 runtime 的恢复与终止状态，不继续显示假连接。
+            login = self._attempt_view(attempt) if attempt else None
+            if login is not None and attempt.state == "connected" and not connected:
+                if runtime is not None and runtime.running:
+                    login.update(
+                        state="connecting", message="云游戏连接中断，正在恢复原会话"
+                    )
+                elif runtime is not None and runtime.error is not None:
+                    login.update(
+                        state="failed",
+                        message="云游戏连接已结束或自动恢复失败，请手动连接",
+                    )
+                else:
+                    login = None
             return {
                 "account_id": self._active_account_id,
                 "connected": connected,

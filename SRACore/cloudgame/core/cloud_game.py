@@ -148,6 +148,7 @@ class CloudGame:
         )
         self.game_session: GameSession | None = None
         self.last_session: GameSession | None = None
+        self._account_sync_done = False
         self._apply_credentials(cookie)
 
         self._video_frame_request = threading.Event()
@@ -178,6 +179,7 @@ class CloudGame:
         cookie_changed = cookie != self.account.cookie
         self.account.cookie = cookie
         if cookie_changed:
+            self._account_sync_done = False
             self.account.combo_token = ""
             self.account.channel_token = ""
             self.account.sdk_login = None
@@ -356,6 +358,7 @@ class CloudGame:
         dispatcher = dispatcher or self.dispatcher
         account_sync = dispatcher.init()
         self._store_account_sync(account_sync)
+        self._account_sync_done = True
         return account_sync
 
     @property
@@ -462,7 +465,8 @@ class CloudGame:
         在下一帧视频到达时转成图片，并等待该图片返回。未连接或超时时返回
         None。
         """
-        if self.game_session is None:
+        session = self.game_session
+        if session is None or session.stopping:
             return None
         loop = asyncio.get_running_loop()
         future = loop.create_future()
@@ -471,7 +475,12 @@ class CloudGame:
             self._video_frame_waiters.append(waiter)
         self._video_frame_request.set()
         try:
-            return await asyncio.wait_for(future, timeout)
+            result = await asyncio.wait_for(future, timeout)
+            return (
+                result
+                if self.game_session is session and not session.stopping
+                else None
+            )
         except asyncio.TimeoutError:
             with self._video_frame_waiters_lock:
                 self._video_frame_waiters = [
@@ -623,7 +632,11 @@ class CloudGame:
         会话前同步一次账号；这是从保存的 ``finish_result.json`` 直接连接时
         必要的补齐步骤。
         """
-        if self.account.cookie and not self.account.sdk_login:
+        if (
+            self.account.cookie
+            and not self.account.sdk_login
+            and not self._account_sync_done
+        ):
             # connect-only 可能来自新进程加载的 finish_result，此时没有
             # dispatch 阶段缓存下来的账号同步结果，需要在这里补一次。
             self._init_dispatcher()
@@ -637,14 +650,18 @@ class CloudGame:
 
         session = GameSession(
             session_config,
-            video_frame_callback=lambda image, count: self._emit_video_frame(
-                image, count
+            video_frame_callback=lambda image, count: (
+                self._emit_video_frame(image, count)
+                if self.game_session is session and not session.stopping
+                else None
             ),
             ws_event_callback=lambda event: self._emit_ws_event(event),
             status_callback=lambda message, level: self._emit_status(message, level),
             stop_event=stop_event,
             input_ready_callback=on_input_ready,
         )
+        self.state.latest_video_frame = None
+        self.state.latest_video_count = 0
         self.game_session = session
         self._video_frame_callback_enabled = self.callbacks.on_video_frame is not None
         try:
@@ -652,6 +669,7 @@ class CloudGame:
         finally:
             self.last_session = session
             self.game_session = None
+            self.state.latest_video_frame = None
             self._video_frame_callback_enabled = False
             self._video_frame_request.clear()
 
@@ -678,7 +696,7 @@ class CloudGame:
         result = None
         if dispatch:
             result = self.dispatch(stop_event=stop_event)
-        self.state.latest_finish_result = result
+            self.state.latest_finish_result = result
         if connect and not (stop_event is not None and stop_event.is_set()):
             await self.connect(
                 finish_result=result,

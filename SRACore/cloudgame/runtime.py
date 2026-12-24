@@ -16,6 +16,12 @@ from loguru import logger
 from PIL import Image
 
 
+# 30 秒停帧检测 + 三次 20 秒连接 + 1/2/4 秒退避，留少量调度余量。
+RECOVERY_TIMEOUT = 100.0
+_FIRST_FRAME_TIMEOUT = 20.0
+_RECONNECT_DELAYS = (1.0, 2.0, 4.0)
+
+
 class _LoguruHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         try:
@@ -44,11 +50,16 @@ _install_cloud_game_logging()
 
 class CloudGameLike(Protocol):
     game_session: Any
+    last_session: Any
     config: Any
 
     def run(
         self, *, dispatch: bool = True, connect: bool = True, stop_event: Any = None
     ) -> Any: ...
+
+    async def connect(
+        self, *, finish_result: Any = None, stop_event: Any = None
+    ) -> None: ...
 
     def send_input(self, action: dict[str, Any]) -> bool: ...
 
@@ -76,8 +87,7 @@ def _input_channel_ready(session: Any) -> bool:
 class CloudGameRuntime:
     """在守护线程的事件循环中运行一个 ``CloudGame`` 实例。
 
-    同步侧保留 CloudGame 自带的 ``send_input`` 线程安全入口，因此输入不必
-    绕回事件循环；只有视频帧请求通过 ``run_coroutine_threadsafe`` 调度。
+    输入与截图均在会话事件循环内核对当前连接，恢复期间不使用旧通道或旧帧。
     """
 
     def __init__(
@@ -124,6 +134,10 @@ class CloudGameRuntime:
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
+        self._closing = threading.Event()
+        self._connected = threading.Event()
+        self._active_session: Any = None
+        self._held_inputs: dict[tuple[str, Any], dict[str, Any]] = {}
         self._loop_ready = threading.Event()
         self._thread: threading.Thread | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -139,11 +153,12 @@ class CloudGameRuntime:
     @property
     def ready(self) -> bool:
         """控制通道和视频首帧均已就绪，任务才可开始截图与输入。"""
-        if not self.running:
+        if not self.running or self._closing.is_set() or not self._connected.is_set():
             return False
         session = getattr(self.game, "game_session", None)
         if (
             session is None
+            or session is not self._active_session
             or _flag(getattr(session, "stopping", False))
             or _flag(getattr(session, "stopped", False))
         ):
@@ -171,6 +186,10 @@ class CloudGameRuntime:
                     "CloudGame already has a game_session; use a fresh CloudGame for runtime.start()"
                 )
             self._stop_event.clear()
+            self._closing.clear()
+            self._connected.clear()
+            self._active_session = None
+            self._held_inputs.clear()
             self._loop_ready.clear()
             self._debug_stop.clear()
             self._debug_count = 0
@@ -206,6 +225,8 @@ class CloudGameRuntime:
                 except Exception:
                     pass
         finally:
+            self._connected.clear()
+            self._active_session = None
             try:
                 # run() 可能早于跨线程 stop() 的完成回调返回。先回收剩余任务。
                 pending = asyncio.all_tasks(loop)
@@ -228,12 +249,12 @@ class CloudGameRuntime:
         async def run_once() -> Any:
             return await self.game.run(
                 dispatch=self.dispatch,
-                connect=self.connect,
+                connect=False,
                 stop_event=self._stop_event,
             )
 
         try:
-            return await run_once()
+            finish = await run_once()
         except Exception as exc:
             if not self._should_try_claim(exc):
                 raise
@@ -259,7 +280,115 @@ class CloudGameRuntime:
             reset = getattr(self.game, "_reset_dispatcher", None)
             if callable(reset):
                 reset()
-            return await run_once()
+            finish = await run_once()
+        if not self.connect or self._stop_event.is_set() or self._closing.is_set():
+            return finish
+        if finish is None:
+            finish = getattr(
+                getattr(self.game, "state", None), "latest_finish_result", None
+            )
+        for attempt in range(len(_RECONNECT_DELAYS) + 1):
+            try:
+                await self._connect_once(finish)
+                return finish
+            except Exception as exc:
+                session = getattr(self.game, "last_session", None)
+                if self._stop_event.is_set() or self._closing.is_set():
+                    return finish
+                if session is not None and _flag(
+                    getattr(session, "stop_acknowledged", False)
+                ):
+                    raise ConnectionError(
+                        "云游戏服务已结束本次会话；请检查时长或账户状态后手动连接。"
+                    ) from None
+                if session is not None and _flag(
+                    getattr(session, "_stop_requested", False)
+                ):
+                    return finish
+                if not isinstance(exc, (ConnectionError, OSError, TimeoutError)):
+                    raise
+                if attempt == len(_RECONNECT_DELAYS):
+                    raise ConnectionError(
+                        "云游戏自动重连 3 次后仍未恢复，已停止任务。"
+                    ) from exc
+                logger.warning(
+                    "云游戏传输中断，{} 秒后第 {} 次重连原会话。",
+                    _RECONNECT_DELAYS[attempt],
+                    attempt + 1,
+                )
+                deadline = time.monotonic() + _RECONNECT_DELAYS[attempt]
+                while time.monotonic() < deadline:
+                    if self._stop_event.is_set() or self._closing.is_set():
+                        return finish
+                    await asyncio.sleep(
+                        min(0.05, max(0.0, deadline - time.monotonic()))
+                    )
+        return finish
+
+    async def _connect_once(self, finish: Any) -> None:
+        self.game.last_session = None
+        connection = asyncio.create_task(
+            self.game.connect(finish_result=finish, stop_event=self._stop_event)
+        )
+        deadline = time.monotonic() + _FIRST_FRAME_TIMEOUT
+        try:
+            while not connection.done():
+                if self._stop_event.is_set():
+                    return
+                session = getattr(self.game, "game_session", None)
+                if self._closing.is_set():
+                    await connection
+                    return
+                if (
+                    session is not None
+                    and not _flag(getattr(session, "stopping", False))
+                    and _flag(getattr(session, "video_ready", False))
+                    and _input_channel_ready(session)
+                ):
+                    # 云端实例复用，断线前未送达的松键必须先于新输入补发，不能重放按下。
+                    for release in self._held_inputs.values():
+                        if not self.game.send_input(release):
+                            raise ConnectionError("云游戏恢复时输入通道不可用")
+                    self._active_session = session
+                    self._connected.set()
+                    logger.info("云游戏视频与输入通道已就绪。")
+                    break
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        "云游戏连接 20 秒内未收到新视频帧或输入通道未就绪"
+                    )
+                await asyncio.sleep(0.05)
+            while not connection.done():
+                if self._stop_event.is_set():
+                    return
+                session = self._active_session
+                if (
+                    session is not None
+                    and not self._closing.is_set()
+                    and not _flag(getattr(session, "stopping", False))
+                    and not _input_channel_ready(session)
+                ):
+                    raise ConnectionError("云游戏输入传输通道已中断")
+                await asyncio.sleep(0.05)
+            await connection
+            session = getattr(self.game, "last_session", None)
+            if (
+                self._stop_event.is_set()
+                or self._closing.is_set()
+                or (
+                    session is not None
+                    and _flag(getattr(session, "_stop_requested", False))
+                )
+                or getattr(session, "_ws_close_reason", None) == "max_seconds"
+            ):
+                return
+            raise ConnectionError("云游戏视频或传输连接已中断")
+        finally:
+            self._connected.clear()
+            self._active_session = None
+            if not connection.done():
+                connection.cancel()
+            await asyncio.gather(connection, return_exceptions=True)
 
     def _should_try_claim(self, exc: BaseException) -> bool:
         if not self.auto_claim or self._stop_event.is_set() or self._claim_attempted:
@@ -297,54 +426,91 @@ class CloudGameRuntime:
         return self._call_sync(getter)
 
     def send_input(self, action: dict[str, Any]) -> bool:
-        if not self.ready:
+        session = self._active_session
+        loop = self._loop
+        if not self.ready or loop is None or not loop.is_running():
             return False
-        return bool(self.game.send_input(action))
 
-    def capture_frame(self, timeout: float = 5.0) -> Image.Image | None:
-        """同步获取一帧；等待会话就绪和视频帧的总时长不超过 ``timeout``。"""
-        if not self.running or timeout <= 0:
+        def send() -> bool:
+            if not self.ready or session is not self.game.game_session:
+                return False
+            if not self.game.send_input(action):
+                return False
+            kind = action.get("type")
+            # 入队的松键也可能随旧传输丢失；每次恢复均补发本轮使用过的按键/鼠标松开。
+            if kind == "key_down":
+                key = ("key", action.get("key_code"))
+                self._held_inputs[key] = {**action, "type": "key_up"}
+            elif kind == "down":
+                key = ("mouse", action.get("button", "left"))
+                self._held_inputs[key] = {**action, "type": "up"}
+            return True
+
+        if threading.current_thread() is self._thread:
+            return send()
+
+        async def runner() -> bool:
+            return send()
+
+        coro = runner()
+        try:
+            future = asyncio.run_coroutine_threadsafe(coro, loop)
+        except RuntimeError:
+            coro.close()
+            return False
+        try:
+            return bool(future.result(timeout=1.0))
+        except Exception:
+            future.cancel()
+            return False
+
+    def capture_frame(
+        self, timeout: float = 5.0, *, stop_event: Any = None
+    ) -> Image.Image | None:
+        """同步获取新帧；跨重连等待仍共用显式 ``timeout`` 的总 deadline。"""
+        loop = self._loop
+        if not self.running or timeout <= 0 or loop is None or not loop.is_running():
             return None
         deadline = time.monotonic() + float(timeout)
 
-        while time.monotonic() < deadline:
-            if not self.running:
-                return None
-            if getattr(self.game, "game_session", None) is not None:
-                break
-            if self._error is not None:
-                return None
-            time.sleep(0.05)
-        else:
+        async def capture() -> Image.Image | None:
+            while time.monotonic() < deadline:
+                if (
+                    self._stop_event.is_set()
+                    or self._closing.is_set()
+                    or (stop_event is not None and stop_event.is_set())
+                ):
+                    return None
+                if not self.ready:
+                    await asyncio.sleep(
+                        min(0.05, max(0.0, deadline - time.monotonic()))
+                    )
+                    continue
+                session = self._active_session
+                result = await self.game.capture_video_frame(
+                    timeout=min(0.2, max(0.0, deadline - time.monotonic()))
+                )
+                if (
+                    result is not None
+                    and self.ready
+                    and session is self._active_session
+                    and session is self.game.game_session
+                    and isinstance(result[0], Image.Image)
+                ):
+                    return result[0]
             return None
 
-        loop = self._loop
-        if loop is None:
-            return None
-        while not loop.is_running() and time.monotonic() < deadline:
-            if not self.running:
-                return None
-            time.sleep(0.01)
-        if not loop.is_running():
-            return None
-
-        remaining = max(0.01, deadline - time.monotonic())
+        coro = capture()
         try:
-            future = asyncio.run_coroutine_threadsafe(
-                self.game.capture_video_frame(timeout=remaining),
-                loop,
-            )
+            future = asyncio.run_coroutine_threadsafe(coro, loop)
         except RuntimeError:
+            coro.close()
             return None
         try:
-            result = future.result(timeout=remaining + 2.0)
+            return future.result(timeout=max(0.0, deadline - time.monotonic()))
         except (Exception, asyncio.CancelledError):
             future.cancel()
             return None
-        if result is None:
-            return None
-        frame, _count = result
-        return frame if isinstance(frame, Image.Image) else None
 
     def close(self, timeout: float = 10.0) -> None:
         """通过 GameSession.stop 发送 StopGame 并等待确认，再退出后台线程。"""
@@ -352,6 +518,8 @@ class CloudGameRuntime:
             self._close(timeout)
 
     def _close(self, timeout: float) -> None:
+        self._closing.set()
+        self._connected.clear()
         self._stop_debug_snapshots()
         thread = self._thread
         if thread is None or not thread.is_alive():

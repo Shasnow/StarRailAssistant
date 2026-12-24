@@ -533,6 +533,10 @@ class TrackConsumer:
         last_frame_at: float | None = None
         try:
             while True:
+                # 已知问题：点击进入游戏后可能只有视频停帧，音频仍继续；30 秒无帧时关闭本地传输。
+                # Runtime 随后复用原调度结果有限重连，每次最多等待 20 秒新视频和输入通道，不重新分配实例。
+                # 此超时不能判定远端主动断开；根因仍需对照视频 RTP 与解码帧数。
+                # 官方 HEVC 帧缓冲的关键帧/解码器恢复属于另一条链路，不能直接用于当前 aiortc。
                 frame = (
                     await asyncio.wait_for(track.recv(), 30.0)
                     if track.kind == "video"
@@ -968,6 +972,7 @@ class GameSession:
         self._video_received = False
         self._stop_ack = asyncio.Event()
         self._stop_requested = False
+        self._closed = False
         self._ws_close_task: asyncio.Task | None = None
         self._ws_close_reason: str | None = None
         self._gcc_connect_task: asyncio.Task | None = None
@@ -1053,7 +1058,8 @@ class GameSession:
     def stopped(self) -> bool:
         """等待 StopGameRsp 时接收循环必须继续运行。"""
         return (
-            self.stop_acknowledged
+            self._closed
+            or self.stop_acknowledged
             or self._ws_close_task is not None
             or (self.stop_event is not None and self.stop_event.is_set())
         )
@@ -1634,6 +1640,7 @@ class GameSession:
                 await self._handle_signaling_frame(frame["payload"])
         if deadline is not None and not self.stopped:
             logger.debug("finished timeout window")
+            self._ws_close_reason = "max_seconds"
 
     async def run(self) -> None:
         """建立连接并跑完整个会话，直到超时或被 stop_event 中断。"""
@@ -1684,24 +1691,29 @@ class GameSession:
                 exc.rcvd.code if exc.rcvd is not None else None,
                 exc.sent.code if exc.sent is not None else None,
             )
+            if self._ws_close_reason is None:
+                self._ws_close_reason = "transport_closed"
         finally:
             await self._cleanup()
 
     async def _cleanup(self) -> None:
         """释放所有资源：解绑输入回调、取消后台任务、关闭通道与连接。
-
-        唤醒 ``wait_for_video_connected`` 的等待者：只 set 不 clear，
-        语义（成功 / 失败）由 ``_video_received`` 表达，避免唤醒后又被
-        clear 造成竞态或永久阻塞。
+        唤醒 ``wait_for_video_connected`` 的等待者；已结束的会话不再视为视频就绪，
+        也不再接受已排入事件循环的旧输入。
         """
+        self._video_received = False
+        self._closed = True
         self.video_connected.set()
         if self.input_ready_callback is not None:
             self.input_ready_callback(False)
         if self.stop_watcher_task is not None:
             self.stop_watcher_task.cancel()
         self._stop_keepalives()
-        for task in list(self._tasks):
+        tasks = list(self._tasks)
+        for task in tasks:
             task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
         if self.gcc is not None:
             await self.gcc.close()
         try:

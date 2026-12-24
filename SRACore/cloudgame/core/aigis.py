@@ -94,13 +94,11 @@ def render_solver_page(
     if not isinstance(config, Mapping):
         # data 解析失败时把它原样交给页面, 至少让用户看到挑战内容
         config = {"raw": config}
-    return (
-        _PAGE_TEMPLATE.replace("__CONFIG__", _js_json(dict(config)))
-        .replace("__SESSION_ID__", _js_json(session_id))
-        .replace("__POST_URL__", _js_json(post_path))
-        .replace("__GT4_URL__", gt4_url)
-        .replace("__V3_URL__", _js_json(v3_url))
-    )
+    return _PAGE_TEMPLATE.replace("__CONFIG__", _js_json(dict(config))).replace(
+        "__SESSION_ID__", _js_json(session_id)
+    ).replace("__POST_URL__", _js_json(post_path)).replace(
+        "__GT4_URL__", gt4_url
+    ).replace("__V3_URL__", _js_json(v3_url))
 
 
 class BrowserAigisSolver:
@@ -265,9 +263,7 @@ class BrowserAigisSolver:
                     webbrowser.open(url)
                 except Exception:  # 无 GUI / 无默认浏览器时不致命
                     pass
-            self._report(
-                f"       完成后会自动回传 (超时 {self.timeout:.0f}s), 也可 Ctrl+C 中止"
-            )
+            self._report(f"       完成后会自动回传 (超时 {self.timeout:.0f}s), 也可 Ctrl+C 中止")
             header = self.wait()
             self._report("       已收到验证结果, 重试登录 ...")
             return header

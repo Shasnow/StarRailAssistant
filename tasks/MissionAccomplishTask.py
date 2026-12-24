@@ -10,7 +10,6 @@ from tasks.img import IMG, MAIMG
 @task(order=4)
 class MissionAccomplishTask(BaseTask):
     """任务完成任务"""
-
     def run(self):
         if self.operator.type == "CloudDirect":
             logger.info("云直连：退出云游戏，保留账号登录状态")
@@ -34,7 +33,7 @@ class MissionAccomplishTask(BaseTask):
         logger.info("登出账号")
         if not self.operator.wait_img(IMG.ENTER):
             return False
-        self.operator.press_key("esc")
+        self.operator.press_key('esc')
         self.operator.wait_img(MAIMG.POWER)
         self.operator.click_img(MAIMG.POWER, after_sleep=0.5)
         self.operator.click_img(IMG.ENSURE)
@@ -53,9 +52,7 @@ class MissionAccomplishTask(BaseTask):
             return True
         except Exception as e:
             logger.debug(e)
-            logger.error(
-                SRAError(ErrorCode.PROCESS_KILL_FAILED, "结束游戏进程失败", str(e))
-            )
+            logger.error(SRAError(ErrorCode.PROCESS_KILL_FAILED, "结束游戏进程失败", str(e)))
             return False
 
     def exit_app(self):
@@ -65,9 +62,7 @@ class MissionAccomplishTask(BaseTask):
             sys.exit(0)
         except Exception as e:
             logger.debug(e)
-            logger.error(
-                SRAError(ErrorCode.PROCESS_KILL_FAILED, "退出程序失败", str(e))
-            )
+            logger.error(SRAError(ErrorCode.PROCESS_KILL_FAILED, "退出程序失败", str(e)))
             return False
 
     def shutdown(self):
