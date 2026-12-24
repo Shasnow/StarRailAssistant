@@ -182,6 +182,7 @@
     "autologin": "Whether to log in automatically",
     "relogin": "Whether to log in again automatically after a login failure",
     "loginMethod": "Login method, 0=account & password, 1=QR code (cloud game only)",
+    "cloudAccountId": "Cloud Direct account; leave empty to use the currently selected account",
     "password": "Account password stored encrypted",
     "username": "Account username stored encrypted"
   },

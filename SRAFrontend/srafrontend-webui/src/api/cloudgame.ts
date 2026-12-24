@@ -1,12 +1,12 @@
 import { request } from './http'
 
-
 export interface CloudGameAccount {
   id: string
   name: string
   selected: boolean
   has_cookie: boolean
   has_password: boolean
+  prefer_coin_queue?: boolean
   corrupt?: boolean
 }
 
@@ -35,7 +35,6 @@ export interface CloudLoginConfirmationRequired {
 
 export type CloudLoginStartResult = CloudGameLogin | CloudLoginConfirmationRequired
 
-
 export interface CloudGameStatus {
   account_id: string | null
   connected: boolean
@@ -48,6 +47,7 @@ export interface CloudGameWallet {
     coin_minutes: number
     free_time_minutes: number
     play_card_remaining_sec: number
+    remaining_minutes: number
   }
   data: Record<string, unknown>
 }
@@ -76,6 +76,14 @@ export async function renameCloudAccount(id: string, name: string): Promise<Clou
   })
 }
 
+export async function setCloudQueuePreference(id: string, enabled: boolean): Promise<CloudGameAccount> {
+  return request<CloudGameAccount>({
+    url: `/cloudgame/accounts/${encodeURIComponent(id)}/profile`,
+    method: 'put',
+    data: { prefer_coin_queue: enabled },
+  })
+}
+
 export async function selectCloudAccount(id: string): Promise<CloudGameAccount[]> {
   return request<CloudGameAccount[]>({
     url: `/cloudgame/accounts/${encodeURIComponent(id)}/select`,
@@ -93,7 +101,6 @@ export async function resetCloudFingerprint(id: string): Promise<CloudGameAccoun
     method: 'post',
   })
 }
-
 
 export async function fetchCloudGameStatus(signal?: AbortSignal): Promise<CloudGameStatus> {
   return request<CloudGameStatus>({ url: '/cloudgame/status', method: 'get', signal })

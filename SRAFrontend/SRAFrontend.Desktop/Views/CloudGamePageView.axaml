@@ -42,6 +42,8 @@
                             <Button Grid.Column="1" Content="{x:Static lang:Resources.CloudResetFingerprint}" Click="ResetFingerprint" />
                             <Button Grid.Column="2" Content="{x:Static lang:Resources.CloudDelete}" Click="DeleteAccount" />
                         </Grid>
+                        <CheckBox x:Name="PreferCoinQueueCheckBox" IsEnabled="False" Click="PreferCoinQueueChanged" />
+                        <TextBlock x:Name="PreferCoinQueueHint" Margin="25,0,0,0" FontSize="12" Foreground="Gray" TextWrapping="Wrap" />
                         <Grid ColumnDefinitions="*,Auto,Auto">
                             <TextBox x:Name="NameBox" PlaceholderText="{x:Static lang:Resources.CloudAccountName}" />
                             <Button Grid.Column="1" Content="{x:Static lang:Resources.CloudRename}" Click="RenameAccount" />

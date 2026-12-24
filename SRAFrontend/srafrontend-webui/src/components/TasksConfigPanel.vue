@@ -30,7 +30,16 @@
           <div class="tab-pane-body">
             <SchemaForm :schema="tab.schema" :doc="doc" :model-value="configModel[tab.key]"
               :baseline="baselineModel ? baselineModel[tab.key] : undefined"
-              @update:model-value="configModel[tab.key] = $event" />
+              @update:model-value="configModel[tab.key] = $event">
+              <template v-if="tab.key === 'startGame'" #cloudAccountId="{ value, update }">
+                <el-select :model-value="value ?? ''" :empty-values="[null, undefined]"
+                  :aria-label="t('cloudGame.accountsTitle')" @update:model-value="update($event || null)">
+                  <el-option :label="t('cloudGame.accountDefault')" value="" />
+                  <el-option v-for="account in cloudAccounts" :key="account.id"
+                    :label="account.name" :value="account.id" />
+                </el-select>
+              </template>
+            </SchemaForm>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -53,6 +62,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { fetchCloudAccounts, type CloudGameAccount } from '@/api/cloudgame'
 import { fetchOpenApiSpec } from '@/api/openapi'
 import type { TasksConfigPayload } from '@/api/configs'
 import { useConfigsStore } from '@/stores/configs'
@@ -76,6 +86,7 @@ const props = withDefaults(
 )
 
 const configsStore = useConfigsStore()
+const cloudAccounts = ref<CloudGameAccount[]>([])
 
 const doc = ref<OpenApiDocument | null>(null)
 const loading = ref(true)
@@ -137,6 +148,9 @@ async function load() {
       configModel[key] = buildDefaultModel(spec, node)
     }
     activeTab.value = tabs.value[0]?.key ?? ''
+    if (!__IS_DEMO__ && tabs.value.some(tab => tab.key === 'startGame' && tab.schema.properties?.cloudAccountId)) {
+      void loadCloudAccounts()
+    }
     await applyBackendValues()
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : String(err)
@@ -180,6 +194,15 @@ async function save(): Promise<boolean> {
     ElMessage.error(configsStore.saveError || t('config.saveFailed'))
   }
   return ok
+}
+
+async function loadCloudAccounts() {
+  try {
+    const { accounts } = await fetchCloudAccounts()
+    cloudAccounts.value = accounts.filter(account => !account.corrupt)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
 }
 
 onMounted(load)
@@ -229,7 +252,6 @@ defineExpose({
 .detail-alert {
   margin-bottom: 12px;
 }
-
 .panel-footer {
   display: flex;
   align-items: center;

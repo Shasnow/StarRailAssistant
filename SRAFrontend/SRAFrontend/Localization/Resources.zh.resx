@@ -335,6 +335,11 @@
     <data name="CloudFreeMinutes" xml:space="preserve"><value>免费时长（分钟）</value></data>
     <data name="CloudCoinMinutes" xml:space="preserve"><value>星云币时长（分钟）</value></data>
     <data name="CloudPlayCard" xml:space="preserve"><value>畅玩卡剩余秒数</value></data>
+    <data name="CloudWalletRemaining" xml:space="preserve"><value>剩余总时长（分钟）</value></data>
+    <data name="CloudAccountConfig" xml:space="preserve"><value>云直连账户</value></data>
+    <data name="CloudAccountCurrent" xml:space="preserve"><value>当前全局账户：{0}</value></data>
+    <data name="CloudPreferCoinQueue" xml:space="preserve"><value>排队时优先使用云星币</value></data>
+    <data name="CloudPreferCoinQueueDescription" xml:space="preserve"><value>免费队列预计等待超过 2 分钟或免费时长耗尽时，使用云星币排队。</value></data>
     <data name="CloudLiveStart" xml:space="preserve"><value>开始实时画面</value></data>
     <data name="CloudLiveStop" xml:space="preserve"><value>停止实时画面</value></data>
     <data name="EnableOverlayText" xml:space="preserve">

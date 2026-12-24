@@ -45,10 +45,14 @@ public partial class StartGameConfig : ObservableObject
     [property: Description("是否启用启动游戏任务")]
     private bool _isEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("game.channel")] [property: Description("游戏渠道，0-国服，1-B服，2-国际服")]
+    [ObservableProperty]
+    [property: JsonPropertyName("game.channel")]
+    [property: Description("游戏渠道，0-国服，1-B服，2-国际服")]
     private int _gameChannel;
 
-    [ObservableProperty] [property: JsonPropertyName("game.path")] [property: Description("游戏启动程序路径")]
+    [ObservableProperty]
+    [property: JsonPropertyName("game.path")]
+    [property: Description("游戏启动程序路径")]
     private string _gamePath = "";
 
     [ObservableProperty]
@@ -56,16 +60,24 @@ public partial class StartGameConfig : ObservableObject
     [property: Description("国际服服务器，0-亚洲，1-欧洲，2-美洲，3-台港澳，仅国际服有效")]
     private int _gameServer;
 
-    [ObservableProperty] [property: JsonPropertyName("game.useGlobalPath")] [property: Description("是否使用全局设置中的游戏路径")]
+    [ObservableProperty]
+    [property: JsonPropertyName("game.useGlobalPath")]
+    [property: Description("是否使用全局设置中的游戏路径")]
     private bool _isUseGlobalGamePath = true;
 
-    [ObservableProperty] [property: JsonPropertyName("game.launchDelay")] [property: Description("启动游戏后的等待延迟（秒）")]
+    [ObservableProperty]
+    [property: JsonPropertyName("game.launchDelay")]
+    [property: Description("启动游戏后的等待延迟（秒）")]
     private int _launchDelay = 5;
 
-    [ObservableProperty] [property: JsonPropertyName("autologin")] [property: Description("是否自动登录账号")]
+    [ObservableProperty]
+    [property: JsonPropertyName("autologin")]
+    [property: Description("是否自动登录账号")]
     private bool _isAutoLogin = true;
 
-    [ObservableProperty] [property: JsonPropertyName("relogin")] [property: Description("是否在登录失败后自动重新登录")]
+    [ObservableProperty]
+    [property: JsonPropertyName("relogin")]
+    [property: Description("是否在登录失败后自动重新登录")]
     private bool _isReLogin = true;
 
     [ObservableProperty]
@@ -73,10 +85,17 @@ public partial class StartGameConfig : ObservableObject
     [property: Description("登录方式，0-账号密码，1-扫码登录（仅云游戏）")]
     private int _loginMethod;
 
-    [ObservableProperty] [property: JsonIgnore]
+    [ObservableProperty]
+    [property: JsonPropertyName("cloudAccountId")]
+    [property: Description("云直连账户；留空时使用当前选择的账户")]
+    private string? _cloudAccountId;
+
+    [ObservableProperty]
+    [property: JsonIgnore]
     private string _password = "";
 
-    [ObservableProperty] [property: JsonIgnore]
+    [ObservableProperty]
+    [property: JsonIgnore]
     private string _username = "";
 
     [JsonPropertyName("password")]
@@ -90,7 +109,9 @@ public partial class StartGameConfig : ObservableObject
 
 public partial class TrailblazePowerConfig : ObservableObject
 {
-    [ObservableProperty] [property: JsonPropertyName("enabled")] [property: Description("是否启用开拓力任务")]
+    [ObservableProperty]
+    [property: JsonPropertyName("enabled")]
+    [property: Description("是否启用开拓力任务")]
     private bool _isEnabled;
 
     [ObservableProperty]
@@ -103,10 +124,14 @@ public partial class TrailblazePowerConfig : ObservableObject
     [property: Description("花藏繁生中拟造花萼（赤）的目标关卡")]
     private int _gardenOfPlentyLevel2;
 
-    [ObservableProperty] [property: JsonPropertyName("useAssistant")] [property: Description("是否使用支援角色")]
+    [ObservableProperty]
+    [property: JsonPropertyName("useAssistant")]
+    [property: Description("是否使用支援角色")]
     private bool _isUseAssistant;
 
-    [ObservableProperty] [property: JsonPropertyName("useBuildTarget")] [property: Description("是否启用培养目标，开启后将优先完成培养目标")]
+    [ObservableProperty]
+    [property: JsonPropertyName("useBuildTarget")]
+    [property: Description("是否启用培养目标，开启后将优先完成培养目标")]
     private bool _isUseBuildTarget;
 
     [ObservableProperty]
@@ -129,10 +154,14 @@ public partial class TrailblazePowerConfig : ObservableObject
     [property: Description("异器盈界的目标关卡")]
     private int _realmOfTheStrangeLevel;
 
-    [ObservableProperty] [property: JsonPropertyName("replenish.times")] [property: Description("补充体力的次数")]
+    [ObservableProperty]
+    [property: JsonPropertyName("replenish.times")]
+    [property: Description("补充体力的次数")]
     private int _replenishTimes;
 
-    [ObservableProperty] [property: JsonPropertyName("replenish.enabled")] [property: Description("是否补充体力")]
+    [ObservableProperty]
+    [property: JsonPropertyName("replenish.enabled")]
+    [property: Description("是否补充体力")]
     private bool _isReplenishEnabled;
 
     [ObservableProperty]
@@ -147,31 +176,49 @@ public partial class TrailblazePowerConfig : ObservableObject
 
 public partial class ReceiveRewardsConfig : ObservableObject, IJsonOnDeserialized
 {
-    [ObservableProperty] [property: JsonPropertyName("enabled")] [property: Description("是否启用领取奖励任务")]
+    [ObservableProperty]
+    [property: JsonPropertyName("enabled")]
+    [property: Description("是否启用领取奖励任务")]
     private bool _isEnabled;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.assignments")] [property: Description("是否领取派遣奖励")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.assignments")]
+    [property: Description("是否领取派遣奖励")]
     private bool _isAssignmentsEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.dailyTraining")] [property: Description("是否领取每日实训奖励")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.dailyTraining")]
+    [property: Description("是否领取每日实训奖励")]
     private bool _isDailyTrainingEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.giftOfOdyssey")] [property: Description("是否领取巡星之礼奖励")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.giftOfOdyssey")]
+    [property: Description("是否领取巡星之礼奖励")]
     private bool _isGiftOfOdysseyEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.mail")] [property: Description("是否领取邮件奖励")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.mail")]
+    [property: Description("是否领取邮件奖励")]
     private bool _isMailEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.namelessHonor")] [property: Description("是否领取无名勋礼奖励")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.namelessHonor")]
+    [property: Description("是否领取无名勋礼奖励")]
     private bool _isNamelessHonorEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.redeemCode")] [property: Description("是否执行兑换码兑换")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.redeemCode")]
+    [property: Description("是否执行兑换码兑换")]
     private bool _isRedeemCodeEnabled;
 
-    [ObservableProperty] [property: JsonPropertyName("rewards.trailblazeProfile")] [property: Description("是否领取漫游签证奖励")]
+    [ObservableProperty]
+    [property: JsonPropertyName("rewards.trailblazeProfile")]
+    [property: Description("是否领取漫游签证奖励")]
     private bool _isTrailblazeProfileEnabled = true;
 
-    [ObservableProperty] [property: JsonPropertyName("redeemCodes")] [property: Description("兑换码列表，格式为：兑换码1 兑换码2 兑换码3；任务运行时会自动从官网拉取最新兑换码一并兑换")]
+    [ObservableProperty]
+    [property: JsonPropertyName("redeemCodes")]
+    [property: Description("兑换码列表，格式为：兑换码1 兑换码2 兑换码3；任务运行时会自动从官网拉取最新兑换码一并兑换")]
     private string _redeemCodes = "";
 
     /// <summary>
@@ -199,10 +246,14 @@ public partial class ReceiveRewardsConfig : ObservableObject, IJsonOnDeserialize
 
 public partial class CosmicStrifeConfig : ObservableObject, IJsonOnDeserialized
 {
-    [ObservableProperty] [property: JsonPropertyName("enabled")] [property: Description("是否启用旷宇纷争任务")]
+    [ObservableProperty]
+    [property: JsonPropertyName("enabled")]
+    [property: Description("是否启用旷宇纷争任务")]
     private bool _isEnabled;
 
-    [ObservableProperty] [property: JsonPropertyName("currencyWars.enabled")] [property: Description("货币战争总开关")]
+    [ObservableProperty]
+    [property: JsonPropertyName("currencyWars.enabled")]
+    [property: Description("货币战争总开关")]
     private bool _isCurrencyWarsEnabled;
 
     [ObservableProperty]
@@ -270,10 +321,14 @@ public partial class CosmicStrifeConfig : ObservableObject, IJsonOnDeserialized
     [property: Description("跳过穿戴装备：不自动为攻略角色点推荐装备")]
     private bool _isCurrencyWarsSkipEquip;
 
-    [ObservableProperty] [property: JsonPropertyName("currencyWars.runtimes")] [property: Description("货币战争刷开局时的运行次数")]
+    [ObservableProperty]
+    [property: JsonPropertyName("currencyWars.runtimes")]
+    [property: Description("货币战争刷开局时的运行次数")]
     private int _currencyWarsRuntimes = 1;
 
-    [ObservableProperty] [property: JsonPropertyName("currencyWars.strategy")] [property: Description("货币战争使用的攻略名称")]
+    [ObservableProperty]
+    [property: JsonPropertyName("currencyWars.strategy")]
+    [property: Description("货币战争使用的攻略名称")]
     private string _currencyWarsStrategy = "template";
 
     [ObservableProperty]
@@ -281,10 +336,14 @@ public partial class CosmicStrifeConfig : ObservableObject, IJsonOnDeserialized
     [property: Description("货币战争使用的攻略索引")]
     private int _currencyWarsStrategyIndex;
 
-    [ObservableProperty] [property: JsonPropertyName("currencyWars.username")] [property: Description("货币战争中开拓者的名字")]
+    [ObservableProperty]
+    [property: JsonPropertyName("currencyWars.username")]
+    [property: Description("货币战争中开拓者的名字")]
     private string _currencyWarsUsername = "";
 
-    [ObservableProperty] [property: JsonPropertyName("divergentUniverse.enabled")] [property: Description("差分宇宙总开关")]
+    [ObservableProperty]
+    [property: JsonPropertyName("divergentUniverse.enabled")]
+    [property: Description("差分宇宙总开关")]
     private bool _isDivergentUniverseEnabled;
 
     [ObservableProperty]
@@ -292,7 +351,9 @@ public partial class CosmicStrifeConfig : ObservableObject, IJsonOnDeserialized
     [property: Description("差分宇宙模式：0-刷单层，1-完整对局")]
     private int _divergentUniverseMode;
 
-    [ObservableProperty] [property: JsonPropertyName("divergentUniverse.runtimes")] [property: Description("差分宇宙运行次数")]
+    [ObservableProperty]
+    [property: JsonPropertyName("divergentUniverse.runtimes")]
+    [property: Description("差分宇宙运行次数")]
     private int _divergentUniverseRuntimes;
 
     [ObservableProperty]
@@ -316,25 +377,39 @@ public partial class CosmicStrifeConfig : ObservableObject, IJsonOnDeserialized
 
 public partial class MissionAccomplishedConfig : ObservableObject
 {
-    [ObservableProperty] [property: JsonPropertyName("enabled")] [property: Description("是否启用任务完成后操作")]
+    [ObservableProperty]
+    [property: JsonPropertyName("enabled")]
+    [property: Description("是否启用任务完成后操作")]
     private bool _isEnabled;
 
-    [ObservableProperty] [property: JsonPropertyName("exitApp")] [property: Description("完成任务后是否退出应用")]
+    [ObservableProperty]
+    [property: JsonPropertyName("exitApp")]
+    [property: Description("完成任务后是否退出应用")]
     private bool _isExitApp;
 
-    [ObservableProperty] [property: JsonPropertyName("exitGame")] [property: Description("完成任务后是否退出游戏")]
+    [ObservableProperty]
+    [property: JsonPropertyName("exitGame")]
+    [property: Description("完成任务后是否退出游戏")]
     private bool _isExitGame;
 
-    [ObservableProperty] [property: JsonPropertyName("logoff")] [property: Description("完成任务后是否注销当前用户")]
+    [ObservableProperty]
+    [property: JsonPropertyName("logoff")]
+    [property: Description("完成任务后是否注销当前用户")]
     private bool _isLogoff;
 
-    [ObservableProperty] [property: JsonPropertyName("logout")] [property: Description("完成任务后是否登出账号")]
+    [ObservableProperty]
+    [property: JsonPropertyName("logout")]
+    [property: Description("完成任务后是否登出账号")]
     private bool _isLogout;
 
-    [ObservableProperty] [property: JsonPropertyName("shutdown")] [property: Description("完成任务后是否关机")]
+    [ObservableProperty]
+    [property: JsonPropertyName("shutdown")]
+    [property: Description("完成任务后是否关机")]
     private bool _isShutdown;
 
-    [ObservableProperty] [property: JsonPropertyName("sleep")] [property: Description("完成任务后是否睡眠")]
+    [ObservableProperty]
+    [property: JsonPropertyName("sleep")]
+    [property: Description("完成任务后是否睡眠")]
     private bool _isSleep;
 }
 

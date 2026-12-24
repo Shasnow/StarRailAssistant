@@ -30,6 +30,7 @@ public partial class CloudGamePageView : UserControl
     private bool _liveRefreshInProgress;
     private readonly SemaphoreSlim _inputLock = new(1, 1);
     private List<Account> _accounts = [];
+    private bool _updatingAccountSelection;
     private string? _attemptId;
     private bool _live;
     private bool _mouseDown;
@@ -40,6 +41,8 @@ public partial class CloudGamePageView : UserControl
     public CloudGamePageView()
     {
         InitializeComponent();
+        PreferCoinQueueCheckBox.Content = Lang.ResourceManager.GetString("CloudPreferCoinQueue", Lang.Culture);
+        PreferCoinQueueHint.Text = Lang.ResourceManager.GetString("CloudPreferCoinQueueDescription", Lang.Culture);
         FrameBorder.LostFocus += async (_, _) => await ReleaseInputAsync();
         _timer.Tick += async (_, _) => await RefreshLiveAsync();
         _statusTimer.Tick += async (_, _) =>
@@ -73,11 +76,32 @@ public partial class CloudGamePageView : UserControl
             _accounts = result?.Accounts ?? [];
             AccountBox.ItemsSource = _accounts;
             AccountBox.SelectedItem = _accounts.FirstOrDefault(a => a.Selected);
+            UpdateCoinQueuePreference();
             await RefreshStatusAsync();
             if (IsLoaded) _statusTimer.Start();
         }
         catch (Exception ex) { ShowError(ex); }
     }
+    private void UpdateCoinQueuePreference()
+    {
+        _updatingAccountSelection = true;
+        PreferCoinQueueCheckBox.IsEnabled = Selected is not null;
+        PreferCoinQueueCheckBox.IsChecked = Selected?.PreferCoinQueue ?? false;
+        _updatingAccountSelection = false;
+    }
+
+    private async void PreferCoinQueueChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_updatingAccountSelection || Selected is not { } account) return;
+        await Run(async () =>
+        {
+            await _service.CloudPutAsync(
+                $"api/cloudgame/accounts/{Uri.EscapeDataString(account.Id)}/profile",
+                new { prefer_coin_queue = PreferCoinQueueCheckBox.IsChecked == true });
+            await LoadAsync();
+        });
+    }
+
 
     private async Task RefreshStatusAsync()
     {
@@ -158,6 +182,7 @@ public partial class CloudGamePageView : UserControl
 
     private async void AccountSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        UpdateCoinQueuePreference();
         if (Selected is not { } account || account.Selected) return;
         await Run(async () => { await _service.CloudPostAsync($"api/cloudgame/accounts/{Uri.EscapeDataString(account.Id)}/select"); await LoadAsync(); });
     }
@@ -205,7 +230,7 @@ public partial class CloudGamePageView : UserControl
         var wallet = await _service.CloudGetAsync("api/cloudgame/wallet");
         var summary = wallet?["summary"];
         WalletText.Text = summary is null ? Lang.CloudWalletUnavailable :
-            $"{Lang.CloudFreeMinutes}: {summary["free_time_minutes"]}    {Lang.CloudCoinMinutes}: {summary["coin_minutes"]}    {Lang.CloudPlayCard}: {summary["play_card_remaining_sec"]}";
+            $"{Lang.ResourceManager.GetString("CloudWalletRemaining", Lang.Culture)}: {summary["remaining_minutes"]}    {Lang.CloudFreeMinutes}: {summary["free_time_minutes"]}    {Lang.CloudCoinMinutes}: {summary["coin_minutes"]}    {Lang.CloudPlayCard}: {summary["play_card_remaining_sec"]}";
     });
 
     private async void StartLive(object? sender, RoutedEventArgs e)
@@ -369,7 +394,8 @@ public partial class CloudGamePageView : UserControl
 
     private sealed record Account([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("selected")] bool Selected, [property: JsonPropertyName("has_cookie")] bool HasCookie,
-        [property: JsonPropertyName("has_password")] bool HasPassword)
+        [property: JsonPropertyName("has_password")] bool HasPassword,
+        [property: JsonPropertyName("prefer_coin_queue")] bool PreferCoinQueue)
     { public override string ToString() => Name; }
     private sealed record AccountsResult([property: JsonPropertyName("accounts")] List<Account>? Accounts);
     private sealed record Challenge([property: JsonPropertyName("type")] string? Type, [property: JsonPropertyName("url")] string? Url);

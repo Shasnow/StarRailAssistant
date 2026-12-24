@@ -85,6 +85,12 @@
                             <ComboBoxItem><x:Static Member="lang:Resources.LoginMethodQrcodeText" /></ComboBoxItem>
                         </ComboBox>
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,15">
+                        <Label x:Name="CloudAccountConfigLabel" VerticalAlignment="Center" />
+                        <ComboBox Width="260" ItemsSource="{Binding CloudAccountOptions}"
+                                  SelectedItem="{Binding CloudAccountSelection, Mode=TwoWay}"
+                                  DisplayMemberBinding="{Binding Name}" />
+                    </StackPanel>
                     <Grid RowDefinitions="*, *" ColumnDefinitions="Auto, *, Auto" Width="400" HorizontalAlignment="Left">
                         <Label Grid.Row="0" Grid.Column="0" Content="{x:Static lang:Resources.AccountLabelText}" />
                         <!-- ReSharper disable Xaml.StyleClassNotFound -->

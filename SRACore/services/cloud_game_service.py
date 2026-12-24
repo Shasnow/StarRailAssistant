@@ -141,9 +141,18 @@ class CloudGameService:
         return self._attempt_view(attempt)
 
     def ensure_connected(
-        self, force_password: bool = False, stop_event: Any = None
+        self,
+        force_password: bool = False,
+        stop_event: Any = None,
+        account_id: str | None = None,
     ) -> bool:
-        account_id = self.store.selected_id()
+        if account_id is None:
+            account_id = self.store.selected_id()
+        else:
+            try:
+                self.store.get(account_id)
+            except CloudAccountError:
+                account_id = self.store.selected_id()
         if account_id is None:
             raise CloudAccountError("请先在云游戏面板选择账户")
         with self._lock:

@@ -339,6 +339,11 @@
   <data name="CloudFreeMinutes" xml:space="preserve"><value>Бесплатные минуты</value></data>
   <data name="CloudCoinMinutes" xml:space="preserve"><value>Минуты за монеты</value></data>
   <data name="CloudPlayCard" xml:space="preserve"><value>Остаток карты (сек.)</value></data>
+  <data name="CloudWalletRemaining" xml:space="preserve"><value>Всего осталось, мин.</value></data>
+  <data name="CloudAccountConfig" xml:space="preserve"><value>Аккаунт Cloud Direct</value></data>
+  <data name="CloudAccountCurrent" xml:space="preserve"><value>Текущий глобальный аккаунт: {0}</value></data>
+  <data name="CloudPreferCoinQueue" xml:space="preserve"><value>Использовать облачные монеты в очереди</value></data>
+  <data name="CloudPreferCoinQueueDescription" xml:space="preserve"><value>Использовать облачные монеты, если бесплатная очередь длится более 2 минут или бесплатное время исчерпано.</value></data>
   <data name="CloudLiveStart" xml:space="preserve"><value>Начать просмотр</value></data>
   <data name="CloudLiveStop" xml:space="preserve"><value>Остановить просмотр</value></data>
   <data name="EnableOverlayText" xml:space="preserve">

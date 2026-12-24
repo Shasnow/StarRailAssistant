@@ -30,7 +30,11 @@
           <!-- 叶子字段：组内显示时去掉前缀，写入模型仍用完整键名 -->
           <SchemaField v-else :field-key="displayKey(key, section.prefix)" :description="node.description" :node="node"
             :doc="doc" :model-value="recordValue()[key]" :dirty="isKeyDirty(key)"
-            @update:model-value="setField(key, $event)" />
+            @update:model-value="setField(key, $event)">
+            <template v-if="$slots[key]" #default="field">
+              <slot :name="key" v-bind="field" />
+            </template>
+          </SchemaField>
         </template>
       </div>
     </template>

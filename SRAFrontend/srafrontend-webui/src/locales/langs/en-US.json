@@ -120,9 +120,11 @@
     "waiting": "Waiting for image data"
   },
   "cloudGame": {
+    "accountDefault": "Use the currently selected account",
     "accountName": "Account name",
     "accountsTitle": "Cloud accounts",
     "captchaNeeded": "Complete the verification challenge to continue.",
+    "coinQueueHint": "Use Cloud Coins when the estimated free queue wait exceeds 2 minutes or free time runs out.",
     "connect": "Connect",
     "connected": "Connected",
     "connecting": "Connecting",
@@ -140,6 +142,7 @@
     "openCaptcha": "Open verification",
     "password": "Password",
     "passwordLogin": "Log in with password",
+    "preferCoinQueue": "Prefer the Cloud Coin queue",
     "rename": "Rename",
     "renamePrompt": "Account name",
     "replaceLoginConfirm": "A cloud login or session is already active. Continuing will cancel or disconnect it and replace it. Continue?",
@@ -154,6 +157,7 @@
     "walletCoinMinutes": "Paid time: {0} min",
     "walletFreeMinutes": "Free time: {0} min",
     "walletPlayCardSeconds": "Play card remaining: {0} sec",
+    "walletRemainingMinutes": "Total remaining: {0} min",
     "walletRefresh": "Refresh balance",
     "walletTitle": "Cloud balance",
     "waitingCaptcha": "Waiting for verification",

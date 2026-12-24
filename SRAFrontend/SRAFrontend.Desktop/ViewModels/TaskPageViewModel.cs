@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -73,6 +78,7 @@ public partial class TaskPageViewModel : PageViewModel
         nameof(MissionAccomplishedConfig),
         nameof(ReceiveRewardsConfig),
         nameof(StartGameConfig),
+        nameof(CloudAccountSelection),
         nameof(TrailblazePowerConfig),
         nameof(SelectedGardenOfPlentyLevels1Index),
         nameof(SelectedGardenOfPlentyLevels2Index),
@@ -177,12 +183,54 @@ public partial class TaskPageViewModel : PageViewModel
     public ReceiveRewardsConfig ReceiveRewardsConfig => CurrentConfig.ReceiveRewards;
     public StartGameConfig StartGameConfig => CurrentConfig.StartGame;
     public TrailblazePowerConfig TrailblazePowerConfig => CurrentConfig.TrailblazePower;
+    public ObservableCollection<CloudAccountOption> CloudAccountOptions { get; } = [];
+
+    public CloudAccountOption? CloudAccountSelection
+    {
+        get => StartGameConfig.CloudAccountId is { } id
+            ? CloudAccountOptions.FirstOrDefault(option => option.Id == id)
+            : CloudAccountOptions.FirstOrDefault();
+        set
+        {
+            if (value is not null && StartGameConfig.CloudAccountId != value.Id)
+                StartGameConfig.CloudAccountId = value.Id;
+        }
+    }
+
+    public async Task LoadCloudAccountsAsync()
+    {
+        try
+        {
+            var response = await _backendService.CloudGetAsync("api/cloudgame/accounts");
+            var accounts = response?.Deserialize<CloudAccountList>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Accounts ?? [];
+            var selected = accounts.FirstOrDefault(account => account.Selected && !account.Corrupt);
+            CloudAccountOptions.Clear();
+            CloudAccountOptions.Add(new CloudAccountOption(null, selected is null
+                ? Resources.CloudAccountSelect
+                : string.Format(Resources.Culture, Resources.ResourceManager.GetString("CloudAccountCurrent", Resources.Culture)!, selected.Name)));
+            foreach (var account in accounts.Where(account => !account.Corrupt))
+                CloudAccountOptions.Add(new CloudAccountOption(account.Id, account.Name));
+        }
+        catch (Exception)
+        {
+            CloudAccountOptions.Clear();
+        }
+        OnPropertyChanged(nameof(CloudAccountSelection));
+    }
+
+    public record CloudAccountOption(string? Id, string Name);
+    private sealed record CloudAccountList([property: JsonPropertyName("accounts")] List<CloudAccountItem>? Accounts);
+    private sealed record CloudAccountItem(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("corrupt")] bool Corrupt,
+        [property: JsonPropertyName("selected")] bool Selected);
 
     public string AccountText
     {
         get => _isAccountTextBoxFocused
             ? StartGameConfig.Username
-            : $"{StartGameConfig.Username[..Math.Min(3, StartGameConfig.Username.Length)]}****{StartGameConfig.Username[^Math.Min(3, StartGameConfig.Username.Length)..]}";
+                : $"{StartGameConfig.Username[..Math.Min(3, StartGameConfig.Username.Length)]}****{StartGameConfig.Username[^Math.Min(3, StartGameConfig.Username.Length)..]}";
         set
         {
             StartGameConfig.Username = value;

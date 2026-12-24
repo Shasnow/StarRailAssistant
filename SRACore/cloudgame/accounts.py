@@ -229,6 +229,14 @@ class CloudAccountStore:
             self._write_account(data)
             return self._summary(data, self.selected_id())
 
+    def set_coin_queue(self, account_id: str, enabled: bool) -> dict[str, Any]:
+        with _ACCOUNT_LOCK:
+            data = self._read_raw(account_id)
+            data["profile"]["prefer_coin_queue"] = enabled
+            data["profile"] = self._normalize_profile(data["profile"])
+            self._write_account(data)
+            return self._summary(data, self.selected_id())
+
     def delete(self, account_id: str) -> None:
         with _ACCOUNT_LOCK:
             path = self._account_path(account_id)
@@ -316,6 +324,7 @@ class CloudAccountStore:
             "id": data["id"],
             "name": data["name"],
             "selected": data["id"] == selected,
+            "prefer_coin_queue": data["profile"].get("prefer_coin_queue") is True,
             "has_cookie": bool(data["cookie"]),
             "has_password": bool(data["password_login"]["account"]),
         }

@@ -100,6 +100,24 @@ async def rename_cloudgame_account(
     return json_response(R(True, "Cloud account renamed", account))
 
 
+@put("/api/cloudgame/accounts/{account_id:str}/profile", summary="设置云星币排队偏好")
+async def update_cloudgame_profile(
+    request: Request, account_id: FromPath[str], data: JSONBody[dict[str, Any]]
+) -> Response:
+    if response := _write_blocked(request):
+        return response
+    enabled = data.get("prefer_coin_queue")
+    if not isinstance(enabled, bool):
+        return json_response(R(False, "prefer_coin_queue must be boolean"), 400)
+    try:
+        account = await asyncio.to_thread(
+            get_cloud_game_service().store.set_coin_queue, account_id, enabled
+        )
+    except CloudAccountError as error:
+        return json_response(R(False, str(error)), 400)
+    return json_response(R(True, "Cloud account updated", account))
+
+
 @post("/api/cloudgame/accounts/{account_id:str}/select", summary="选择云游戏账户")
 async def select_cloudgame_account(
     request: Request, account_id: FromPath[str]
@@ -273,10 +291,12 @@ HANDLERS = [
     list_cloudgame_accounts,
     create_cloudgame_account,
     rename_cloudgame_account,
+    update_cloudgame_profile,
     select_cloudgame_account,
     reset_cloudgame_fingerprint,
     delete_cloudgame_account,
     get_cloudgame_status,
+    get_cloudgame_wallet,
     begin_cloudgame_login,
     cancel_cloudgame_login,
     submit_cloudgame_sms,

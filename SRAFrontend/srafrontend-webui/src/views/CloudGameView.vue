@@ -32,7 +32,7 @@
               class="account-choice"
               type="button"
               :aria-pressed="account.id === selectedId"
-              :disabled="!!busy"
+              :disabled="!!busy || account.corrupt"
               @click="selectAccount(account.id)"
             >
               <span class="account-name">{{ account.name }}</span>
@@ -54,6 +54,17 @@
               </el-button>
             </div>
           </div>
+        </div>
+        <div v-if="selectedAccount && !selectedAccount.corrupt" class="queue-preference">
+          <el-switch
+            :model-value="selectedAccount.prefer_coin_queue ?? false"
+            :active-text="t('cloudGame.preferCoinQueue')"
+            :aria-label="t('cloudGame.preferCoinQueue')"
+            :disabled="!!busy"
+            :loading="busy === 'queue'"
+            @update:model-value="setQueuePreference($event === true)"
+          />
+          <p>{{ t('cloudGame.coinQueueHint') }}</p>
         </div>
       </PanelCard>
 
@@ -99,7 +110,6 @@
               {{ t('cloudGame.passwordLogin') }}
             </el-button>
           </div>
-
         </template>
 
         <div v-if="status?.login?.challenge?.type === 'captcha'" class="challenge-box">
@@ -128,6 +138,7 @@
           </div>
           <el-alert v-if="walletError" :title="walletError" type="error" :closable="false" />
           <div v-if="wallet" class="wallet-summary">
+            <span>{{ t('cloudGame.walletRemainingMinutes', [wallet.summary.remaining_minutes]) }}</span>
             <span>{{ t('cloudGame.walletFreeMinutes', [wallet.summary.free_time_minutes]) }}</span>
             <span>{{ t('cloudGame.walletCoinMinutes', [wallet.summary.coin_minutes]) }}</span>
             <span>{{ t('cloudGame.walletPlayCardSeconds', [wallet.summary.play_card_remaining_sec]) }}</span>
@@ -155,6 +166,7 @@ import {
   renameCloudAccount,
   resetCloudFingerprint,
   selectCloudAccount,
+  setCloudQueuePreference,
   submitCloudSms,
   type CloudGameAccount,
   type CloudGameStatus,
@@ -200,6 +212,10 @@ async function loadAccounts() {
   try {
     const result = await fetchCloudAccounts()
     accounts.value = result.accounts
+    if (selectedId.value !== result.selected_id) {
+      wallet.value = null
+      walletError.value = ''
+    }
     selectedId.value = result.selected_id
     accountError.value = ''
   } catch (error) {
@@ -229,6 +245,7 @@ async function refreshWallet() {
     wallet.value = await fetchCloudGameWallet()
     walletError.value = ''
   } catch (error) {
+    wallet.value = null
     walletError.value = errorText(error)
   } finally {
     busy.value = ''
@@ -263,9 +280,19 @@ async function createAccount() {
     accountName.value = ''
   }
 }
+
 async function selectAccount(id: string) {
   if (id === selectedId.value) return
   await perform('select', () => selectCloudAccount(id), t('cloudGame.updated'))
+}
+
+async function setQueuePreference(enabled: boolean) {
+  const account = selectedAccount.value
+  if (!account) return
+  await perform('queue', async () => {
+    const updated = await setCloudQueuePreference(account.id, enabled)
+    account.prefer_coin_queue = updated.prefer_coin_queue
+  }, t('cloudGame.updated'), false)
 }
 
 async function renameAccount(account: CloudGameAccount) {
@@ -313,7 +340,6 @@ async function passwordLogin() {
   })
   if (started) password.value = ''
 }
-
 
 async function disconnect() {
   await perform('disconnect', disconnectCloudGame, undefined, false)
@@ -367,6 +393,20 @@ onScopeDispose(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.queue-preference {
+  margin-top: 1rem;
+}
+
+.queue-preference p {
+  margin: 0;
+  color: var(--el-text-color-regular);
+  font-size: 0.875rem;
+}
+
+.wallet-summary {
+  flex-wrap: wrap;
 }
 
 .wallet-section {
@@ -484,7 +524,6 @@ onScopeDispose(() => {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 0.5rem;
 }
-
 
 .challenge-box {
   flex-wrap: wrap;

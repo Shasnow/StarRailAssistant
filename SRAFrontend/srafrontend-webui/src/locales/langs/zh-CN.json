@@ -120,9 +120,11 @@
     "waiting": "等待画面数据"
   },
   "cloudGame": {
+    "accountDefault": "使用当前选中的账户",
     "accountName": "账户名称",
     "accountsTitle": "云游戏账户",
     "captchaNeeded": "请完成验证后继续。",
+    "coinQueueHint": "免费队列预计等待超过 2 分钟或免费时长用尽时，优先使用云星币排队。",
     "connect": "连接",
     "connected": "已连接",
     "connecting": "连接中",
@@ -140,6 +142,7 @@
     "openCaptcha": "打开验证页面",
     "password": "密码",
     "passwordLogin": "账号密码登录",
+    "preferCoinQueue": "优先使用云星币排队",
     "rename": "重命名",
     "renamePrompt": "账户名称",
     "replaceLoginConfirm": "当前已有云登录或连接，继续将取消或断开并替换它。是否继续？",
@@ -154,6 +157,7 @@
     "walletCoinMinutes": "付费时长 {0} 分钟",
     "walletFreeMinutes": "免费时长 {0} 分钟",
     "walletPlayCardSeconds": "畅玩卡剩余 {0} 秒",
+    "walletRemainingMinutes": "剩余总时长 {0} 分钟",
     "walletRefresh": "刷新余额",
     "walletTitle": "云游戏余额",
     "waitingCaptcha": "等待验证码验证",

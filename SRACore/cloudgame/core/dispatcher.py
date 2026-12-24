@@ -422,12 +422,16 @@ class Dispatcher:
         play_card = wallet.get("play_card") or {}
         exchange = int(coin.get("exchange") or 10)
         coin_num = int(coin.get("coin_num") or 0)
+        coin_minutes = coin_num // exchange if exchange > 0 else 0
+        free_minutes = int(free_time.get("free_time") or 0)
+        card_seconds = int(play_card.get("remaining_sec") or 0)
         return {
             "coin_num": coin_num,
             "coin_exchange": exchange,
-            "coin_minutes": coin_num // exchange if exchange > 0 else 0,
-            "free_time_minutes": int(free_time.get("free_time") or 0),
-            "play_card_remaining_sec": int(play_card.get("remaining_sec") or 0),
+            "coin_minutes": coin_minutes,
+            "free_time_minutes": free_minutes,
+            "remaining_minutes": free_minutes + coin_minutes + card_seconds // 60,
+            "play_card_remaining_sec": card_seconds,
             "cost_method": wallet.get("cost_method"),
             "status": wallet.get("status"),
         }
@@ -970,6 +974,29 @@ class Dispatcher:
                 or query_interval
             )
 
+    def _select_queue(self, pre_dispatch: dict) -> str:
+        if self.config.core_config.raw.get("prefer_coin_queue") is not True:
+            return self.config.queue_type
+        wait = (pre_dispatch.get("queue_info") or {}).get("waiting_time_min")
+        try:
+            if float(wait) > 2:
+                return QUEUE_TYPE_COIN
+        except (TypeError, ValueError):
+            pass  # 无预计排队时间时只判断免费余额
+        try:
+            free = self.wallet_info()["data"].get("free_time") or {}
+            if int(free["free_time"]) <= 0:
+                return QUEUE_TYPE_COIN
+        except (
+            requests.RequestException,
+            RuntimeError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ):
+            logger.warning("无法获取免费时长，使用普通队列")
+        return QUEUE_TYPE_NORMAL
+
     def run(self, line_callback=None, status_callback=None, stop_event=None) -> dict:
         """执行完整的云游戏调度流程。"""
         account_sync = self._require_initialized()
@@ -980,9 +1007,9 @@ class Dispatcher:
         self._status_check(headers, line_callback)
         self._list_ping_servers(headers, line_callback)
         node = self._get_selected_node(headers, line_callback)
-        self._pre_dispatch_verify(node, headers, line_callback)
-
+        pre_dispatch = self._pre_dispatch_verify(node, headers, line_callback)
         dispatch_payload = self._paas_dispatch_payload(node)
+        dispatch_payload["queue_type"] = self._select_queue(pre_dispatch)
         self._line(
             line_callback,
             f"paasDispatch queue_type={dispatch_payload.get('queue_type')!r}",
