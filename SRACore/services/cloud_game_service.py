@@ -160,10 +160,7 @@ class CloudGameService:
         if account_id is None:
             account_id = self.store.selected_id()
         else:
-            try:
-                self.store.get(account_id)
-            except CloudAccountError:
-                account_id = self.store.selected_id()
+            self.store.get(account_id)
         if account_id is None:
             raise CloudAccountError("请先在云游戏面板选择账户")
         with self._lock:

@@ -16,7 +16,7 @@ from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 from aiortc.sdp import candidate_from_sdp, candidate_to_sdp
 from websockets.asyncio.client import connect
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 from urllib3.util.ssl_match_hostname import CertificateError, match_hostname
 
 from .config import CoreConfig, normalize_core_config
@@ -513,7 +513,7 @@ class TrackConsumer:
         video_frame_request_event: threading.Event | None = None,
         video_connected_event: asyncio.Event | None = None,
         video_connected_callback: Callable[[], None] | None = None,
-        video_ended_callback: Callable[[], None] | None = None,
+        video_ended_callback: Callable[[str], None] | None = None,
     ) -> None:
         """初始化实例并保存运行所需的状态。"""
         self.snapshot_dir = snapshot_dir
@@ -530,6 +530,7 @@ class TrackConsumer:
         count = 0
         next_snapshot_at = time.monotonic()
         next_video_callback_at = time.monotonic()
+        last_frame_at: float | None = None
         try:
             while True:
                 frame = (
@@ -538,6 +539,7 @@ class TrackConsumer:
                     else await track.recv()
                 )
                 count += 1
+                last_frame_at = time.monotonic()
                 if count == 1:
                     self._on_first_frame(track, frame)
                 if track.kind == "video":
@@ -547,10 +549,25 @@ class TrackConsumer:
                     ) = await self._handle_video_frame(
                         frame, count, next_snapshot_at, next_video_callback_at
                     )
-        except (MediaStreamError, asyncio.TimeoutError):
-            logger.debug("%s track ended after %s frames", track.kind, count)
-            if track.kind == "video" and self.video_ended_callback is not None:
-                self.video_ended_callback()
+        except asyncio.TimeoutError:
+            reason = "frame_timeout"
+        except MediaStreamError:
+            reason = "media_stream_ended"
+        last_frame_age = (
+            f"{time.monotonic() - last_frame_at:.3f}s"
+            if last_frame_at is not None
+            else "none"
+        )
+        logger.log(
+            logging.WARNING if reason == "frame_timeout" else logging.DEBUG,
+            "%s track stopped reason=%s frames=%s last_frame_age=%s",
+            track.kind,
+            reason,
+            count,
+            last_frame_age,
+        )
+        if track.kind == "video" and self.video_ended_callback is not None:
+            self.video_ended_callback(reason)
 
     def _on_first_frame(self, track, frame) -> None:
         """记录并通知首帧到达。"""
@@ -746,7 +763,7 @@ class GameControlChannel:
 
     async def connect(self) -> bool:
         """依次尝试连接游戏控制通道地址。"""
-        for url in self.urls:
+        for node_index, url in enumerate(self.urls, start=1):
             full_url = self._url_with_session_id(url)
             try:
                 headers = {
@@ -761,6 +778,20 @@ class GameControlChannel:
                 return True
             except ssl.SSLError:
                 self.status("可选控制通道 TLS 握手失败", level=logging.DEBUG)
+            except InvalidStatus as exc:
+                query = parse_qsl(urlsplit(url).query, keep_blank_values=True)
+                url_session_ids = [value for key, value in query if key == "sessionId"]
+                # 不记录异常正文、响应头/体或 URL，其中可能包含会话凭据。
+                self.status(
+                    "game control channel unavailable: "
+                    f"InvalidStatus node={node_index}/{len(self.urls)} "
+                    f"http_status={exc.response.status_code} "
+                    f"query_items={len(query)} "
+                    f"duplicate_query_keys={len(query) - len({key for key, _ in query})} "
+                    f"url_session_id_count={len(url_session_ids)} "
+                    f"url_session_id_matches={all(value == str(self.session_id) for value in url_session_ids)}",
+                    level=logging.DEBUG,
+                )
             except Exception as exc:
                 self.status(
                     f"game control channel unavailable: {type(exc).__name__}",
@@ -938,6 +969,7 @@ class GameSession:
         self._stop_ack = asyncio.Event()
         self._stop_requested = False
         self._ws_close_task: asyncio.Task | None = None
+        self._ws_close_reason: str | None = None
         self._gcc_connect_task: asyncio.Task | None = None
         self._stop_lock = asyncio.Lock()
         self.heartbeat_task: asyncio.Task | None = None
@@ -1011,6 +1043,11 @@ class GameSession:
             self.rtc_channel is not None
             and getattr(self.rtc_channel, "readyState", "") == "open"
         )
+
+    @property
+    def video_ready(self) -> bool:
+        """本次会话已解码视频首帧；cleanup 唤醒等待事件不代表成功。"""
+        return self._video_received
 
     @property
     def stopped(self) -> bool:
@@ -1222,9 +1259,9 @@ class GameSession:
         )
         self._spawn(consumer.consume(track), name=f"consume-{track.kind}")
 
-    def _video_ended(self) -> None:
+    def _video_ended(self, reason: str) -> None:
         if not self.stopping:
-            self._spawn(self._close_ws(), name="video-ended")
+            self._spawn(self._close_ws(f"video_{reason}"), name="video-ended")
 
     def _mark_video_received(self) -> None:
         """标记已收到视频首帧。"""
@@ -1278,7 +1315,7 @@ class GameSession:
         if state == "failed":
             logger.warning("iceConnectionState %s", state)
             if not self.stopping:
-                await self._close_ws()
+                await self._close_ws("ice_failed")
         else:
             logger.debug("iceConnectionState %s", state)
         if state in ("connected", "completed"):
@@ -1294,7 +1331,7 @@ class GameSession:
         else:
             logger.debug("connectionState %s", state)
         if state == "failed" and not self.stopping:
-            await self._close_ws()
+            await self._close_ws("connection_failed")
 
     async def _on_icecandidate(self, candidate) -> None:
         """把本地 ICE candidate 发送给信令服务。"""
@@ -1445,13 +1482,23 @@ class GameSession:
                 "Unexpected StopGameRsp: reason=%s",
                 reason if isinstance(reason, int) else "unknown",
             )
-        await self._close_ws()
+        await self._close_ws(
+            "stop_game_confirmed" if self._stop_requested else "remote_stop_game"
+        )
 
     async def _handle_handshake_frame(self, payload: bytes) -> None:
         """处理握手帧并启动控制通道。"""
         text = payload.decode("utf-8", errors="replace")
         try:
-            session_id = int(json.loads(text).get("session_id") or 0)
+            raw_session_id = json.loads(text).get("session_id")
+            session_id = int(raw_session_id or 0)
+            self.status(
+                "game control handshake: "
+                f"session_id_type={type(raw_session_id).__name__} "
+                f"uint32={0 < session_id <= 0xFFFFFFFF} "
+                f"canonical_decimal={str(raw_session_id) == str(session_id)}",
+                level=logging.DEBUG,
+            )
         except (ValueError, json.JSONDecodeError):
             session_id = 0
         if (
@@ -1498,11 +1545,13 @@ class GameSession:
         if self.gcc is not None:
             self.gcc.stop_tasks()
 
-    async def _close_ws(self) -> None:
-        """所有退出路径共用一次关闭；取消 watcher 不应中断握手。"""
+    async def _close_ws(self, reason: str) -> None:
+        """所有退出路径共用一次关闭；只记录本地原因标签，不记录协议正文。"""
         if self.ws is None:
             return
         if self._ws_close_task is None:
+            self._ws_close_reason = reason
+            logger.debug("signaling close requested source=%s", reason)
             self._ws_close_task = asyncio.create_task(self.ws.close())
         try:
             await asyncio.shield(self._ws_close_task)
@@ -1524,7 +1573,7 @@ class GameSession:
             finally:
                 # 成功时由接收循环负责关闭；缺少确认时主动打断 recv。
                 if not self.stop_acknowledged:
-                    await self._close_ws()
+                    await self._close_ws("stop_game_unconfirmed")
 
     # ------------------------------------------------------------------
     # 主循环
@@ -1535,7 +1584,7 @@ class GameSession:
             return
         while not self.stop_event.is_set():
             await asyncio.sleep(0.1)
-        await self._close_ws()
+        await self._close_ws("stop_event")
 
     async def _await_start_game_rsp(self) -> None:
         """发送 StartGameReq 并阻塞等待 StartGameRsp 成功。"""
@@ -1619,8 +1668,22 @@ class GameSession:
             self.pc.on("icecandidate")(self._on_icecandidate)
 
             await self._main_loop()
-        except ConnectionClosed:
-            logger.debug("websocket connection closed")
+        except ConnectionClosed as exc:
+            if exc.rcvd is None and exc.sent is None:
+                initiator = "transport"
+            elif exc.rcvd is not None and (exc.sent is None or exc.rcvd_then_sent):
+                initiator = "remote"
+            else:
+                initiator = "local"
+            # Close.reason 和异常正文可携带敏感内容；仅输出代码和固定来源标签。
+            logger.debug(
+                "websocket connection closed initiator=%s source=%s "
+                "received_code=%s sent_code=%s",
+                initiator,
+                self._ws_close_reason or "peer_or_transport",
+                exc.rcvd.code if exc.rcvd is not None else None,
+                exc.sent.code if exc.sent is not None else None,
+            )
         finally:
             await self._cleanup()
 
@@ -1645,7 +1708,7 @@ class GameSession:
             await self.pc.close()
         except Exception:
             pass
-        await self._close_ws()
+        await self._close_ws("session_cleanup")
 
 
 __all__ = ["SessionConfig", "GameSession", "GameControlChannel", "ControlActionScript"]

@@ -13,7 +13,7 @@ from SRACore.cloudgame.accounts import CloudAccountError
 from SRACore.operators.ioperator import IOperator
 from SRACore.operators.model import WindowContext
 from SRACore.services.cloud_game_service import CloudGameService
-from SRACore.util.errors import ThreadStoppedError
+from SRACore.util.errors import CloudGameFrameError, ThreadStoppedError
 
 
 # 官方 HSR 网页 SDK 在 WebPC/WebKeyboard 下会把修饰键拆成
@@ -608,9 +608,11 @@ class CloudDirectOperator(IOperator):
         jpeg_quality: int | None = None,
     ) -> Image.Image:
         del background
+        self._check_stop()
         frame = self.runtime.capture_frame()
+        self._check_stop()
         if frame is None:
-            raise RuntimeError("cloud video frame unavailable")
+            raise CloudGameFrameError("云直连视频帧不可用：连接已断开或等待新帧超时")
         if not isinstance(frame, Image.Image):
             raise TypeError(
                 f"cloud runtime returned {type(frame).__name__}, expected PIL.Image.Image"

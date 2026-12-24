@@ -21,7 +21,7 @@ from SRACore.operators import llm_vision
 from SRACore.operators.color_detector import ColorTargetDetector, ContourSort
 from SRACore.operators.model import Box, WindowContext
 from SRACore.util.const import LogsOCRDir
-from SRACore.util.errors import ThreadStoppedError
+from SRACore.util.errors import CloudGameFrameError, ThreadStoppedError
 from SRACore.util.strutil import StrMatcher, ContainsMatcher
 
 type Waitable = Callable[[], Box | None | tuple[int, Box | None]]
@@ -287,6 +287,8 @@ class IOperator(ABC):
                     top += int(from_y * self.window_context.height)
                 result.append(Box(left, top, width, height, source=template))  # type: ignore
             return result  # type: ignore
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except Exception as e:
             if trace:
                 logger.trace(f"ImageNotFound: {template} -> {e}")
@@ -324,6 +326,8 @@ class IOperator(ABC):
         try:
             screenshot = self.screenshot(from_x=from_x, from_y=from_y, to_x=to_x, to_y=to_y)
             self.sleep(0.5)
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except Exception as e:
             logger.trace(f"Error taking screenshot: {e}")
             return -1, None
@@ -386,6 +390,8 @@ class IOperator(ABC):
                 top += int(from_y * self.window_context.height)
             self.sleep(0.5)
             return Box(left, top, width, height, source=template)
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except Exception as e:
             if trace:
                 logger.trace(f"ImageNotFound: {template} -> {e}")
@@ -454,6 +460,8 @@ class IOperator(ABC):
             with PILImage.open(template) as image:
                 template_image = image.convert("RGB")
             result = client.locate(template_image, screenshot, description=description or "")
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except llm_vision.LlmVisionError as error:
             if trace:
                 logger.warning(f"LLM 视觉定位失败：{error}")
@@ -539,6 +547,8 @@ class IOperator(ABC):
             if trace:
                 logger.debug(f"OCR Result: {result}")
             return result
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except Exception as e:
             if trace:
                 logger.trace(f"OCR Error: {e}")
@@ -764,6 +774,8 @@ class IOperator(ABC):
             if trace:
                 logger.debug(f"DetectColor: HSV {hsv_lower}-{hsv_upper} -> {len(boxes)} targets")
             return boxes
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except Exception as e:
             if trace:
                 logger.trace(f"DetectColor error: {e}")
@@ -982,6 +994,8 @@ class IOperator(ABC):
                 cv2.imwrite(str(LogsOCRDir / f"rectangle_detect_{int(time.time())}.png"), combined)
 
             return result
+        except (CloudGameFrameError, ThreadStoppedError):
+            raise
         except Exception as e:
             logger.trace(f"Rectangle detect error: {e}")
             return []

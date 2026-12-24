@@ -138,6 +138,7 @@ class CloudGameRuntime:
 
     @property
     def ready(self) -> bool:
+        """控制通道和视频首帧均已就绪，任务才可开始截图与输入。"""
         if not self.running:
             return False
         session = getattr(self.game, "game_session", None)
@@ -147,7 +148,9 @@ class CloudGameRuntime:
             or _flag(getattr(session, "stopped", False))
         ):
             return False
-        return _input_channel_ready(session)
+        return _flag(getattr(session, "video_ready", False)) and _input_channel_ready(
+            session
+        )
 
     @property
     def close_error(self) -> BaseException | None:

@@ -1,4 +1,4 @@
-﻿"""
+"""
 StarRailAssistant 错误码定义
 
 错误码格式：SRA-XXXX-YYYY
@@ -210,16 +210,20 @@ class SRAError(Exception):
     def to_dict(self) -> dict[str, Any]:
         """转换为字典格式"""
         return {
-            'error_code': self.error_code.value,
-            'error_name': self.error_code.name,
-            'message': self.message,
-            'details': self.details
+            "error_code": self.error_code.value,
+            "error_name": self.error_code.name,
+            "message": self.message,
+            "details": self.details,
         }
 
 
 class ThreadStoppedError(SRAError):
     def __init__(self, message: str, details: str | None = None):
         super().__init__(ErrorCode.THREAD_STOPPED, message, details)
+
+
+class CloudGameFrameError(RuntimeError):
+    """云直连视频帧不可用；识图入口必须向任务层传播，不能视为未匹配。"""
 
 
 def format_error(error: Exception) -> str:
@@ -231,8 +235,9 @@ def format_error(error: Exception) -> str:
 
 
 __all__ = [
-    'ErrorCode',
-    'SRAError',
-    'ThreadStoppedError',
-    'format_error'
+    "ErrorCode",
+    "SRAError",
+    "ThreadStoppedError",
+    "CloudGameFrameError",
+    "format_error",
 ]
