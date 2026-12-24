@@ -44,7 +44,7 @@
                 </el-select>
               </template>
               <template v-for="(forced, field) in tab.key === 'missionAccomplished' && cloudDirect !== false ? cloudCompletion : undefined"
-                #[field]="{ value }">
+                :key="field" #[field]="{ value }">
                 <div class="locked-switch">
                   <el-switch disabled :aria-label="field" :model-value="cloudDirect ? forced : value === true"
                     :loading="cloudDirect === undefined && !modeLoadFailed" />

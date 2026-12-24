@@ -1,6 +1,11 @@
 <template>
   <div class="cloud-page">
     <el-alert v-if="isDemo" :title="t('cloudGame.demoUnavailable')" type="info" :closable="false" />
+    <el-alert v-else-if="modeError" type="error" :title="modeError" :closable="false">
+      <el-button size="small" @click="loadCloudMode">{{ t('common.retry') }}</el-button>
+    </el-alert>
+    <el-alert v-else-if="cloudDirect === false" type="info" :title="t('cloudGame.enableHint')" :closable="false" />
+    <el-skeleton v-else-if="cloudDirect !== true" :rows="4" animated />
 
     <div v-else class="cloud-layout">
       <PanelCard :title="t('cloudGame.accountsTitle')">
@@ -174,11 +179,14 @@ import {
   type CloudGameWallet,
   type CloudLoginRequest,
 } from '@/api/cloudgame'
+import { fetchSettings } from '@/api/settings'
 import LiveViewCard from '@/components/LiveViewCard.vue'
 import PanelCard from '@/components/PanelCard.vue'
 
 const { t } = useI18n()
 const isDemo = __IS_DEMO__
+const cloudDirect = ref<boolean>()
+const modeError = ref('')
 const accounts = ref<CloudGameAccount[]>([])
 const selectedId = ref<string | null>(null)
 const accountName = ref('')
@@ -361,16 +369,43 @@ function openCaptcha() {
 }
 
 let statusTimer: number | undefined
-onMounted(() => {
-  if (isDemo) return
+let cloudDataStarted = false
+
+function stopCloudData() {
+  if (statusTimer === undefined) return
+  window.clearInterval(statusTimer)
+  statusTimer = undefined
+}
+
+function startCloudData() {
+  if (cloudDataStarted) return
+  cloudDataStarted = true
   void loadAccounts()
   void refreshStatus()
   statusTimer = window.setInterval(() => void refreshStatus(), 2000)
+}
+
+async function loadCloudMode() {
+  modeError.value = ''
+  try {
+    const settings = await fetchSettings()
+    const enabled = settings.general?.['cloudGame.direct'] === true
+    cloudDirect.value = enabled
+    if (enabled) startCloudData()
+    else stopCloudData()
+  } catch (error) {
+    cloudDirect.value = undefined
+    stopCloudData()
+    modeError.value = errorText(error)
+  }
+}
+
+onMounted(() => {
+  if (isDemo) return
+  void loadCloudMode()
 })
 
-onScopeDispose(() => {
-  if (statusTimer !== undefined) window.clearInterval(statusTimer)
-})
+onScopeDispose(stopCloudData)
 </script>
 
 <style scoped>

@@ -123,6 +123,7 @@
     "waiting": "Waiting for image data"
   },
   "cloudGame": {
+    "enableHint": "Enable “Use direct Cloud Game connection” in Settings → Task Settings.",
     "accountDefault": "Use the currently selected account",
     "accountName": "Account name",
     "accountsTitle": "Cloud accounts",

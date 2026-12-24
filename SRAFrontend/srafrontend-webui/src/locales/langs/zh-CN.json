@@ -123,6 +123,7 @@
     "waiting": "等待画面数据"
   },
   "cloudGame": {
+    "enableHint": "请在「设置 → 任务通用设置」中开启「使用云游戏直连」。",
     "accountDefault": "使用当前选中的账户",
     "accountName": "账户名称",
     "accountsTitle": "云游戏账户",

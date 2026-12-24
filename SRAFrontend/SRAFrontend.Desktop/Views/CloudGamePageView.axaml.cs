@@ -36,7 +36,7 @@ public partial class CloudGamePageView : UserControl
     private bool _mouseDown;
     private string _mouseButton = "left";
     private readonly HashSet<string> _heldKeys = [];
-    private string? _openedCaptchaAttempt;
+    private string? _openedCaptchaUrl;
 
     public CloudGamePageView()
     {
@@ -120,16 +120,20 @@ public partial class CloudGamePageView : UserControl
         {
             _attemptId = null;
             SmsPanel.IsVisible = false;
-            if (login?.Challenge?.Type == "captcha") OpenCaptcha(login);
+            if (login?.Challenge?.Type == "captcha")
+                OpenCaptcha(login);
+            else
+                _openedCaptchaUrl = null;
         }
     }
 
     private void OpenCaptcha(Login login)
     {
-        if (string.IsNullOrWhiteSpace(login.Id) || string.IsNullOrWhiteSpace(login.Challenge?.Url) || login.Id == _openedCaptchaAttempt)
+        var challengeUrl = login.Challenge?.Url;
+        if (string.IsNullOrWhiteSpace(challengeUrl) || challengeUrl == _openedCaptchaUrl)
             return;
-        _openedCaptchaAttempt = login.Id;
-        var url = new Uri(new Uri(_service.CloudBaseUrl.TrimEnd('/') + "/"), login.Challenge.Url);
+        _openedCaptchaUrl = challengeUrl;
+        var url = new Uri(new Uri(_service.CloudBaseUrl.TrimEnd('/') + "/"), challengeUrl);
         Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
     }
 

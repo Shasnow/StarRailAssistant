@@ -126,6 +126,8 @@ async def select_cloudgame_account(
         return response
     service = get_cloud_game_service()
     try:
+        # 先校验目标账户，避免无效目标导致当前连接被提前断开。
+        await asyncio.to_thread(service.store.get, account_id)
         await asyncio.to_thread(_disconnect_for_account_switch, service, account_id)
         await asyncio.to_thread(service.store.select, account_id)
         accounts = await asyncio.to_thread(service.store.list)

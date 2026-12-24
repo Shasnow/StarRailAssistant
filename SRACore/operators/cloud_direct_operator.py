@@ -252,9 +252,7 @@ class CloudDirectOperator(IOperator):
         del account, password
         try:
             account_id = account_tag.strip() or None
-            if account_id and self.service.store.selected_id() != account_id:
-                # select 会校验账号，避免失效的指定账号被静默替换为面板账号。
-                self.service.store.select(account_id)
+            # 指定账号只用于本次连接；有效性由 ensure_connected 校验，不改写全局当前账户。
             return (
                 1
                 if self.service.ensure_connected(
