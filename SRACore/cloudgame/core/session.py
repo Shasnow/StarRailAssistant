@@ -143,7 +143,7 @@ class SdkGameDataHandler:
         self.clipboard_text = ""
         self.clipboard_getter = clipboard_getter
         self.core_config = normalize_core_config(core_config)
-        self._enter_game_logged = False
+        self._logged_game_events: set[str] = set()
         self._game_settings_store: GameSettingsStore | None = None
         if isinstance(open_id, str) and open_id:
             try:
@@ -372,19 +372,92 @@ class SdkGameDataHandler:
         self.cloud_data = updated
         self._save_cloud_data()
 
+    def _handle_event(self, name: str, params) -> bool:
+        """识别不执行 SDK 业务动作的事件；True 表示只需保留 RMQ 传输确认。"""
+        if name in ("login_will_enter_game", "login_enter_game"):
+            if name not in self._logged_game_events:
+                self._logged_game_events.add(name)
+                if name == "login_enter_game":
+                    logger.info("已进入游戏")
+                else:
+                    logger.debug("即将进入游戏")
+            return True
+        if name == "launch_open_url":
+            # 只记地址，不打开浏览器；去掉账号凭据、查询参数和片段，避免泄露令牌。
+            try:
+                url = json.loads(params)
+            except (TypeError, ValueError):
+                url = params
+            try:
+                parts = urlsplit(url) if isinstance(url, str) else None
+                address = (
+                    urlunsplit(
+                        (
+                            parts.scheme,
+                            parts.netloc.rsplit("@", 1)[-1],
+                            parts.path,
+                            "",
+                            "",
+                        )
+                    )
+                    if parts
+                    else "无效地址"
+                )
+            except ValueError:
+                address = "无效地址"
+            logger.info("SDK 请求打开链接：%r", address)
+            return True
+        # 加载、WebView 和公告事件静默处理，不显示界面或伪造业务成功。
+        # cloud_keep_alive 不另启加载保活；会话仍沿用自己的正常保活机制。
+        # 登出/切角色不改变账号或关闭会话；支付、用户中心、图片传输等也不实现。
+        return name in (
+            "webview_load",
+            "webview_show",
+            "webview_close",
+            "notice_show_notice",
+            "notice_close_notice",
+            "notice_show_pop_notice",
+            "login_get_product_list",
+            "cloud_keep_alive",
+            "login_logout",
+            "login_logout_without_confirm",
+            "login_switch_role",
+            "login_pay",
+            "login_open_user_center",
+            "cloud_transmit_data",
+            "ps_get_communication_restriction_status",
+        )
+
     def _handle_invoke_return(self, index: int, raw_params) -> list[dict]:
-        """处理 invoke_return 调用。"""
+        """invoke_return 是同步取值请求，仅正数编号需要业务回调。"""
         try:
             nested = json.loads(raw_params)
-        except json.JSONDecodeError:
-            return [self._error_response(index, "invoke_return", "invoke")]
+        except (TypeError, ValueError):
+            return (
+                [self._error_response(index, "invoke_return", "invoke")]
+                if index > 0
+                else []
+            )
+        if not isinstance(nested, dict):
+            return (
+                [self._error_response(index, "invoke_return", "invoke")]
+                if index > 0
+                else []
+            )
         nested_name = nested.get("f", "")
-        if nested_name in (
-            "info_get_device_id",
-            "info_get_device_fingerprint",
-            "notice_show_pop_notice",
-        ):
-            return []  # 只由 RMQ 层确认收到，不伪造设备信息或通知结果。
+        if self._handle_event(nested_name, nested.get("p", "")):
+            return []
+        if index <= 0:
+            return []
+        # 只回传已有账号/设备资料；缺失时返回空值，不生成新的设备标识。
+        if nested_name == "info_get_device_id":
+            device_id = (
+                self._login_response().get("data", {}).get("device_id")
+                or self.core_config.device_profile.device_id
+            )
+            return [self._invoke_response(index, device_id or "")]
+        if nested_name == "info_get_device_fingerprint":
+            return [self._invoke_response(index, self._cookie_value("DEVICEFP"))]
         if nested_name == "info_get_cps":
             # 手机(触控)模式下要回 "touch_mihoyo", 跟随 platform_profile
             return [
@@ -398,8 +471,7 @@ class SdkGameDataHandler:
             return [self._invoke_response(index, SDK_CHANNEL_ID_RESPONSE)]
         if nested_name == "get_disk_type":
             return [self._error_response(index, "diskType", "get")]
-        if nested_name == "cloud_keep_alive":
-            return [self._invoke_response(index, "")]
+        # 已有协议查询保留原应答；其他未知同步查询继续返回未找到错误。
         if nested_name in (
             "launch_show_user_agreement_with_parameters",
             "launch_show_user_agreement_with_parameters_compliance",
@@ -411,7 +483,9 @@ class SdkGameDataHandler:
         """处理 invoke / invokeF / invokeP 调用。"""
         try:
             nested = json.loads(raw_params)
-        except json.JSONDecodeError:
+        except (TypeError, ValueError):
+            nested = {}
+        if not isinstance(nested, dict):
             nested = {}
         nested_name = (
             nested.get("f")
@@ -419,17 +493,8 @@ class SdkGameDataHandler:
             or nested.get("invokeP")
             or function_name
         )
-        if function_name == "invoke":
-            if nested_name == "login_will_enter_game":
-                if not self._enter_game_logged:
-                    self._enter_game_logged = True
-                    logger.debug("即将进入游戏")
-                return []
-            if nested_name in (
-                "login_get_product_list",
-                "ps_get_communication_restriction_status",
-            ):
-                return []
+        if self._handle_event(nested_name, nested.get("p", "")):
+            return []
         if nested_name == "login_login":
             return [self._invoke_response(index, self._login_response())]
         if nested_name in (
@@ -460,7 +525,9 @@ class SdkGameDataHandler:
         """处理 webview 调用。"""
         try:
             nested = json.loads(raw_params)
-        except json.JSONDecodeError:
+        except (TypeError, ValueError):
+            nested = {}
+        if not isinstance(nested, dict):
             nested = {}
         if nested.get("f") == "get_global_user_agent":
             return [
@@ -468,7 +535,10 @@ class SdkGameDataHandler:
                     index, self.core_config.protocol_profile.sdk_webview_ua
                 )
             ]
-        if index < 0 and nested.get("f") in ("set_global_user_agent", "pre_load"):
+        # 直接 webview 调用与 invoke 的加载/展示事件一样，不执行 UI 动作。
+        if nested.get("f") in ("load", "show", "close", "pre_load"):
+            return []
+        if index < 0 and nested.get("f") == "set_global_user_agent":
             return []
         return [
             self._error_response(index, str(nested.get("f") or "webview"), "webview")
