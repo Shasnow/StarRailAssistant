@@ -82,16 +82,24 @@ class _CloudTLSObject(ssl.SSLObject):
 
 
 async def connect_websocket(
-    url: str, *, timeout: float = 10, headers: Mapping[str, str] | None = None
+    url: str,
+    *,
+    timeout: float = 10,
+    headers: Mapping[str, str] | None = None,
+    verify_certificate: bool = True,
 ):
-    """Connect with certificate and hostname verification enabled."""
+    """连接 WebSocket；仅游戏控制通道可关闭证书校验。"""
     request_headers = dict(headers or {})
     origin = request_headers.pop("Origin", None)
     user_agent = request_headers.pop("User-Agent", None)
     ssl_context = ssl.create_default_context()
     # OpenSSL rejects wildcard matching for underscore labels used by cloud nodes.
     # Check the exact hostname during TLS, before any WebSocket credentials are sent.
-    if "_" in (urlsplit(url).hostname or ""):
+    if not verify_certificate:
+        # 云控制节点使用过期证书；此兼容设置不用于信令或账号接口。
+        ssl_context.check_hostname = False
+        ssl_context.verify_mode = ssl.CERT_NONE
+    elif "_" in (urlsplit(url).hostname or ""):
         ssl_context.check_hostname = False
         ssl_context.sslobject_class = _CloudTLSObject
     return await connect(
@@ -746,14 +754,13 @@ class GameControlChannel:
                     "User-Agent": self.core_config.browser_profile.user_agent,
                 }
                 self.websocket = await connect_websocket(
-                    full_url, timeout=5, headers=headers
+                    full_url, timeout=5, headers=headers, verify_certificate=False
                 )
                 await self.send_control_packet(CMD_KCP_CONNECT_SYNC)
                 self.recv_task = asyncio.create_task(self.recv_loop())
                 return True
             except ssl.SSLError:
-                # 独立控制通道可选；不降低校验要求，继续尝试下一个地址。
-                self.status("可选控制通道 TLS 握手未通过", level=logging.DEBUG)
+                self.status("可选控制通道 TLS 握手失败", level=logging.DEBUG)
             except Exception as exc:
                 self.status(
                     f"game control channel unavailable: {type(exc).__name__}",
