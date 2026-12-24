@@ -236,8 +236,7 @@ class CloudDirectOperator(IOperator):
             return (
                 1
                 if self.service.ensure_connected(
-                    force_password=relogin,
-                    stop_event=self.stop_event,
+                    force_password=relogin, stop_event=self.stop_event,
                     account_id=account_tag or None,
                 )
                 else -1

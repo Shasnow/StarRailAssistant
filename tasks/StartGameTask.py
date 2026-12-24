@@ -139,12 +139,8 @@ class StartGameTask(BaseTask):
         if self.operator.type == OperatorType.Browser:
             return self._browser_login()
         if self.operator.type == "CloudDirect":
-            return self.operator.login(
-                "",
-                "",
-                relogin=self.config.StartGame.isReLogin,
-                account_tag=self.config.StartGame.cloudAccountId or "",
-            )
+            return self.operator.login("", "", relogin=self.config.StartGame.isReLogin,
+                account_tag=self.config.StartGame.cloudAccountId or "")
         status = self._detect_login_state()
         if status is None:
             return -1

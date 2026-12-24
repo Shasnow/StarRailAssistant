@@ -141,9 +141,7 @@ class CloudGameService:
         return self._attempt_view(attempt)
 
     def ensure_connected(
-        self,
-        force_password: bool = False,
-        stop_event: Any = None,
+        self, force_password: bool = False, stop_event: Any = None,
         account_id: str | None = None,
     ) -> bool:
         if account_id is None:

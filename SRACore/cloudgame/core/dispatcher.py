@@ -1008,6 +1008,7 @@ class Dispatcher:
         self._list_ping_servers(headers, line_callback)
         node = self._get_selected_node(headers, line_callback)
         pre_dispatch = self._pre_dispatch_verify(node, headers, line_callback)
+
         dispatch_payload = self._paas_dispatch_payload(node)
         dispatch_payload["queue_type"] = self._select_queue(pre_dispatch)
         self._line(

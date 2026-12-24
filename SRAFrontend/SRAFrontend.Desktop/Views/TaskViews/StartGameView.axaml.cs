@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Lang = SRAFrontend.Localization.Resources;
 using SRAFrontend.Desktop.ViewModels;
@@ -21,13 +21,16 @@ public partial class StartGameView : UserControl
     private void OnAccountTextBoxGotFocus(object? sender, FocusChangedEventArgs e)
     {
         if (DataContext is TaskPageViewModel viewModel)
+        {
             viewModel.ToggleAccountTextFocus(true);
+        }
     }
 
     private void OnAccountTextBoxLostFocus(object? sender, FocusChangedEventArgs e)
     {
         if (DataContext is TaskPageViewModel viewModel)
+        {
             viewModel.ToggleAccountTextFocus(false);
+        }
     }
-
 }

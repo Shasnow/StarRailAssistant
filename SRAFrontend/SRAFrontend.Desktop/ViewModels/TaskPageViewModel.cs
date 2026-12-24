@@ -230,7 +230,7 @@ public partial class TaskPageViewModel : PageViewModel
     {
         get => _isAccountTextBoxFocused
             ? StartGameConfig.Username
-                : $"{StartGameConfig.Username[..Math.Min(3, StartGameConfig.Username.Length)]}****{StartGameConfig.Username[^Math.Min(3, StartGameConfig.Username.Length)..]}";
+            : $"{StartGameConfig.Username[..Math.Min(3, StartGameConfig.Username.Length)]}****{StartGameConfig.Username[^Math.Min(3, StartGameConfig.Username.Length)..]}";
         set
         {
             StartGameConfig.Username = value;
