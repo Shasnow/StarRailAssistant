@@ -94,11 +94,13 @@ def render_solver_page(
     if not isinstance(config, Mapping):
         # data 解析失败时把它原样交给页面, 至少让用户看到挑战内容
         config = {"raw": config}
-    return _PAGE_TEMPLATE.replace("__CONFIG__", _js_json(dict(config))).replace(
-        "__SESSION_ID__", _js_json(session_id)
-    ).replace("__POST_URL__", _js_json(post_path)).replace(
-        "__GT4_URL__", gt4_url
-    ).replace("__V3_URL__", _js_json(v3_url))
+    return (
+        _PAGE_TEMPLATE.replace("__CONFIG__", _js_json(dict(config)))
+        .replace("__SESSION_ID__", _js_json(session_id))
+        .replace("__POST_URL__", _js_json(post_path))
+        .replace("__GT4_URL__", gt4_url)
+        .replace("__V3_URL__", _js_json(v3_url))
+    )
 
 
 class BrowserAigisSolver:
@@ -251,7 +253,9 @@ class BrowserAigisSolver:
         url = self.start(challenge)
         try:
             self._report("[风控] 检测到极验验证码, 需要在浏览器里人工完成。")
-            self._report(f"       请打开: {url}")
+            # 无浏览器环境需要通过交互回调获取一次性地址，不能回退到日志。
+            if self._on_status is not None:
+                self._on_status(f"       请打开: {url}")
             if self.host in ("127.0.0.1", "localhost"):
                 self._report(
                     f"       (远程/容器里跑的话, 用 ssh -L {self.port}:127.0.0.1:{self.port} 转发后在本机浏览器打开)"
@@ -261,7 +265,9 @@ class BrowserAigisSolver:
                     webbrowser.open(url)
                 except Exception:  # 无 GUI / 无默认浏览器时不致命
                     pass
-            self._report(f"       完成后会自动回传 (超时 {self.timeout:.0f}s), 也可 Ctrl+C 中止")
+            self._report(
+                f"       完成后会自动回传 (超时 {self.timeout:.0f}s), 也可 Ctrl+C 中止"
+            )
             header = self.wait()
             self._report("       已收到验证结果, 重试登录 ...")
             return header

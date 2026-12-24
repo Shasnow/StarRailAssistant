@@ -12,7 +12,9 @@ def get_logger(name: str | None = None) -> logging.Logger:
     return logging.getLogger(LOGGER_NAME if name is None else f"{LOGGER_NAME}.{name}")
 
 
-def configure_logging(level: int | str = logging.INFO, log_file: str | None = None) -> None:
+def configure_logging(
+    level: int | str = logging.INFO, log_file: str | None = None
+) -> None:
     """配置默认控制台日志输出。若指定 *log_file*，同时写入文件。"""
     if isinstance(level, str):
         level = getattr(logging, level.upper(), logging.INFO)
@@ -21,7 +23,9 @@ def configure_logging(level: int | str = logging.INFO, log_file: str | None = No
     root_logger.setLevel(level)
     root_logger.propagate = False
 
-    formatter = logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s", "%H:%M:%S")
+    formatter = logging.Formatter(
+        "%(asctime)s %(levelname)s [%(name)s] %(message)s", "%H:%M:%S"
+    )
 
     if not root_logger.handlers:
         console_handler = logging.StreamHandler(sys.stderr)
@@ -50,9 +54,17 @@ def configure_logging(level: int | str = logging.INFO, log_file: str | None = No
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
-def emit_log_callback(callback, message: str, level: int = logging.INFO) -> None:
-    """调用日志回调，优先传入 ``(message, level)`` 并兼容旧的单参数回调。"""
+def emit_log_callback(
+    callback,
+    message: str,
+    level: int = logging.INFO,
+    *,
+    fallback: logging.Logger | None = None,
+) -> None:
+    """兼容单参数回调；仅在没有回调时使用指定日志器。"""
     if callback is None:
+        if fallback is not None:
+            fallback.log(level, message)
         return
     try:
         signature = inspect.signature(callback)
@@ -65,7 +77,10 @@ def emit_log_callback(callback, message: str, level: int = logging.INFO) -> None
     for parameter in signature.parameters.values():
         if parameter.kind == inspect.Parameter.VAR_POSITIONAL:
             has_varargs = True
-        elif parameter.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD):
+        elif parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        ):
             positional_count += 1
 
     if has_varargs or positional_count >= 2:

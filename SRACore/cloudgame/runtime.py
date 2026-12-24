@@ -141,7 +141,11 @@ class CloudGameRuntime:
         if not self.running:
             return False
         session = getattr(self.game, "game_session", None)
-        if session is None or bool(getattr(session, "stopped", False)):
+        if (
+            session is None
+            or _flag(getattr(session, "stopping", False))
+            or _flag(getattr(session, "stopped", False))
+        ):
             return False
         return _input_channel_ready(session)
 
@@ -200,6 +204,14 @@ class CloudGameRuntime:
                     pass
         finally:
             try:
+                # run() 可能早于跨线程 stop() 的完成回调返回。先回收剩余任务。
+                pending = asyncio.all_tasks(loop)
+                for pending_task in pending:
+                    pending_task.cancel()
+                if pending:
+                    loop.run_until_complete(
+                        asyncio.gather(*pending, return_exceptions=True)
+                    )
                 loop.run_until_complete(loop.shutdown_asyncgens())
             except Exception:
                 pass
@@ -333,6 +345,10 @@ class CloudGameRuntime:
 
     def close(self, timeout: float = 10.0) -> None:
         """通过 GameSession.stop 发送 StopGame 并等待确认，再退出后台线程。"""
+        with self._lock:
+            self._close(timeout)
+
+    def _close(self, timeout: float) -> None:
         self._stop_debug_snapshots()
         thread = self._thread
         if thread is None or not thread.is_alive():
@@ -341,7 +357,12 @@ class CloudGameRuntime:
         deadline = time.monotonic() + timeout
         loop = self._loop
         session = getattr(self.game, "game_session", None)
-        if loop is not None and loop.is_running() and session is not None:
+        if (
+            session is not None
+            and loop is not None
+            and loop.is_running()
+            and not self._stop_event.is_set()
+        ):
             stop_timeout = max(0.1, deadline - time.monotonic() - 0.2)
             stop_coro = session.stop(timeout=stop_timeout)
             try:
@@ -350,10 +371,35 @@ class CloudGameRuntime:
                 stop_coro.close()
                 self._close_error = exc
             else:
-                try:
-                    future.result(timeout=max(0.1, deadline - time.monotonic()))
-                except Exception as exc:  # noqa: BLE001 - 保留关闭失败给调用方
-                    self._close_error = exc
+                # run_until_complete 只等待主任务；退出时可能来不及把 stop 的结果
+                # 转交给 concurrent.futures.Future。不能在已退出的线程上等满超时。
+                while (
+                    thread.is_alive()
+                    and not future.done()
+                    and not _flag(getattr(session, "stop_acknowledged", False))
+                ):
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    thread.join(min(0.05, remaining))
+                if _flag(getattr(session, "stop_acknowledged", False)):
+                    deadline = min(deadline, time.monotonic() + 1.5)
+                elif future.done() and not future.cancelled():
+                    self._close_error = future.exception()
+                    if self._close_error is None and not _flag(
+                        getattr(session, "stop_acknowledged", True)
+                    ):
+                        self._close_error = ConnectionError(
+                            "Session ended without StopGameRsp"
+                        )
+                elif thread.is_alive():
+                    self._close_error = TimeoutError(
+                        "StopGameRsp not received before timeout"
+                    )
+                else:
+                    self._close_error = ConnectionError(
+                        "Session ended without StopGameRsp"
+                    )
         self._stop_event.set()
         if thread.is_alive():
             thread.join(max(0.0, deadline - time.monotonic()))

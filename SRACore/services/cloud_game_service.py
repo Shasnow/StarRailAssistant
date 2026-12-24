@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 import threading
 import time
@@ -18,6 +19,16 @@ from SRACore.cloudgame.core.auth import (
     parse_cookie_header,
 )
 from SRACore.util.const import AppRootDir
+
+# Loguru 接收数字时会显示匿名的 Level N，而不是标准级别名。
+_CLOUD_LOG_LEVELS = {
+    5: "TRACE",
+    logging.DEBUG: "DEBUG",
+    logging.INFO: "INFO",
+    logging.WARNING: "WARNING",
+    logging.ERROR: "ERROR",
+    logging.CRITICAL: "CRITICAL",
+}
 
 
 @dataclass
@@ -252,7 +263,7 @@ class CloudGameService:
         from SRACore.cloudgame.profile import desktop_profile
 
         def report(message: str, level: int) -> None:
-            logger.log(level, "云直连：{}", message)
+            logger.log(_CLOUD_LOG_LEVELS.get(level, "INFO"), "云直连：{}", message)
 
         return CloudGame(
             CloudGameConfig(

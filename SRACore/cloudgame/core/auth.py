@@ -144,7 +144,9 @@ TERMINAL_FAIL_STATUSES: frozenset[str] = frozenset(
 # ---------------------------------------------------------------------------
 # 凭据文件 IO
 # ---------------------------------------------------------------------------
-def load_cookie(path: Path | str, *, logger: logging.Logger | None = None) -> str | None:
+def load_cookie(
+    path: Path | str, *, logger: logging.Logger | None = None
+) -> str | None:
     """从指定 JSON 文件读取 ``cookie`` 字段。
 
     调用方必须显式传入路径。文件缺失、读取失败或字段缺失时返回 ``None``；
@@ -156,23 +158,33 @@ def load_cookie(path: Path | str, *, logger: logging.Logger | None = None) -> st
     try:
         data = json.loads(cookie_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        (logger or get_logger("auth")).warning("读取 %s 失败: %s", cookie_path, exc)
+        (logger or get_logger("auth")).warning(
+            "读取登录凭据失败：%s", type(exc).__name__
+        )
         return None
     if "cookie" not in data:
         return None
     return str(data.get("cookie") or "")
 
 
-def save_cookie(path: Path | str, cookie: str, *, backup: bool = True, logger: logging.Logger | None = None) -> Path:
+def save_cookie(
+    path: Path | str,
+    cookie: str,
+    *,
+    backup: bool = True,
+    logger: logging.Logger | None = None,
+) -> Path:
     """把 cookie 写入指定 JSON 文件；已存在时可按时间戳生成 ``.bak``。"""
     cookie_path = Path(path)
     if cookie_path.exists() and backup:
         timestamp = time.strftime("%Y%m%d_%H%M%S")
         backup_path = cookie_path.with_suffix(cookie_path.suffix + f".bak.{timestamp}")
         backup_path.write_bytes(cookie_path.read_bytes())
-        (logger or get_logger("auth")).info("原文件已备份: %s", backup_path)
+        (logger or get_logger("auth")).info("已备份原登录凭据")
     payload = {"cookie": cookie}
-    cookie_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    cookie_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return cookie_path
 
 
@@ -208,7 +220,9 @@ def gen_lifecycle_id() -> str:
     return secrets.token_hex(5)
 
 
-def make_passport_headers(device_id: str, device_fp: str, lifecycle_id: str) -> dict[str, str]:
+def make_passport_headers(
+    device_id: str, device_fp: str, lifecycle_id: str
+) -> dict[str, str]:
     """通行证 SDK (createQRLogin / queryQRLoginStatus) 通用请求头。"""
     return {
         "user-agent": USER_AGENT,
@@ -249,7 +263,9 @@ def make_verify_headers(base: dict[str, str]) -> dict[str, str]:
     return headers
 
 
-def make_password_headers(device_id: str, device_fp: str, lifecycle_id: str) -> dict[str, str]:
+def make_password_headers(
+    device_id: str, device_fp: str, lifecycle_id: str
+) -> dict[str, str]:
     """``loginByPassword`` 的请求头。
 
     在通行证通用头基础上改三处, 与抓包 (0104_POST_loginByPassword.json) 对齐:
@@ -466,7 +482,6 @@ class QRLoginError(RuntimeError):
         super().__init__("QR login ended (%s)." % status)
 
 
-
 # ---------------------------------------------------------------------------
 # Authenticator
 # ---------------------------------------------------------------------------
@@ -518,7 +533,9 @@ class Authenticator:
     # ------------------------------------------------------------------
     # 校验
     # ------------------------------------------------------------------
-    def check(self, cookie: str | None, *, timeout: float = 15.0) -> tuple[bool, dict[str, Any]]:
+    def check(
+        self, cookie: str | None, *, timeout: float = 15.0
+    ) -> tuple[bool, dict[str, Any]]:
         """通过 ``webVerifyForGame`` 拉取个人信息, 判断 cookie 是否仍然有效。
 
         参数:
@@ -551,7 +568,8 @@ class Authenticator:
         info: dict[str, Any] = {"cookies": cookies}
 
         missing = [
-            name for name in REQUIRED_COOKIES
+            name
+            for name in REQUIRED_COOKIES
             if not cookies.get(name) or is_placeholder(cookies[name])
         ]
         info["missing"] = missing
@@ -563,14 +581,20 @@ class Authenticator:
 
         device_id = cookies.get("_MHYUUID") or str(uuid.uuid4())
         device_fp = cookies.get("DEVICEFP") or gen_device_fp()
-        lifecycle_id = cookies.get("MIHOYO_LOGIN_PLATFORM_LIFECYCLE_ID") or gen_lifecycle_id()
+        lifecycle_id = (
+            cookies.get("MIHOYO_LOGIN_PLATFORM_LIFECYCLE_ID") or gen_lifecycle_id()
+        )
 
-        headers = make_verify_headers(make_passport_headers(device_id, device_fp, lifecycle_id))
+        headers = make_verify_headers(
+            make_passport_headers(device_id, device_fp, lifecycle_id)
+        )
         headers.update(self.headers)
         headers["cookie"] = cookie
 
         try:
-            response = requests.post(WEB_VERIFY_URL, headers=headers, json={}, timeout=timeout)
+            response = requests.post(
+                WEB_VERIFY_URL, headers=headers, json={}, timeout=timeout
+            )
             payload = response.json()
         except (requests.RequestException, ValueError) as exc:
             info["retcode"] = -2
@@ -582,7 +606,6 @@ class Authenticator:
             info["message"] = "Authentication HTTP or response error"
             info["error"] = info["message"]
             return False, info
-
 
         info["retcode"] = payload.get("retcode")
         info["message"] = payload.get("message")
@@ -674,10 +697,7 @@ class Authenticator:
         headers.update(self.headers)
 
         # ---- 1) 申请二维码 ----
-        report(
-            f"[1/4] device_id={device_id}, device_fp={device_fp}, lifecycle_id={lifecycle_id}"
-        )
-        report("       POST createQRLogin ...")
+        report("[1/4] 正在申请登录二维码")
         qr_resp = self._post_json(session, CREATE_QR_URL, headers, {})
         if qr_resp.get("retcode") != 0:
             raise QRLoginError("Failed", qr_resp.get("retcode"))
@@ -691,13 +711,15 @@ class Authenticator:
         qr.make(fit=True)
         if on_qr is not None:
             buffer = io.BytesIO()
-            qr.make_image(fill_color="black", back_color="white").save(buffer, format="PNG")
+            qr.make_image(fill_color="black", back_color="white").save(
+                buffer, format="PNG"
+            )
             on_qr(buffer.getvalue())
         if save_png:
             self.qr_dir.mkdir(parents=True, exist_ok=True)
             qr_path = self.qr_dir / ("qrcode_%s.png" % time.strftime("%Y%m%d_%H%M%S"))
             qr.make_image(fill_color="black", back_color="white").save(qr_path)
-            report(f"[2/4] 二维码已保存: {qr_path.resolve()}")
+            report(f"[2/4] 二维码已保存: {qr_path.name}")
         else:
             report("[2/4] 二维码 (跳过 PNG)")
         if terminal:
@@ -706,12 +728,16 @@ class Authenticator:
             print()
             qr.print_ascii(tty=False, invert=not light_terminal)
             print()
-        report("       请用「米游社」或 「云·星穹铁道」移动端（推荐）扫码 → 在手机上确认登录")
+        report(
+            "       请用「米游社」或 「云·星穹铁道」移动端（推荐）扫码 → 在手机上确认登录"
+        )
 
         # ---- 3) 轮询登录状态 ----
         report(f"[3/4] 开始轮询 (间隔 {poll_interval}s, 超时 {timeout}s) ...")
         user_info = self._poll_status(
-            session, headers, ticket,
+            session,
+            headers,
+            ticket,
             poll_interval=poll_interval,
             timeout=timeout,
             report=report,
@@ -724,12 +750,11 @@ class Authenticator:
         # ---- 4) 可选: webVerifyForGame ----
         if verify:
             report("[4/4] POST webVerifyForGame ...")
-            verify_resp = self._post_json(session, WEB_VERIFY_URL, make_verify_headers(headers), {})
+            verify_resp = self._post_json(
+                session, WEB_VERIFY_URL, make_verify_headers(headers), {}
+            )
             if verify_resp.get("retcode") != 0:
-                report(
-                    f"       警告: webVerifyForGame retcode={verify_resp.get('retcode')}"
-                    f" message={verify_resp.get('message')}"
-                )
+                report("       警告: webVerifyForGame 验证未通过")
             else:
                 report("       OK")
         else:
@@ -834,10 +859,11 @@ class Authenticator:
         if extra_headers:
             headers.update({str(k): str(v) for k, v in extra_headers.items()})
 
-        report(f"[1/3] device_id={device_id}, lifecycle_id={lifecycle_id}")
-        report("       POST loginByPassword (account/password 已 RSA 加密) ...")
+        report("[1/3] 正在进行密码登录")
 
-        payload, response = self._post_password_login(session, headers, body, timeout=timeout)
+        payload, response = self._post_password_login(
+            session, headers, body, timeout=timeout
+        )
 
         # ---- 风控: -3101 需要极验, 交给 on_aigis 人工解一次后重试 ----
         if (
@@ -868,7 +894,9 @@ class Authenticator:
             headers["x-rpc-aigis"] = header_value
             # 浏览器 axios 重试时请求体不变 (密文只算一次), 这里同样复用 body。
             report("       已带上 x-rpc-aigis, 重试 loginByPassword ...")
-            payload, response = self._post_password_login(session, headers, body, timeout=timeout)
+            payload, response = self._post_password_login(
+                session, headers, body, timeout=timeout
+            )
 
         retcode = payload.get("retcode")
 
@@ -876,12 +904,16 @@ class Authenticator:
         verified_data: dict[str, Any] | None = None
         if retcode == RETCODE_ACCOUNT_RISKY:
             from .verifier import (
-                RiskVerificationError, VERIFY_TYPE_GEETEST,
-                complete_risk_verification, parse_verify_header,
+                RiskVerificationError,
+                VERIFY_TYPE_GEETEST,
+                complete_risk_verification,
+                parse_verify_header,
             )
 
             challenge = parse_verify_header(response.headers.get("x-rpc-verify"))
-            if challenge is None or not (challenge.risk_ticket or challenge.action_ticket):
+            if challenge is None or not (
+                challenge.risk_ticket or challenge.action_ticket
+            ):
                 raise PasswordLoginError(
                     f"loginByPassword 失败: retcode={retcode} message={payload.get('message')}"
                     " —— 账号命中风控且响应缺少 X-Rpc-Verify 头, 请到网页端处理",
@@ -938,32 +970,29 @@ class Authenticator:
             )
 
         # 身份验证成功时登录态由 checkRiskVerified 下发, 不再解析 loginByPassword 的 data
-        data = verified_data if verified_data is not None else (payload.get("data") or {})
-        user_info = data.get("user_info") or {}
-        aid = user_info.get("aid", "")
-        mid = user_info.get("mid", "")
-        safe_mobile = user_info.get("mobile", "")
-        report(f"       登录成功: aid={aid}, mid={mid}, mobile={safe_mobile}")
+        data = (
+            verified_data if verified_data is not None else (payload.get("data") or {})
+        )
+        report("       登录成功")
 
         realname_info = data.get("realname_info") or {}
         if data.get("need_realperson") or realname_info.get("required"):
             report(
-                "       注意: 服务端要求实名认证"
-                f" (action_type={realname_info.get('action_type') or '-'})"
-                ", 网页端如需补实名请先到通行证页面完成"
+                "       注意: 服务端要求实名认证, 网页端如需补实名请先到通行证页面完成"
             )
         reactivate = data.get("reactivate_info") or {}
         if reactivate.get("required"):
-            report("       注意: 账号处于注销冷静期, 需要先恢复账号 (reactivateAccount)")
+            report(
+                "       注意: 账号处于注销冷静期, 需要先恢复账号 (reactivateAccount)"
+            )
 
         if verify:
             report("[2/3] POST webVerifyForGame ...")
-            verify_resp = self._post_json(session, WEB_VERIFY_URL, make_verify_headers(headers), {})
+            verify_resp = self._post_json(
+                session, WEB_VERIFY_URL, make_verify_headers(headers), {}
+            )
             if verify_resp.get("retcode") != 0:
-                report(
-                    f"       警告: webVerifyForGame retcode={verify_resp.get('retcode')}"
-                    f" message={verify_resp.get('message')}"
-                )
+                report("       警告: webVerifyForGame 验证未通过")
             else:
                 report("       OK")
         else:
@@ -1004,9 +1033,13 @@ class Authenticator:
                 session, PASSWORD_LOGIN_URL, headers, body, timeout=timeout
             )
         except requests.RequestException as exc:
-            raise PasswordLoginError(f"loginByPassword 请求失败: {exc}", retcode=-2) from exc
+            raise PasswordLoginError(
+                f"loginByPassword 请求失败: {exc}", retcode=-2
+            ) from exc
         except RuntimeError as exc:  # 非 JSON / HTTP >= 300, 由 _post_json_full 抛出
-            raise PasswordLoginError(f"loginByPassword 请求失败: {exc}", retcode=-2) from exc
+            raise PasswordLoginError(
+                f"loginByPassword 请求失败: {exc}", retcode=-2
+            ) from exc
 
     def _build_bootstrap(self, existing_cookie: str | None) -> dict[str, str]:
         """从 ``existing_cookie`` 复用设备指纹相关字段, 缺失/失效时新生成。"""
@@ -1052,8 +1085,12 @@ class Authenticator:
         "password":"…"}`` 紧凑形式; ``requests`` 默认的 ``json=`` 会插入空格,
         变成 374。两者服务端都能解析, 这里按抓包对齐。
         """
-        payload_bytes = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        response = session.post(url, headers=headers, data=payload_bytes, timeout=timeout)
+        payload_bytes = json.dumps(
+            body, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        response = session.post(
+            url, headers=headers, data=payload_bytes, timeout=timeout
+        )
         try:
             payload = response.json()
         except ValueError as exc:
@@ -1085,13 +1122,15 @@ class Authenticator:
                 raise RuntimeError("QR login cancelled")
             if time.monotonic() >= deadline:
                 raise QRLoginError("Timeout")
-            status_resp = cls._post_json(session, QUERY_QR_URL, headers, {"ticket": ticket})
+            status_resp = cls._post_json(
+                session, QUERY_QR_URL, headers, {"ticket": ticket}
+            )
             if status_resp.get("retcode") != 0:
                 raise QRLoginError("Failed", status_resp.get("retcode"))
             data = status_resp["data"]
             status = data.get("status") or ""
             if status != last_status:
-                report(f"       status: {status}")
+                report("       扫码状态已更新")
                 last_status = status
                 if on_qr_status is not None:
                     on_qr_status(status)

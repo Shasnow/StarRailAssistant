@@ -199,9 +199,7 @@ class Dispatcher:
 
     def _line(self, line_callback, message: str, level: int = logging.INFO) -> None:
         """输出调度日志；存在状态回调时由调用方统一记录。"""
-        if line_callback is None:
-            logger.log(level, message)
-        emit_log_callback(line_callback, message, level)
+        emit_log_callback(line_callback, message, level, fallback=logger)
 
     def _sleep(self, seconds: int, stop_event=None) -> None:
         """可被停止事件打断地等待一段时间。"""
@@ -635,7 +633,9 @@ class Dispatcher:
     def queue_estimate(self, line_callback=None, status_callback=None) -> dict:
         """在正式 dispatch 前查询普通队列和星云币优先队列的预估信息。"""
         self._require_initialized()
-        emit_log_callback(status_callback, "queue estimate started", logging.DEBUG)
+        emit_log_callback(
+            status_callback, "开始预估排队时间", logging.DEBUG, fallback=logger
+        )
         headers = self._dispatch_headers()
         status = self._dispatch_post(
             "/dispatcher/api/statusCheck", {"biz_key": BIZ_KEY}, headers
@@ -652,11 +652,7 @@ class Dispatcher:
         )
         self._assert_ok("getNodesInfo", nodes_res)
         node = self._selected_node((nodes_res.get("data") or {}).get("nodes") or [])
-        self._line(
-            line_callback,
-            f"estimate selected node: {node.get('node_id')} {node.get('node_name') or ''}",
-            logging.DEBUG,
-        )
+        self._line(line_callback, "已选定预估节点", logging.DEBUG)
 
         pre_dispatch = self._dispatch_post(
             "/dispatcher/api/preDispatchVerify", self._node_payload(node), headers
@@ -748,54 +744,13 @@ class Dispatcher:
         return next((node for node in nodes if node.get("recommend")), nodes[0])
 
     @staticmethod
-    def _masked(value: str) -> str:
-        """脱敏显示敏感标识。"""
-        if len(value) < 4:
-            return "<missing>" if not value else "***"
-        return f"{value[:2]}***{value[-2:]}"
-
-    @staticmethod
-    def _finish_summary(result: dict | None) -> dict | None:
-        """提取 finish_result 的关键摘要。"""
-        if not result:
-            return None
-        return {
-            "hasSdkParam": bool(result.get("sdk_param")),
-            "sdkParamLength": len(result.get("sdk_param") or ""),
-            "cloudProvider": result.get("cloud_provider"),
-            "regionId": result.get("region_id"),
-            "nodeId": result.get("node_id"),
-            "queueType": result.get("queue_type"),
-            "gameId": result.get("game_id"),
-        }
-
-    def _emit_finish_result(self, result: dict, line_callback=None) -> None:
-        """记录最新值并转发给回调。"""
-        self._line(
-            line_callback,
-            "finish_result: " + self._json(self._finish_summary(result)),
-            level=logging.DEBUG,
-        )
-
-    def _log_account_sync(self, account_sync: dict, line_callback=None) -> None:
-        """输出账号同步摘要。"""
-        masked_open_id = self._masked(str(account_sync.get("open_id") or ""))
-        self._line(
-            line_callback, f"登陆成功 openId={masked_open_id}", level=logging.INFO
-        )
-        self._line(
-            line_callback,
-            "web account sync detail: "
-            + self._json(
-                {
-                    "hasSdkLogin": bool(account_sync.get("sdk_login")),
-                    "channelTokenLength": account_sync.get("channel_token_len"),
-                    "comboTokenLength": account_sync.get("combo_token_len"),
-                    "openId": masked_open_id,
-                }
-            ),
-            level=logging.DEBUG,
-        )
+    def _queue_number(value) -> int | float | str:
+        """只记录排队数值，避免把服务端任意文本拼入日志。"""
+        if type(value) in (int, float) or (
+            isinstance(value, str) and value.isdecimal()
+        ):
+            return value
+        return "?"
 
     def _status_check(self, headers: dict, line_callback=None) -> None:
         """执行调度状态检查。"""
@@ -824,9 +779,7 @@ class Dispatcher:
             level=logging.DEBUG,
         )
 
-    def _get_selected_node(
-        self, headers: dict, line_callback=None, *, log_prefix: str = "selected node"
-    ) -> dict:
+    def _get_selected_node(self, headers: dict, line_callback=None) -> dict:
         """获取节点列表并选择本次使用的节点。"""
         nodes_body = {
             "biz_key": BIZ_KEY,
@@ -838,11 +791,7 @@ class Dispatcher:
         )
         self._assert_ok("getNodesInfo", nodes_res)
         node = self._selected_node((nodes_res.get("data") or {}).get("nodes") or [])
-        self._line(
-            line_callback,
-            f"{log_prefix}: {node.get('node_id')} {node.get('node_name') or ''} {node.get('net_state') or ''}".rstrip(),
-            level=logging.DEBUG,
-        )
+        self._line(line_callback, "已选定调度节点", level=logging.DEBUG)
         return node
 
     def _pre_dispatch_verify(
@@ -863,21 +812,10 @@ class Dispatcher:
             f"排队完成，队列类型：'{'星云币优先队列' if result.get('queue_type') == QUEUE_TYPE_COIN else '普通队列'}' 消耗：'{'普通时长' if str(result.get('cost_method')) == '0' else '星云币时长'}'",
             level=logging.INFO,
         )
-        self._emit_finish_result(result, line_callback)
         return result
 
     def _log_queue_info(self, queue_info: dict, line_callback=None) -> None:
         """输出排队状态中最有用的字段。"""
-        ticket = str(queue_info.get("ticket") or "")
-        node_name = queue_info.get("node_name") or "未知节点"
-        node_id = queue_info.get("node_id") or "?"
-        queue_rank = queue_info.get("queue_rank") or "?"
-        queue_length = (
-            queue_info.get("queue_length") or queue_info.get("queue_len") or "?"
-        )
-        branch_queue_len = queue_info.get("branch_queue_len") or "?"
-        waiting_time_min = queue_info.get("waiting_time_min") or "?"
-        query_interval = queue_info.get("query_interval") or "?"
         queue_type = (
             "星云币优先队列"
             if queue_info.get("queue_type") == QUEUE_TYPE_COIN
@@ -885,47 +823,23 @@ class Dispatcher:
         )
         self._line(
             line_callback,
-            (
-                f"开始排队：节点={node_name}({node_id})，队列类型='{queue_type}'，"
-                f"当前排名={queue_rank}/{queue_length}，总队列数={branch_queue_len}，"
-                f"预计等待={waiting_time_min}分钟，查询间隔={query_interval}秒，ticket={self._masked(ticket)}"
-            ),
+            f"开始排队：{queue_type}，{self._queue_progress(queue_info)}",
             level=logging.INFO,
         )
 
-    def _log_ticket_poll(
-        self, attempt: int, ticket_status: str, ticket_data: dict, line_callback=None
-    ) -> None:
-        """输出一次排队轮询结果。"""
-        if ticket_status != "QUEUEING":
-            return
-        queue_info = ticket_data.get("queue_info") or {}
-        queue_rank = queue_info.get("queue_rank", ticket_data.get("queue_rank"))
-        queue_rank = "?" if queue_rank is None else queue_rank
-        queue_length = (
-            queue_info.get("queue_length")
-            or queue_info.get("queue_len")
-            or ticket_data.get("queue_length")
-            or "?"
+    def _queue_progress(self, data: dict) -> str:
+        """首轮与后续进度共用相同的安全摘要。"""
+        info = data.get("queue_info") or data
+        rank = self._queue_number(info.get("queue_rank", data.get("queue_rank")))
+        length = self._queue_number(
+            info.get("queue_length")
+            or info.get("queue_len")
+            or data.get("queue_length")
         )
-        branch_queue_len = (
-            queue_info.get("branch_queue_len")
-            or ticket_data.get("branch_queue_len")
-            or "?"
+        wait = self._queue_number(
+            info.get("waiting_time_min", data.get("waiting_time_min"))
         )
-        waiting_time_min = queue_info.get(
-            "waiting_time_min", ticket_data.get("waiting_time_min")
-        )
-        waiting_time_min = "?" if waiting_time_min is None else waiting_time_min
-        self._line(
-            line_callback,
-            (
-                f"排队轮询 {attempt}："
-                f"当前排名={queue_rank}/{queue_length}，总队列数={branch_queue_len}，"
-                f"预计等待={waiting_time_min}分钟"
-            ),
-            level=logging.INFO,
-        )
+        return f"当前排名={rank}/{length}，预计等待={wait}分钟"
 
     def _poll_dispatch_ticket(
         self,
@@ -936,14 +850,10 @@ class Dispatcher:
         stop_event=None,
     ) -> dict:
         """轮询排队 ticket，成功后 ack 并返回 finish_result。"""
-        attempt = 0
+        # 宿主默认也会记录 TRACE，长时间排队时只定期报告有变化的进度。
+        next_report = time.monotonic() + 30
+        last_progress = ""
         while True:
-            attempt += 1
-            self._line(
-                line_callback,
-                f"poll {attempt}; waiting {query_interval}s",
-                level=logging.DEBUG,
-            )
             self._sleep(query_interval, stop_event=stop_event)
             ticket_info = self._dispatch_post(
                 "/dispatcher/api/getDispatchTicketInfo",
@@ -954,9 +864,6 @@ class Dispatcher:
             self._assert_ok("getDispatchTicketInfo", ticket_info)
             ticket_data = ticket_info.get("data") or {}
             ticket_status = ticket_data.get("ticket_status")
-            self._log_ticket_poll(
-                attempt, str(ticket_status), ticket_data, line_callback
-            )
             if ticket_status == "SUCCESS":
                 self._ticket_finished = True
                 ack = self._dispatch_post(
@@ -969,6 +876,14 @@ class Dispatcher:
                 )
             if ticket_status != "QUEUEING":
                 raise RuntimeError(f"ticket failed: {ticket_status}")
+            if time.monotonic() >= next_report:
+                progress = self._queue_progress(ticket_data)
+                if progress != last_progress:
+                    self._line(
+                        line_callback, f"排队中：{progress}", level=logging.DEBUG
+                    )
+                    last_progress = progress
+                next_report = time.monotonic() + 30
             query_interval = int(
                 ticket_data.get("queue_info", {}).get("query_interval")
                 or query_interval
@@ -999,22 +914,19 @@ class Dispatcher:
 
     def run(self, line_callback=None, status_callback=None, stop_event=None) -> dict:
         """执行完整的云游戏调度流程。"""
-        account_sync = self._require_initialized()
-        emit_log_callback(status_callback, "开始获取连接凭证", logging.INFO)
+        self._require_initialized()
+        emit_log_callback(
+            status_callback, "开始获取连接凭证", logging.INFO, fallback=logger
+        )
 
         headers = self._dispatch_headers()
-        self._log_account_sync(account_sync, line_callback)
+        self._line(line_callback, "云账户登录成功")
         self._status_check(headers, line_callback)
         self._list_ping_servers(headers, line_callback)
         node = self._get_selected_node(headers, line_callback)
         pre_dispatch = self._pre_dispatch_verify(node, headers, line_callback)
         dispatch_payload = self._paas_dispatch_payload(node)
         dispatch_payload["queue_type"] = self._select_queue(pre_dispatch)
-        self._line(
-            line_callback,
-            f"paasDispatch queue_type={dispatch_payload.get('queue_type')!r}",
-            level=logging.DEBUG,
-        )
         self._ticket_finished = False
         self.allocation_uncertain = True
         dispatch = self._dispatch_post(
@@ -1024,9 +936,6 @@ class Dispatcher:
             self.allocation_uncertain = False
         self._assert_ok("paasDispatch", dispatch)
         result_code = (dispatch.get("data") or {}).get("result_code")
-        self._line(
-            line_callback, f"paasDispatch result: {result_code}", level=logging.DEBUG
-        )
 
         if result_code == "FINISHED":
             result = dispatch["data"]["finish_result"]

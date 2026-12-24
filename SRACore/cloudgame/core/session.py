@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import textwrap
 import time
 import ssl
 import threading
@@ -41,10 +40,9 @@ from .protocol import (
 
 logger = get_logger("session")
 
-COLOR_RESET = "\033[0m"
-COLOR_SEND = "\033[38;5;39m"
-COLOR_RECV = "\033[38;5;201m"
-COLOR_META = "\033[2m"
+# websockets 的 DEBUG 会直接输出请求头、URL 和帧内容。
+_ws_logger = get_logger("session.websocket")
+_ws_logger.setLevel(logging.WARNING)
 
 # ---------------------------------------------------------------------------
 # SDK 应答 — 设备/平台特征常量
@@ -103,41 +101,18 @@ async def connect_websocket(
         additional_headers=request_headers or None,
         user_agent_header=user_agent,
         open_timeout=timeout,
+        close_timeout=1,
+        logger=_ws_logger,
         ping_interval=None,
         max_size=None,
     )
 
 
-class LogText:
-    @staticmethod
-    def colorize(text: str, color: str, enabled: bool) -> str:
-        """按需给日志文本添加终端颜色。"""
-        if not enabled:
-            return text
-        return f"{color}{text}{COLOR_RESET}"
-
-    @staticmethod
-    def shorten(value: str, limit: int) -> str:
-        """按长度限制截断日志文本。"""
-        if limit <= 0 or len(value) <= limit:
-            return value
-        return value[:limit] + f"\n... truncated {len(value) - limit} chars ..."
-
-    @staticmethod
-    def hex_dump(data: bytes, limit: int) -> str:
-        """把二进制数据格式化为十六进制文本。"""
-        raw = data if limit <= 0 else data[:limit]
-        hex_text = raw.hex()
-        lines = textwrap.wrap(hex_text, 96)
-        out = "\n".join(lines)
-        if limit > 0 and len(data) > limit:
-            out += f"\n... truncated {len(data) - limit} bytes ..."
-        return out
-
-    @staticmethod
-    def safe_decode(data: bytes) -> str:
-        """以容错方式把字节解码为文本。"""
-        return data.decode("utf-8", errors="replace")
+def _emit_status(callback, message: str, level: int) -> None:
+    if callback is None:
+        logger.log(level, message)
+    else:
+        emit_log_callback(callback, message, level)
 
 
 class SdkGameDataHandler:
@@ -160,6 +135,7 @@ class SdkGameDataHandler:
         self.clipboard_text = ""
         self.clipboard_getter = clipboard_getter
         self.core_config = normalize_core_config(core_config)
+        self._enter_game_logged = False
         self._game_settings_store: GameSettingsStore | None = None
         if isinstance(open_id, str) and open_id:
             try:
@@ -295,7 +271,7 @@ class SdkGameDataHandler:
                 content = self.clipboard_getter()
                 self.clipboard_text = content
             except Exception as exc:
-                logger.warning("clipboard getter failed: %s", exc)
+                logger.warning("clipboard getter failed: %s", type(exc).__name__)
         return {"ret": 0, "key": key, "content": content}
 
     def _init_callbacks(self) -> list[dict]:
@@ -352,7 +328,6 @@ class SdkGameDataHandler:
             return self._handle_invoke(index, function_name, raw_params)
         if function_name == "webview":
             return self._handle_webview(index, raw_params)
-        logger.debug("unhandled SDK message f=%s p=%s", function_name, raw_params)
         return []
 
     def _store_cloud_data(self, raw_params) -> None:
@@ -396,7 +371,12 @@ class SdkGameDataHandler:
         except json.JSONDecodeError:
             return [self._error_response(index, "invoke_return", "invoke")]
         nested_name = nested.get("f", "")
-        nested_params = nested.get("p", "")
+        if nested_name in (
+            "info_get_device_id",
+            "info_get_device_fingerprint",
+            "notice_show_pop_notice",
+        ):
+            return []  # 只由 RMQ 层确认收到，不伪造设备信息或通知结果。
         if nested_name == "info_get_cps":
             # 手机(触控)模式下要回 "touch_mihoyo", 跟随 platform_profile
             return [
@@ -417,9 +397,6 @@ class SdkGameDataHandler:
             "launch_show_user_agreement_with_parameters_compliance",
         ):
             return [self._invoke_response(index, {"ret": 0, "msg": "OK"})]
-        logger.debug(
-            "unhandled SDK invoke_return f=%s p=%s", nested_name, nested_params
-        )
         return [self._error_response(index, nested_name, "invoke")]
 
     def _handle_invoke(self, index: int, function_name: str, raw_params) -> list[dict]:
@@ -434,6 +411,17 @@ class SdkGameDataHandler:
             or nested.get("invokeP")
             or function_name
         )
+        if function_name == "invoke":
+            if nested_name == "login_will_enter_game":
+                if not self._enter_game_logged:
+                    self._enter_game_logged = True
+                    logger.debug("即将进入游戏")
+                return []
+            if nested_name in (
+                "login_get_product_list",
+                "ps_get_communication_restriction_status",
+            ):
+                return []
         if nested_name == "login_login":
             return [self._invoke_response(index, self._login_response())]
         if nested_name in (
@@ -458,9 +446,6 @@ class SdkGameDataHandler:
             "web_set_linear",
         ):
             return []
-        logger.debug(
-            "unhandled SDK %s nested=%s p=%s", function_name, nested_name, raw_params
-        )
         return [self._error_response(index, str(nested_name), "invoke")]
 
     def _handle_webview(self, index: int, raw_params) -> list[dict]:
@@ -477,9 +462,6 @@ class SdkGameDataHandler:
             ]
         if index < 0 and nested.get("f") in ("set_global_user_agent", "pre_load"):
             return []
-        logger.debug(
-            "unhandled SDK webview nested=%s p=%s", nested.get("f"), raw_params
-        )
         return [
             self._error_response(index, str(nested.get("f") or "webview"), "webview")
         ]
@@ -487,37 +469,20 @@ class SdkGameDataHandler:
 
 class WsPayloadFormatter:
     @staticmethod
-    def summarize(
-        payload: bytes | str, payload_limit: int = 0
-    ) -> tuple[str, list[str]]:
-        """把 WebSocket 载荷解析成摘要和详情。"""
+    def summarize(payload: bytes | str) -> str:
+        """只向事件观察者提供协议元数据，不展开信令、SDK 数据或二进制载荷。"""
         if isinstance(payload, str):
-            return f"text len={len(payload)}", [payload]
+            return f"text len={len(payload)}"
 
         try:
             frame = Protocol.parse_ws_frame(payload)
-        except Exception as exc:
-            return f"raw-binary len={len(payload)} parse_error={exc}", [
-                LogText.hex_dump(payload, payload_limit)
-            ]
+        except ValueError:
+            return f"raw-binary len={len(payload)}"
 
         frame_type = frame["frame_type"]
         frame_name = FRAME_TYPE_NAMES.get(frame_type, f"TYPE_{frame_type}")
         body = frame["payload"]
         summary = f"frame={frame_name}({frame_type}) ws_bytes={len(payload)} payload_bytes={len(body)}"
-        details: list[str] = []
-
-        if frame_type in (FRAME_SIGNALING, FRAME_HANDSHAKE):
-            text = LogText.safe_decode(body)
-            if frame_type == FRAME_SIGNALING:
-                try:
-                    obj = json.loads(text)
-                    summary += f" signaling_type={obj.get('type')}"
-                except json.JSONDecodeError:
-                    pass
-            details.append(text)
-            return summary, details
-
         if frame_type == FRAME_PROXY:
             try:
                 packet = Protocol.parse_packet(body)
@@ -525,35 +490,9 @@ class WsPayloadFormatter:
                 cmd_name = CMD_NAMES.get(cmd_id, "Unknown")
                 msg = packet["message"]
                 summary += f" cmd={cmd_id}({cmd_name}) msg_bytes={len(msg)}"
-                if cmd_id == CMD_RELIABLE_MESSAGE_QUEUE_DATA:
-                    try:
-                        rmq = Protocol.parse_rmq(msg)
-                        summary += (
-                            f" rmq_id={rmq['msg_id']} rmq_type={rmq['msg_type']}"
-                            f" seq={rmq['seq_id']}/{rmq['seq_cnt']}"
-                            f" len={rmq['data_len']}/{rmq['total_len']}"
-                        )
-                    except Exception as exc:
-                        summary += f" rmq_parse_error={exc}"
-                elif cmd_id in (20002, 20005, CMD_RTC_NOT_PLAYING_TIPS, 20018, 20021):
-                    try:
-                        details.append(
-                            "proto_fields=" + repr(Protocol.proto_fields(msg))
-                        )
-                    except Exception as exc:
-                        details.append(f"proto_fields_error={exc}")
-                details.append(
-                    "packet_message_hex=\n" + LogText.hex_dump(msg, payload_limit)
-                )
-            except Exception as exc:
-                summary += f" packet_parse_error={exc}"
-                details.append(
-                    "proxy_payload_hex=\n" + LogText.hex_dump(body, payload_limit)
-                )
-            return summary, details
-
-        details.append("payload_hex=\n" + LogText.hex_dump(body, payload_limit))
-        return summary, details
+            except ValueError:
+                summary += " packet_parse_error"
+        return summary
 
 
 class TrackConsumer:
@@ -593,8 +532,6 @@ class TrackConsumer:
                 count += 1
                 if count == 1:
                     self._on_first_frame(track, frame)
-                if count % 120 == 0:
-                    self._log_progress(track, frame, count)
                 if track.kind == "video":
                     (
                         next_snapshot_at,
@@ -621,16 +558,6 @@ class TrackConsumer:
                 self.video_connected_callback()
         else:
             logger.debug("%s first frame received", track.kind)
-
-    @staticmethod
-    def _log_progress(track, frame, count: int) -> None:
-        """周期性记录轨道进度。"""
-        pts = getattr(frame, "pts", None)
-        width = getattr(frame, "width", None)
-        height = getattr(frame, "height", None)
-        logger.debug(
-            "%s frame count=%s pts=%s size=%sx%s", track.kind, count, pts, width, height
-        )
 
     async def _handle_video_frame(
         self, frame, count: int, next_snapshot_at: float, next_video_callback_at: float
@@ -664,7 +591,6 @@ class TrackConsumer:
             self.snapshot_dir.mkdir(parents=True, exist_ok=True)
             path = self.snapshot_dir / f"video_{int(time.time())}_{count:06d}.jpg"
             await asyncio.to_thread(image.save, path, "JPEG", quality=90)
-            logger.info("saved snapshot %s", path)
             next_snapshot_at = time.monotonic() + self.snapshot_interval
         return next_snapshot_at, next_video_callback_at
 
@@ -711,22 +637,21 @@ class ControlActionScript:
             if wait > 0:
                 await asyncio.sleep(wait)
             action_type = action.get("type")
-            if action_type in ("move", "down", "up", "scroll", "key_down", "key_up"):
+            if action_type in (
+                "move",
+                "down",
+                "up",
+                "scroll",
+                "key_down",
+                "key_up",
+                "touch",
+                "touch_down",
+                "touch_move",
+                "touch_up",
+            ):
                 packet = Protocol.input_from_action(action, normalize_size)
                 if packet is not None:
                     channel.send(packet)
-                logger.debug("sent action type=%s", action_type)
-            elif action_type in ("touch", "touch_down", "touch_move", "touch_up"):
-                packet = Protocol.input_from_action(action, normalize_size)
-                if packet is not None:
-                    channel.send(packet)
-                logger.debug(
-                    "sent touch type=%s finger=%s x=%s y=%s",
-                    action_type,
-                    action.get("finger_id", 0),
-                    action.get("x"),
-                    action.get("y"),
-                )
             elif action_type == "touch_tap":
                 # 触屏点击 = down → 短暂停留 → up(同点), 供动作脚本使用
                 packet = Protocol.input_from_action(
@@ -740,9 +665,6 @@ class ControlActionScript:
                 )
                 if packet is not None:
                     channel.send(packet)
-                logger.debug(
-                    "sent touch tap x=%s y=%s", action.get("x"), action.get("y")
-                )
             elif action_type == "click":
                 down_action = {**action, "type": "down"}
                 packet = Protocol.input_from_action(down_action, normalize_size)
@@ -753,12 +675,6 @@ class ControlActionScript:
                 packet = Protocol.input_from_action(up_action, normalize_size)
                 if packet is not None:
                     channel.send(packet)
-                logger.debug(
-                    "sent mouse click button=%s x=%s y=%s",
-                    action.get("button", "left"),
-                    action.get("x"),
-                    action.get("y"),
-                )
             else:
                 raise ValueError(f"unsupported control action type: {action_type}")
 
@@ -813,9 +729,8 @@ class GameControlChannel:
         )
 
     def status(self, message: str, level: int = logging.INFO) -> None:
-        """输出控制通道状态并转发回调。"""
-        logger.log(level, message)
-        emit_log_callback(self.status_callback, message, level)
+        """优先通知状态回调，未注册时才写日志。"""
+        _emit_status(self.status_callback, message, level)
 
     def valid(self) -> bool:
         """判断当前连接状态是否仍可发送数据。"""
@@ -826,10 +741,6 @@ class GameControlChannel:
         for url in self.urls:
             full_url = self._url_with_session_id(url)
             try:
-                self.status(
-                    f"game control channel connecting {urlsplit(full_url).netloc}",
-                    level=logging.DEBUG,
-                )
                 headers = {
                     "Origin": GAME_CONTROL_ORIGIN,
                     "User-Agent": self.core_config.browser_profile.user_agent,
@@ -837,15 +748,18 @@ class GameControlChannel:
                 self.websocket = await connect_websocket(
                     full_url, timeout=5, headers=headers
                 )
-                self.recv_task = asyncio.create_task(self.recv_loop())
                 await self.send_control_packet(CMD_KCP_CONNECT_SYNC)
+                self.recv_task = asyncio.create_task(self.recv_loop())
                 return True
+            except ssl.SSLError:
+                # 独立控制通道可选；不降低校验要求，继续尝试下一个地址。
+                self.status("可选控制通道 TLS 握手未通过", level=logging.DEBUG)
             except Exception as exc:
                 self.status(
-                    f"game control channel connect failed: {type(exc).__name__}: {exc}",
+                    f"game control channel unavailable: {type(exc).__name__}",
                     level=logging.DEBUG,
                 )
-                self.websocket = None
+            await self.close()
         return False
 
     async def send_control_packet(self, cmd_id: int) -> None:
@@ -880,7 +794,7 @@ class GameControlChannel:
                     pass
         except Exception as exc:
             self.status(
-                f"game control channel recv stopped: {type(exc).__name__}: {exc}",
+                f"game control channel recv stopped: {type(exc).__name__}",
                 level=logging.DEBUG,
             )
         finally:
@@ -899,11 +813,6 @@ class GameControlChannel:
                 self.ping_task = asyncio.create_task(self.ping_loop())
         elif cmd_id == CMD_KCP_PONG:
             self.last_pong_at = time.monotonic()
-        else:
-            self.status(
-                f"game control channel unknown control cmd={cmd_id}",
-                level=logging.DEBUG,
-            )
 
     async def ping_loop(self) -> None:
         """定时发送控制通道 ping 并检测超时。"""
@@ -915,16 +824,22 @@ class GameControlChannel:
                 return
             await asyncio.sleep(2.0)
 
+    def stop_tasks(self) -> None:
+        """停止 ping 和接收任务，避免收到迟到的握手包后重新保活。"""
+        self.alive = False
+        for task in (self.ping_task, self.recv_task):
+            if task is not None and task is not asyncio.current_task():
+                task.cancel()
+
     async def close(self) -> None:
         """关闭控制通道及其后台任务。"""
-        self.alive = False
-        if self.ping_task is not None:
-            self.ping_task.cancel()
-        if self.recv_task is not None:
-            self.recv_task.cancel()
-        if self.websocket is not None:
-            await self.websocket.close()
-            self.websocket = None
+        self.stop_tasks()
+        ws, self.websocket = self.websocket, None
+        if ws is not None:
+            try:
+                await ws.close()
+            except Exception as exc:
+                logger.debug("control channel close failed: %s", type(exc).__name__)
 
 
 @dataclass
@@ -936,7 +851,7 @@ class SessionConfig:
     snapshot_interval: float = 5.0
     video_frame_interval: float | None = 0.1
     control_actions: list[dict] | None = None
-    ws_log_payload: bool = True
+    ws_log_payload: bool = False
     ws_payload_limit: int = 2048
     color: bool = False
     cookie: str | None = None
@@ -1014,6 +929,9 @@ class GameSession:
         self.first_video = self.video_connected  # 向后兼容别名
         self._video_received = False
         self._stop_ack = asyncio.Event()
+        self._stop_requested = False
+        self._ws_close_task: asyncio.Task | None = None
+        self._gcc_connect_task: asyncio.Task | None = None
         self._stop_lock = asyncio.Lock()
         self.heartbeat_task: asyncio.Task | None = None
         self.keep_playing_task: asyncio.Task | None = None
@@ -1062,7 +980,9 @@ class GameSession:
             return
         exc = task.exception()
         if exc is not None:
-            logger.debug("background task %s failed: %r", task.get_name(), exc)
+            logger.debug(
+                "background task %s failed: %s", task.get_name(), type(exc).__name__
+            )
 
     @property
     def game_control_urls(self) -> list[str]:
@@ -1087,63 +1007,41 @@ class GameSession:
 
     @property
     def stopped(self) -> bool:
-        """判断外部停止事件是否已触发。"""
-        return self.stop_event is not None and self.stop_event.is_set()
+        """等待 StopGameRsp 时接收循环必须继续运行。"""
+        return (
+            self.stop_acknowledged
+            or self._ws_close_task is not None
+            or (self.stop_event is not None and self.stop_event.is_set())
+        )
+
+    @property
+    def stop_acknowledged(self) -> bool:
+        return self._stop_ack.is_set()
+
+    @property
+    def stopping(self) -> bool:
+        return self._stop_requested or self.stopped
 
     # ------------------------------------------------------------------
     # 通用辅助
     # ------------------------------------------------------------------
     def status(self, message: str, level: int = logging.INFO) -> None:
-        """输出一条面向用户的状态文本：写日志并转发给 UI 回调。"""
-        logger.log(level, message)
-        emit_log_callback(self.status_callback, message, level)
+        """优先通知状态回调，未注册时才写日志。"""
+        _emit_status(self.status_callback, message, level)
 
     def _log_ws(self, direction: str, payload: bytes | str, flags=None) -> None:
-        """格式化并输出一条 WebSocket 收发记录，同时喂给 ws_event_callback。"""
-        is_send = direction == "SEND"
-        line_color = COLOR_SEND if is_send else COLOR_RECV
-        arrow = ">>" if is_send else "<<"
-        summary, details = WsPayloadFormatter.summarize(
-            payload, self.config.ws_payload_limit
-        )
-        if flags is not None:
-            summary += f" flags={flags}"
-        now = time.strftime("%H:%M:%S")
-        logger.debug(
-            LogText.colorize(
-                f"[{now}] WS {arrow} {summary}", line_color, self.config.color
-            )
-        )
-        if self.ws_event_callback is not None:
-            self.ws_event_callback(
-                {
-                    "time": now,
-                    "direction": direction,
-                    "arrow": arrow,
-                    "summary": summary,
-                    "details": details if self.config.ws_log_payload else [],
-                }
-            )
-        if not self.config.ws_log_payload:
+        """保留事件回调，但不将逐帧信息写入日志。"""
+        if self.ws_event_callback is None:
             return
-        for detail in details:
-            if detail.startswith(
-                ("packet_message_hex=", "proxy_payload_hex=", "payload_hex=")
-            ):
-                label, value = detail.split("=", 1)
-                logger.debug(
-                    LogText.colorize(
-                        f"{label}:\n{value}", line_color, self.config.color
-                    )
-                )
-            else:
-                logger.debug(
-                    LogText.colorize(
-                        LogText.shorten(detail, self.config.ws_payload_limit),
-                        line_color,
-                        self.config.color,
-                    )
-                )
+        self.ws_event_callback(
+            {
+                "time": time.strftime("%H:%M:%S"),
+                "direction": direction,
+                "arrow": ">>" if direction == "SEND" else "<<",
+                "summary": WsPayloadFormatter.summarize(payload),
+                "details": [],
+            }
+        )
 
     async def _ws_send(self, payload: bytes) -> None:
         """发送一帧二进制 WebSocket 数据。"""
@@ -1165,13 +1063,15 @@ class GameSession:
     # ------------------------------------------------------------------
     def send_input(self, action: dict) -> bool:
         """把一个输入动作排进本会话事件循环。可从任意线程安全调用。"""
-        if self.loop is None:
+        if self.loop is None or self.stopping:
             return False
         self.loop.call_soon_threadsafe(self._dispatch_input, action)
         return True
 
     def _dispatch_input(self, action: dict) -> None:
         """把输入动作编码并选择可用通道发送。"""
+        if self.stopping:
+            return
         if action.get("type") == "clipboard":
             text = str(action.get("text") or "")
             self.sdk_game_data.set_clipboard_text(text)
@@ -1180,25 +1080,18 @@ class GameSession:
             packet = Protocol.input_from_action(action, self.normalize_size)
         if packet is None:
             return
-        action_type = action.get("type")
         # 优先走游戏控制通道，其次回退到 RTC DataChannel。
         if self.has_game_control_channel:
             self._spawn(self.gcc.send_data(packet), name="gcc-send-input")
-            self.status(
-                f"input {action_type} via game control channel", level=logging.DEBUG
-            )
             return
         if self.has_rtc_channel:
             self.rtc_channel.send(packet)
-            self.status(
-                f"input {action_type} via rtc datachannel fallback", level=logging.DEBUG
-            )
             return
         now = time.monotonic()
         if now - self._last_input_skip_log_at >= 2.0:
             self._last_input_skip_log_at = now
             self.status(
-                f"input {action_type} skipped: no open game control/rtc datachannel",
+                "input skipped: no open game control/rtc datachannel",
                 level=logging.DEBUG,
             )
 
@@ -1216,7 +1109,7 @@ class GameSession:
     # ------------------------------------------------------------------
     async def _send_device_info_once(self, protocol: str = "udp") -> None:
         """上报一次 SdkDeviceInfo（重复调用会被标志拦截）。"""
-        if self.ws is None or self.device_info_sent:
+        if self.stopping or self.ws is None or self.device_info_sent:
             return
         await self._ws_send(
             Protocol.device_info(
@@ -1235,46 +1128,51 @@ class GameSession:
         顺序与网页 SDK 一致：画质模式 → 码率倍率 → 保活配置 → 恢复请求 →
         设备信息。任一条缺失都可能让云端停在初始化阶段。
         """
-        if self.ws is None or self.startup_config_sent:
+        if self.stopping or self.ws is None or self.startup_config_sent:
             return
         self.startup_config_sent = True
         logger.debug("sending startup config after %s", reason)
         session = self.config.core_config.session_profile
         await self._ws_send(Protocol.graphics_mode(session.graphics_mode))
         await self._ws_send(Protocol.bitrate_multiplier(session.bitrate_multiplier))
+        if self.stopping:
+            return
         await self._ws_send(Protocol.keepalive_config())
+        if self.stopping:
+            return
         await self._ws_send(Protocol.resume(self.params))
         await self._send_device_info_once(STARTUP_TRANSPORT_PROTOCOL)
 
     async def _send_keep_playing(self, reason: str) -> None:
         """通知云端本端仍在游玩，避免空闲保活窗口触发踢出。"""
-        if self.ws is None:
+        if self.stopping or self.ws is None:
             return
         await self._ws_send(Protocol.keep_playing(self.params))
-        logger.debug("sent RtcKeepPlaying reason=%s", reason)
 
     async def _keep_playing_loop(self) -> None:
         """按网页端行为定期发送续玩包。"""
         try:
-            while not self.stopped:
+            while not self.stopping:
                 await asyncio.sleep(60)
-                if self.ws is None:
+                if self.stopping or self.ws is None:
                     return
                 await self._send_keep_playing("periodic")
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.debug("keep playing loop stopped: %s", exc)
+            logger.debug("keep playing loop stopped: %s", type(exc).__name__)
 
     async def _request_key_frame_later(self, delay: float = 1.0) -> None:
         """answer 之后延迟请求一个关键帧，加速首帧出图。"""
         await asyncio.sleep(delay)
+        if self.stopping:
+            return
         await self._ws_send(Protocol.key_frame_request())
         logger.debug("sent KeyFrameReq")
 
     async def _start_game_control_channel(self, session_id: int) -> None:
         """握手拿到 session_id 后，尝试建立独立的游戏控制通道。"""
-        if self.has_game_control_channel:
+        if self.stopping or self.has_game_control_channel:
             return
         if not any(self.game_control_urls):
             self.status("game control channel skipped: no url", level=logging.DEBUG)
@@ -1318,8 +1216,8 @@ class GameSession:
         self._spawn(consumer.consume(track), name=f"consume-{track.kind}")
 
     def _video_ended(self) -> None:
-        if self.ws is not None and self.ws.state.name == "OPEN":
-            self._spawn(self.ws.close(), name="video-ended")
+        if not self.stopping:
+            self._spawn(self._close_ws(), name="video-ended")
 
     def _mark_video_received(self) -> None:
         """标记已收到视频首帧。"""
@@ -1327,7 +1225,6 @@ class GameSession:
 
     def _on_datachannel(self, channel) -> None:
         """处理远端 DataChannel 并注册通道回调。"""
-        logger.debug("datachannel %s ordered=%s", channel.label, channel.ordered)
         self.rtc_channel = channel
         if self.actions:
             self._spawn(
@@ -1340,7 +1237,8 @@ class GameSession:
         @channel.on("open")
         def on_open():
             """处理 DataChannel 打开事件。"""
-            logger.debug("datachannel open %s", channel.label)
+            if self.stopping:
+                return
             if self.heartbeat_task is None or self.heartbeat_task.done():
                 self.heartbeat_task = asyncio.create_task(self._heartbeat_loop(channel))
             self._spawn(
@@ -1355,20 +1253,10 @@ class GameSession:
                 self.rtc_channel = None
             self.status("rtc datachannel closed", level=logging.DEBUG)
 
-        @channel.on("message")
-        def on_message(message):
-            """记录 DataChannel 收到的消息大小。"""
-            size = (
-                len(message)
-                if isinstance(message, (bytes, bytearray))
-                else len(str(message))
-            )
-            logger.debug("datachannel message bytes %d", size)
-
     async def _heartbeat_loop(self, channel) -> None:
         """每秒发一个心跳；通道可用时走游戏控制通道，否则走 DataChannel。"""
         heartbeat_id = 1
-        while getattr(channel, "readyState", "") == "open":
+        while not self.stopping and getattr(channel, "readyState", "") == "open":
             packet = Protocol.heartbeat_packet(heartbeat_id)
             if self.has_game_control_channel:
                 await self.gcc.send_data(packet)
@@ -1382,8 +1270,8 @@ class GameSession:
         state = self.pc.iceConnectionState
         if state == "failed":
             logger.warning("iceConnectionState %s", state)
-            if self.ws is not None:
-                await self.ws.close()
+            if not self.stopping:
+                await self._close_ws()
         else:
             logger.debug("iceConnectionState %s", state)
         if state in ("connected", "completed"):
@@ -1398,8 +1286,8 @@ class GameSession:
             logger.warning("connectionState %s", state)
         else:
             logger.debug("connectionState %s", state)
-        if state == "failed" and self.ws is not None:
-            await self.ws.close()
+        if state == "failed" and not self.stopping:
+            await self._close_ws()
 
     async def _on_icecandidate(self, candidate) -> None:
         """把本地 ICE candidate 发送给信令服务。"""
@@ -1434,34 +1322,27 @@ class GameSession:
             sdk_message = Protocol.parse_sdk_message(rmq_payload)
         except (ValueError, IndexError) as exc:
             logger.warning(
-                "SDK game-data parse failed msg_id=%s: %s", source_msg_id, exc
+                "SDK game-data parse failed msg_id=%s: %s",
+                source_msg_id,
+                type(exc).__name__,
             )
             return
         if sdk_message["name"] != "SDK":
-            logger.debug(
-                "SDK game-data ignored name=%s bytes=%d",
-                sdk_message["name"],
-                len(sdk_message["data"]),
-            )
             return
         try:
             message = Protocol.decrypt_sdk_json(sdk_message["data"])
         except (ValueError, json.JSONDecodeError) as exc:
             logger.warning(
-                "SDK game-data decrypt failed msg_id=%s: %s", source_msg_id, exc
+                "SDK game-data decrypt failed msg_id=%s: %s",
+                source_msg_id,
+                type(exc).__name__,
             )
             return
-        logger.debug("SDK game-data recv %s", json.dumps(message)[:1000])
         for response in self.sdk_game_data.handle(message):
             await self._ws_send(
                 Protocol.sdk_game_data_frame(
                     response, outgoing_msg_id=self.rmq_game_outgoing_id
                 )
-            )
-            logger.debug(
-                "SDK game-data send rmq_msg_id=%s %s",
-                self.rmq_game_outgoing_id,
-                json.dumps(response)[:1000],
             )
             self.rmq_game_outgoing_id += 1
 
@@ -1478,7 +1359,6 @@ class GameSession:
         又收到新消息的起始分片（type 1/2），会丢弃残缺缓冲并告警，避免错位。
         """
         if rmq["msg_type"] == 4:  # 对端发来的 ack，无需处理
-            logger.debug("rmq ack received data=%s", rmq["data"].hex())
             return
         if rmq["msg_type"] not in (1, 2, 3):
             logger.warning("rmq unsupported type %s", rmq["msg_type"])
@@ -1499,12 +1379,6 @@ class GameSession:
         total_len = self._rmq_rx_total_len or rmq["total_len"]
         current_len = len(self._rmq_rx_data)
         if current_len < total_len:
-            logger.debug(
-                "rmq buffered msg_id=%s bytes=%d/%d",
-                self._rmq_rx_msg_id,
-                current_len,
-                total_len,
-            )
             return
         if current_len > total_len:
             logger.warning(
@@ -1526,7 +1400,6 @@ class GameSession:
             )
         )
         self.rmq_ack_outgoing_id += 1
-        logger.debug("sent RMQ ack msg_id=%s seq_id=%s", complete_msg_id, rmq["seq_id"])
 
     # ------------------------------------------------------------------
     # 收到的各类 WebSocket 帧分发
@@ -1536,7 +1409,6 @@ class GameSession:
         packet = Protocol.parse_packet(payload)
         cmd_id = packet["cmd_id"]
         message = packet["message"]
-        logger.debug("proxy packet %s message bytes %d", cmd_id, len(message))
         if cmd_id == 20002:
             self._parse_start_game_rsp(message)
         elif cmd_id == 20005:
@@ -1546,53 +1418,49 @@ class GameSession:
             await self._send_keep_playing("not_playing_tips")
         if cmd_id == CMD_RELIABLE_MESSAGE_QUEUE_DATA:
             rmq = Protocol.parse_rmq(message)
-            logger.debug(
-                "rmq data msg_id=%s type=%s seq=%s/%s len=%s/%s tag=%s",
-                rmq["msg_id"],
-                rmq["msg_type"],
-                rmq["seq_id"],
-                rmq["seq_cnt"],
-                rmq["data_len"],
-                rmq["total_len"],
-                rmq["tag"],
-            )
             await self._handle_rmq_message(rmq)
 
     async def _handle_stop_game(self, message: bytes) -> None:
-        """处理 StopGameRsp（cmd 20005）：记录原因并关闭信令连接。"""
-        fields = {fn: v for fn, _wt, v in Protocol.proto_fields(message)}
+        """先确认远端已停；本地 WebSocket 关闭握手不属于 StopGame 确认。"""
+        if self.stop_acknowledged:
+            return
         self._stop_ack.set()
-        stop_info = fields.get(2, "")
-        title = ""
-        if isinstance(stop_info, str):
+        self._stop_keepalives()
+        if self._stop_requested:
+            logger.info("StopGameRsp received: cloud exit confirmed")
+        else:
             try:
-                title = json.loads(stop_info).get("title", "")
-            except Exception:
-                title = stop_info
-        logger.error("StopGameRsp received: %s", title or "game stopped")
-        try:
-            if self.ws is not None:
-                await self.ws.close()
-        except Exception:
-            pass
+                fields = {fn: v for fn, _wt, v in Protocol.proto_fields(message)}
+                reason = fields.get(1)
+            except (ValueError, IndexError):
+                reason = None
+            logger.error(
+                "Unexpected StopGameRsp: reason=%s",
+                reason if isinstance(reason, int) else "unknown",
+            )
+        await self._close_ws()
 
     async def _handle_handshake_frame(self, payload: bytes) -> None:
         """处理握手帧并启动控制通道。"""
         text = payload.decode("utf-8", errors="replace")
-        logger.debug("handshake %s", text)
         try:
             session_id = int(json.loads(text).get("session_id") or 0)
         except (ValueError, json.JSONDecodeError):
             session_id = 0
-        if session_id:
-            self._spawn(self._start_game_control_channel(session_id), name="start-gcc")
+        if (
+            session_id
+            and not self.stopping
+            and (self._gcc_connect_task is None or self._gcc_connect_task.done())
+        ):
+            self._gcc_connect_task = self._spawn(
+                self._start_game_control_channel(session_id), name="start-gcc"
+            )
 
     async def _handle_signaling_frame(self, payload: bytes) -> None:
         """处理 offer、answer 和 candidate 信令。"""
         text = payload.decode("utf-8", errors="replace")
         obj = json.loads(text)
         if obj.get("type") == "offer":
-            logger.debug("signaling offer bytes %d", len(obj["sdp"]))
             await self.pc.setRemoteDescription(
                 RTCSessionDescription(sdp=obj["sdp"], type="offer")
             )
@@ -1604,7 +1472,6 @@ class GameSession:
                     "type": self.pc.localDescription.type,
                 }
             )
-            logger.debug("sent answer bytes %d", len(self.pc.localDescription.sdp))
             self._spawn(self._request_key_frame_later(), name="key-frame-req")
         elif obj.get("type") == "candidates":
             obj = Protocol.rewrite_candidate(obj, self.params)
@@ -1612,27 +1479,45 @@ class GameSession:
             candidate.sdpMid = obj.get("sdp-mid")
             candidate.sdpMLineIndex = obj.get("sdp-mline-index")
             await self.pc.addIceCandidate(candidate)
-            logger.debug(
-                "added remote candidate %s %s %s",
-                candidate.protocol,
-                candidate.ip,
-                candidate.port,
-            )
-        else:
-            logger.debug("signaling %s %s", obj.get("type"), text[:300])
+
+    def _stop_keepalives(self) -> None:
+        for task in (
+            self.keep_playing_task,
+            self.heartbeat_task,
+            self._gcc_connect_task,
+        ):
+            if task is not None and not task.done():
+                task.cancel()
+        if self.gcc is not None:
+            self.gcc.stop_tasks()
+
+    async def _close_ws(self) -> None:
+        """所有退出路径共用一次关闭；取消 watcher 不应中断握手。"""
+        if self.ws is None:
+            return
+        if self._ws_close_task is None:
+            self._ws_close_task = asyncio.create_task(self.ws.close())
+        try:
+            await asyncio.shield(self._ws_close_task)
+        except Exception as exc:
+            logger.debug("signaling close failed: %s", type(exc).__name__)
 
     async def stop(self, timeout: float = 10.0) -> None:
         """End the remote instance before closing local transports."""
         async with self._stop_lock:
             if self._stop_ack.is_set():
                 return
-            if self.ws is None or self.ws.state.name != "OPEN":
+            if self.stopped or self.ws is None or self.ws.state.name != "OPEN":
                 raise ConnectionError("No open signaling channel for cloud exit")
+            self._stop_requested = True
+            self._stop_keepalives()
             try:
                 await self._ws_send(Protocol.stop_game(self.params))
                 await asyncio.wait_for(self._stop_ack.wait(), timeout)
             finally:
-                await self.ws.close()
+                # 成功时由接收循环负责关闭；缺少确认时主动打断 recv。
+                if not self.stop_acknowledged:
+                    await self._close_ws()
 
     # ------------------------------------------------------------------
     # 主循环
@@ -1643,11 +1528,7 @@ class GameSession:
             return
         while not self.stop_event.is_set():
             await asyncio.sleep(0.1)
-        try:
-            if self.ws is not None:
-                await self.ws.close()
-        except Exception:
-            pass
+        await self._close_ws()
 
     async def _await_start_game_rsp(self) -> None:
         """发送 StartGameReq 并阻塞等待 StartGameRsp 成功。"""
@@ -1664,13 +1545,9 @@ class GameSession:
         while not self.stopped:
             message = await self._ws_recv()
             if isinstance(message, str):
-                logger.debug("text frame %s", message[:200])
                 continue
             frame = Protocol.parse_ws_frame(message)
             if frame["frame_type"] != FRAME_PROXY:
-                logger.debug(
-                    "unexpected frame type=%s before StartGameRsp", frame["frame_type"]
-                )
                 continue
             packet = Protocol.parse_packet(frame["payload"])
             if packet["cmd_id"] == 20002:
@@ -1679,9 +1556,6 @@ class GameSession:
             if packet["cmd_id"] == 20005:
                 await self._handle_stop_game(packet["message"])
                 return
-            logger.debug(
-                "unexpected proxy cmd_id=%s before StartGameRsp", packet["cmd_id"]
-            )
 
     async def _main_loop(self) -> None:
         """StartGameRsp 之后的主收发循环。"""
@@ -1693,7 +1567,6 @@ class GameSession:
         while (deadline is None or self.loop.time() < deadline) and not self.stopped:
             message = await self._ws_recv()
             if isinstance(message, str):
-                logger.debug("text frame %s", message[:200])
                 continue
             frame = Protocol.parse_ws_frame(message)
             frame_type = frame["frame_type"]
@@ -1703,8 +1576,6 @@ class GameSession:
                 await self._handle_handshake_frame(frame["payload"])
             elif frame_type == FRAME_SIGNALING:
                 await self._handle_signaling_frame(frame["payload"])
-            else:
-                logger.debug("frame %s bytes %d", frame_type, len(frame["payload"]))
         if deadline is not None and not self.stopped:
             logger.debug("finished timeout window")
 
@@ -1717,7 +1588,6 @@ class GameSession:
         if self.input_ready_callback is not None:
             self.input_ready_callback(True)
 
-        logger.debug("connecting %s", self.params.rtc_wss_url)
         headers = {"User-Agent": self.config.core_config.browser_profile.user_agent}
 
         try:
@@ -1728,7 +1598,10 @@ class GameSession:
                 self.stop_watcher_task = asyncio.create_task(self._stop_watcher())
             logger.debug("websocket open")
             await self._await_start_game_rsp()
-            if self._stop_ack.is_set():
+            if self.stopped:
+                return
+            if self._stop_requested:
+                await self._main_loop()
                 return
 
             await self._ws_send(Protocol.ws_frame(FRAME_HANDSHAKE, CLIENT_HELLO_JSON))
@@ -1756,10 +1629,7 @@ class GameSession:
             self.input_ready_callback(False)
         if self.stop_watcher_task is not None:
             self.stop_watcher_task.cancel()
-        if self.keep_playing_task is not None:
-            self.keep_playing_task.cancel()
-        if self.heartbeat_task is not None:
-            self.heartbeat_task.cancel()
+        self._stop_keepalives()
         for task in list(self._tasks):
             task.cancel()
         if self.gcc is not None:
@@ -1768,11 +1638,7 @@ class GameSession:
             await self.pc.close()
         except Exception:
             pass
-        try:
-            if self.ws is not None:
-                await self.ws.close()
-        except Exception:
-            pass
+        await self._close_ws()
 
 
 __all__ = ["SessionConfig", "GameSession", "GameControlChannel", "ControlActionScript"]

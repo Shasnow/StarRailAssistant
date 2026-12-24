@@ -16,7 +16,7 @@ from .auth import (
 )
 from .config import normalize_core_config
 from .dispatcher import DispatchConfig, Dispatcher, QUEUE_TYPE_COIN, QUEUE_TYPE_NORMAL
-from .log import emit_log_callback
+from .log import emit_log_callback, get_logger
 from .models import CloudGameConfig, InputAction
 from .session import ControlActionScript, GameSession, SessionConfig
 
@@ -29,6 +29,8 @@ __all__ = [
     "QUEUE_TYPE_NORMAL",
 ]
 
+logger = get_logger("cloud_game")
+
 
 @dataclass
 class AccountState:
@@ -39,7 +41,7 @@ class AccountState:
         combo_token: 调度接口使用的 wrapped combo token。
         channel_token: SDK 登录所需的 channel token。
         sdk_login: SDK login 响应体，会话层优先使用它应答登录查询。
-        open_id: 当前账号 ID，仅用于日志和状态观察。
+        open_id: 当前账号 ID，供会话使用。
     """
 
     cookie: str | None = None
@@ -239,8 +241,8 @@ class CloudGame:
         qr_kwargs.setdefault("existing_cookie", self.account.cookie)
         cookie = auth.login_qrcode(**qr_kwargs)
         if self.credentials_path is not None:
-            saved = _save_cookie_file(self.credentials_path, cookie, logger=auth.logger)
-            auth.logger.info("已写入 credentials.json: %s", saved)
+            _save_cookie_file(self.credentials_path, cookie, logger=auth.logger)
+            auth.logger.info("已保存登录凭据")
         self._apply_credentials(cookie)
         return cookie
 
@@ -275,8 +277,8 @@ class CloudGame:
         kwargs.setdefault("existing_cookie", self.account.cookie)
         cookie = auth.login_password(account, password, **kwargs)
         if self.credentials_path is not None:
-            saved = _save_cookie_file(self.credentials_path, cookie, logger=auth.logger)
-            auth.logger.info("已写入 credentials.json: %s", saved)
+            _save_cookie_file(self.credentials_path, cookie, logger=auth.logger)
+            auth.logger.info("已保存登录凭据")
         self._apply_credentials(cookie)
         return cookie
 
@@ -407,13 +409,15 @@ class CloudGame:
         """缓存最新调度日志，并转发给调用方回调。"""
         self.state.latest_dispatch_line = message
         self.state.latest_dispatch_level = level
-        emit_log_callback(self.callbacks.on_dispatch_log, message, level)
+        emit_log_callback(
+            self.callbacks.on_dispatch_log, message, level, fallback=logger
+        )
 
     def _emit_status(self, message: str, level: int = logging.INFO) -> None:
         """缓存最新用户可见状态，并转发给调用方回调。"""
         self.state.latest_status = message
         self.state.latest_status_level = level
-        emit_log_callback(self.callbacks.on_status, message, level)
+        emit_log_callback(self.callbacks.on_status, message, level, fallback=logger)
 
     def _emit_video_frame(self, image, count: int) -> None:
         """缓存最新视频帧，供截图/预览读取，并转发给调用方回调。"""

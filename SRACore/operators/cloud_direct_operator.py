@@ -226,19 +226,25 @@ class CloudDirectOperator(IOperator):
 
     def launch(self, channel: int, path: str) -> bool:
         del channel, path
-        return self.service.ensure_connected(stop_event=self.stop_event)
+        # 云直连没有本地进程，等 login 收到目标账号后再连接，避免先启动面板账号。
+        self._check_stop()
+        return True
 
     def login(
         self, account: str, password: str, relogin: bool = False, account_tag: str = ""
     ) -> int:
         del account, password
         try:
+            account_id = account_tag.strip() or None
+            if account_id and self.service.store.selected_id() != account_id:
+                # select 会校验账号，避免失效的指定账号被静默替换为面板账号。
+                self.service.store.select(account_id)
             return (
                 1
                 if self.service.ensure_connected(
                     force_password=relogin,
                     stop_event=self.stop_event,
-                    account_id=account_tag or None,
+                    account_id=account_id,
                 )
                 else -1
             )
@@ -249,8 +255,8 @@ class CloudDirectOperator(IOperator):
     def qrcode_login(
         self, timeout: float = 180.0, relogin: bool = False, account_tag: str = ""
     ) -> int:
-        del timeout, account_tag
-        return self.login("", "", relogin=relogin)
+        del timeout
+        return self.login("", "", relogin=relogin, account_tag=account_tag)
 
     def kill(self) -> None:
         self.service.disconnect()

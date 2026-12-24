@@ -63,7 +63,9 @@ CREATE_EMAIL_CAPTCHA_URL = f"{VERIFIER_BASE}/createEmailCaptchaByActionTicket"
 VERIFY_ACTION_TICKET_PARTLY_URL = f"{VERIFIER_BASE}/verifyActionTicketPartly"
 MODIFY_VERIFY_METHOD_URL = f"{VERIFIER_BASE}/modifyActionTicketVerifyMethod"
 MARK_RISK_ACTION_URL = f"{PASSPORT_BASE}/account/ma-cn-passport/passport/markRiskAction"
-CHECK_RISK_VERIFIED_URL = f"{PASSPORT_BASE}/account/ma-cn-passport/web/checkRiskVerified"
+CHECK_RISK_VERIFIED_URL = (
+    f"{PASSPORT_BASE}/account/ma-cn-passport/web/checkRiskVerified"
+)
 CHECK_SMART_CAPTCHA_URL = f"{PASSPORT_BASE}/common/aigis/api/checkSmartCaptcha"
 
 ACTION_TYPE_VERIFY_FOR_COMPONENT = "verify_for_component"
@@ -215,17 +217,27 @@ def _post_json(
     stage: str,
     timeout: float,
 ) -> tuple[dict[str, Any], requests.Response]:
-    payload_bytes = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    payload_bytes = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
     try:
-        response = session.post(url, headers=dict(headers), data=payload_bytes, timeout=timeout)
+        response = session.post(
+            url, headers=dict(headers), data=payload_bytes, timeout=timeout
+        )
         payload = response.json()
     except requests.RequestException as exc:
-        raise RiskVerificationError(f"{stage} 请求失败: {exc}", stage=stage, retcode=-2) from exc
+        raise RiskVerificationError(
+            f"{stage} 请求失败: {exc}", stage=stage, retcode=-2
+        ) from exc
     except ValueError as exc:
-        raise RiskVerificationError(f"{stage} 返回非 JSON: {exc}", stage=stage, retcode=-2) from exc
+        raise RiskVerificationError(
+            f"{stage} 返回非 JSON: {exc}", stage=stage, retcode=-2
+        ) from exc
     if response.status_code >= 300:
         raise RiskVerificationError(
-            f"{stage} HTTP {response.status_code}: {payload}", stage=stage, payload=payload
+            f"{stage} HTTP {response.status_code}: {payload}",
+            stage=stage,
+            payload=payload,
         )
     return payload, response
 
@@ -240,15 +252,23 @@ def _get_json(
     timeout: float,
 ) -> tuple[dict[str, Any], requests.Response]:
     try:
-        response = session.get(url, headers=dict(headers), params=params, timeout=timeout)
+        response = session.get(
+            url, headers=dict(headers), params=params, timeout=timeout
+        )
         payload = response.json()
     except requests.RequestException as exc:
-        raise RiskVerificationError(f"{stage} 请求失败: {exc}", stage=stage, retcode=-2) from exc
+        raise RiskVerificationError(
+            f"{stage} 请求失败: {exc}", stage=stage, retcode=-2
+        ) from exc
     except ValueError as exc:
-        raise RiskVerificationError(f"{stage} 返回非 JSON: {exc}", stage=stage, retcode=-2) from exc
+        raise RiskVerificationError(
+            f"{stage} 返回非 JSON: {exc}", stage=stage, retcode=-2
+        ) from exc
     if response.status_code >= 300:
         raise RiskVerificationError(
-            f"{stage} HTTP {response.status_code}: {payload}", stage=stage, payload=payload
+            f"{stage} HTTP {response.status_code}: {payload}",
+            stage=stage,
+            payload=payload,
         )
     return payload, response
 
@@ -268,7 +288,10 @@ def mark_risk_action(
         session,
         MARK_RISK_ACTION_URL,
         headers,
-        {"risk_ticket": challenge.risk_ticket, "action_ticket": challenge.action_ticket},
+        {
+            "risk_ticket": challenge.risk_ticket,
+            "action_ticket": challenge.action_ticket,
+        },
         stage="markRiskAction",
         timeout=timeout,
     )
@@ -322,7 +345,12 @@ def create_mobile_captcha(
     }
     header_map = dict(headers)
     payload, response = _post_json(
-        session, CREATE_MOBILE_CAPTCHA_URL, header_map, body, stage="createMobileCaptcha", timeout=timeout
+        session,
+        CREATE_MOBILE_CAPTCHA_URL,
+        header_map,
+        body,
+        stage="createMobileCaptcha",
+        timeout=timeout,
     )
     if payload.get("retcode") != 0 and response.headers.get("x-rpc-aigis"):
         aigis = parse_aigis_header(response.headers.get("x-rpc-aigis"))
@@ -334,13 +362,16 @@ def create_mobile_captcha(
                 aigis=aigis,
                 payload=payload,
             )
-        risk_type = (aigis or {}).get("data")
-        risk_type = risk_type.get("risk_type") if isinstance(risk_type, dict) else None
-        report(f"       需要极验验证码 (risk_type={risk_type or '?'}), 等待人工完成 ...")
+        report("       需要极验验证码，等待人工完成 ...")
         header_map["x-rpc-aigis"] = str(on_aigis(aigis or {}))
         report("       已带上 x-rpc-aigis, 重发发送短信请求 ...")
         payload, response = _post_json(
-            session, CREATE_MOBILE_CAPTCHA_URL, header_map, body, stage="createMobileCaptcha", timeout=timeout
+            session,
+            CREATE_MOBILE_CAPTCHA_URL,
+            header_map,
+            body,
+            stage="createMobileCaptcha",
+            timeout=timeout,
         )
     return payload
 
@@ -373,7 +404,12 @@ def verify_action_ticket_partly(
     else:
         body["captcha"] = str(code)
     payload, _ = _post_json(
-        session, VERIFY_ACTION_TICKET_PARTLY_URL, headers, body, stage="verifyActionTicketPartly", timeout=timeout
+        session,
+        VERIFY_ACTION_TICKET_PARTLY_URL,
+        headers,
+        body,
+        stage="verifyActionTicketPartly",
+        timeout=timeout,
     )
     return payload
 
@@ -414,7 +450,12 @@ def check_smart_captcha(
     if check_data is not None:
         body["check_data"] = check_data
     payload, response = _post_json(
-        session, CHECK_SMART_CAPTCHA_URL, headers, body, stage="checkSmartCaptcha", timeout=timeout
+        session,
+        CHECK_SMART_CAPTCHA_URL,
+        headers,
+        body,
+        stage="checkSmartCaptcha",
+        timeout=timeout,
     )
     return payload, response
 
@@ -431,7 +472,9 @@ def _raise_nonzero(stage: str, payload: dict[str, Any], hints: str = "") -> None
     raise RiskVerificationError(detail, stage=stage, retcode=retcode, payload=payload)
 
 
-def _embed(headers: Mapping[str, str], tid: str, verify_method: int | None) -> dict[str, str]:
+def _embed(
+    headers: Mapping[str, str], tid: str, verify_method: int | None
+) -> dict[str, str]:
     """把 referer / x-rpc-mi_referrer 换成 iframe 验证页（其余头沿用登录请求）。"""
     out = dict(headers)
     referer = security_verification_referer(tid, verify_method)
@@ -478,10 +521,12 @@ def complete_identity_verification(
     # 1) markRiskAction —— 失败不致命, 继续走验证（成功判定以 checkRiskVerified 为准）
     marked = mark_risk_action(session, headers, challenge, timeout=timeout)
     if marked.get("retcode") != 0:
-        report(f"       警告: markRiskAction retcode={marked.get('retcode')} message={marked.get('message')}")
+        report("       警告: markRiskAction 未成功，继续身份验证")
 
     # 2) getActionTicketInfo
-    info_payload = get_action_ticket_info(session, iframe_headers, challenge, timeout=timeout)
+    info_payload = get_action_ticket_info(
+        session, iframe_headers, challenge, timeout=timeout
+    )
     if info_payload.get("retcode") != 0:
         _raise_nonzero("getActionTicketInfo", info_payload)
     info = info_payload.get("data") or {}
@@ -492,15 +537,12 @@ def complete_identity_verification(
         for combo in verify_info.get("verify_method_combinations") or []:
             methods.extend(combo.get("verify_methods") or [])
     mobile = user_info.get("mobile") or ""
-    report(
-        "       验证方式="
-        + ", ".join(f"{VERIFY_METHOD_NAMES.get(m, m)}({m})" for m in methods)
-        + f", 手机={mobile or '-'}"
-    )
 
     # 3) 按验证方式下发验证码（本轮只实现抓包覆盖的手机短信；其余类型明确报错）
     if VERIFY_METHOD_MOBILE not in methods:
-        names = ", ".join(f"{VERIFY_METHOD_NAMES.get(m, m)}({m})" for m in methods) or "无"
+        names = (
+            ", ".join(f"{VERIFY_METHOD_NAMES.get(m, m)}({m})" for m in methods) or "无"
+        )
         raise RiskVerificationError(
             f"服务端要求的验证方式 [{names}] 暂未实现（样本只覆盖 verify_method=1 手机短信）",
             stage="selectMethod",
@@ -508,18 +550,32 @@ def complete_identity_verification(
         )
     iframe_headers = _embed(headers, tid, VERIFY_METHOD_MOBILE)
     sent = create_mobile_captcha(
-        session, iframe_headers, challenge, on_aigis=on_aigis, on_status=on_status, timeout=timeout
+        session,
+        iframe_headers,
+        challenge,
+        on_aigis=on_aigis,
+        on_status=on_status,
+        timeout=timeout,
     )
     if sent.get("retcode") != 0:
         _raise_nonzero("createMobileCaptcha", sent, "短信未下发, 请确认手机号可用")
-    report(f"       短信验证码已下发至 {mobile or '绑定手机'}")
+    report("       短信验证码已下发至绑定手机")
 
     # 4) 人工输入验证码
-    code = str(on_sms_code({"mobile": mobile, "methods": methods, "info": info}) or "").strip()
+    code = str(
+        on_sms_code({"mobile": mobile, "methods": methods, "info": info}) or ""
+    ).strip()
     if not code:
-        raise RiskVerificationError("没有收到短信验证码输入", stage="verifyActionTicketPartly")
+        raise RiskVerificationError(
+            "没有收到短信验证码输入", stage="verifyActionTicketPartly"
+        )
     verified = verify_action_ticket_partly(
-        session, iframe_headers, challenge, code, verify_method=VERIFY_METHOD_MOBILE, timeout=timeout
+        session,
+        iframe_headers,
+        challenge,
+        code,
+        verify_method=VERIFY_METHOD_MOBILE,
+        timeout=timeout,
     )
     if verified.get("retcode") != 0:
         _raise_nonzero("verifyActionTicketPartly", verified, "验证码错误或已过期")
@@ -559,9 +615,11 @@ def complete_geetest_verification(
     report("[风控] 智能验证码 (verify_type=GEETEST)")
     marked = mark_risk_action(session, headers, challenge, timeout=timeout)
     if marked.get("retcode") != 0:
-        report(f"       警告: markRiskAction retcode={marked.get('retcode')}")
+        report("       警告: markRiskAction 未成功，继续身份验证")
 
-    payload, _ = check_smart_captcha(session, headers, challenge.action_ticket, timeout=timeout)
+    payload, _ = check_smart_captcha(
+        session, headers, challenge.action_ticket, timeout=timeout
+    )
     if payload.get("retcode") != 0:
         _raise_nonzero("checkSmartCaptcha", payload)
     data = payload.get("data") or {}
@@ -584,7 +642,11 @@ def complete_geetest_verification(
         header_value = str(on_aigis({"session_id": "", "data": config, "raw": data}))
         check_data = header_value.partition(";")[2] or header_value
         payload, _ = check_smart_captcha(
-            session, headers, challenge.action_ticket, check_data=check_data, timeout=timeout
+            session,
+            headers,
+            challenge.action_ticket,
+            check_data=check_data,
+            timeout=timeout,
         )
         if payload.get("retcode") != 0:
             _raise_nonzero("checkSmartCaptcha(check_data)", payload)
@@ -629,7 +691,12 @@ def complete_risk_verification(
         )
     if challenge.verify_type == VERIFY_TYPE_GEETEST:
         return complete_geetest_verification(
-            session, headers, challenge, on_aigis=on_aigis, on_status=on_status, timeout=timeout
+            session,
+            headers,
+            challenge,
+            on_aigis=on_aigis,
+            on_status=on_status,
+            timeout=timeout,
         )
     if challenge.verify_type == VERIFY_TYPE_SOFT_FORBIDDEN:
         raise RiskVerificationError(
@@ -638,7 +705,9 @@ def complete_risk_verification(
             payload=challenge.raw,
         )
     raise RiskVerificationError(
-        f"无法识别的 verify_type={challenge.verify_type}", stage="selectMethod", payload=challenge.raw
+        f"无法识别的 verify_type={challenge.verify_type}",
+        stage="selectMethod",
+        payload=challenge.raw,
     )
 
 
