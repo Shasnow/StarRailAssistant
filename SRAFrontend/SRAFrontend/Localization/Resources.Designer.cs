@@ -5589,5 +5589,14 @@ namespace SRAFrontend.Localization {
                 return ResourceManager.GetString("ExtensionMarketBusyText", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drag items to reorder, right-click to delete.
+        /// </summary>
+        public static string TaskListOpHintText {
+            get {
+                return ResourceManager.GetString("TaskListOpHintText", resourceCulture);
+            }
+        }
     }
 }

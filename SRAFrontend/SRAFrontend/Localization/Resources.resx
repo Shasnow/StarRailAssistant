@@ -1863,4 +1863,7 @@ Please choose another folder.</value>
     <data name="ExtensionMarketBusyText" xml:space="preserve">
         <value>Working…</value>
     </data>
+    <data name="TaskListOpHintText" xml:space="preserve">
+        <value>Drag items to reorder, right-click to delete</value>
+    </data>
 </root>

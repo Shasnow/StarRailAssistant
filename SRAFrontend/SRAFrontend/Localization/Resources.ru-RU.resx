@@ -1863,4 +1863,7 @@
     <data name="ExtensionMarketBusyText" xml:space="preserve">
         <value>Обработка…</value>
     </data>
+    <data name="TaskListOpHintText" xml:space="preserve">
+        <value>Перетаскивайте элементы, чтобы изменить порядок; правый клик — удалить</value>
+    </data>
 </root>

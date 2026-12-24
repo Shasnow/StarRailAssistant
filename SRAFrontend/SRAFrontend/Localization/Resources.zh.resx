@@ -1859,4 +1859,7 @@
     <data name="ExtensionMarketBusyText" xml:space="preserve">
         <value>处理中…</value>
     </data>
+    <data name="TaskListOpHintText" xml:space="preserve">
+        <value>拖动列表项可调整顺序，右键可删除</value>
+    </data>
 </root>
