@@ -28,6 +28,15 @@
     <data name="ConsoleStdoutTabText" xml:space="preserve">
         <value>Standard output</value>
     </data>
+    <data name="ConsoleStdoutModeLabelText" xml:space="preserve">
+        <value>Display mode</value>
+    </data>
+    <data name="ConsoleStdoutModeCompactText" xml:space="preserve">
+        <value>Compact</value>
+    </data>
+    <data name="ConsoleStdoutModeDetailedText" xml:space="preserve">
+        <value>Detailed</value>
+    </data>
     <data name="ConsoleCommandPaletteHintText" xml:space="preserve">
         <value>Press Ctrl+Shift+P to open the command palette; prefix a command with > to run it on the backend.</value>
     </data>
@@ -1904,5 +1913,8 @@ Please choose another folder.</value>
     </data>
     <data name="ExtensionMarketBusyText" xml:space="preserve">
         <value>Working…</value>
+    </data>
+    <data name="TaskListOpHintText" xml:space="preserve">
+        <value>Drag items to reorder, right-click to delete</value>
     </data>
 </root>

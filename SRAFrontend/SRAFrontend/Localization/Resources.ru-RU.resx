@@ -28,6 +28,15 @@
   <data name="ConsoleStdoutTabText" xml:space="preserve">
     <value>Стандартный вывод</value>
   </data>
+  <data name="ConsoleStdoutModeLabelText" xml:space="preserve">
+    <value>Режим отображения</value>
+  </data>
+  <data name="ConsoleStdoutModeCompactText" xml:space="preserve">
+    <value>Компактный</value>
+  </data>
+  <data name="ConsoleStdoutModeDetailedText" xml:space="preserve">
+    <value>Подробный</value>
+  </data>
   <data name="ConsoleCommandPaletteHintText" xml:space="preserve">
     <value>Нажмите Ctrl+Shift+P, чтобы открыть палитру команд; начните команду с &gt;, чтобы выполнить её на бэкенде.</value>
   </data>
@@ -1904,5 +1913,8 @@
     </data>
     <data name="ExtensionMarketBusyText" xml:space="preserve">
         <value>Обработка…</value>
+    </data>
+    <data name="TaskListOpHintText" xml:space="preserve">
+        <value>Перетаскивайте элементы, чтобы изменить порядок; правый клик — удалить</value>
     </data>
 </root>

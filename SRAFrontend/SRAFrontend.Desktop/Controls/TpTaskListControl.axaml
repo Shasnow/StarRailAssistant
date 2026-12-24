@@ -9,8 +9,9 @@
              x:Class="SRAFrontend.Desktop.Controls.TpTaskListControl"
              x:DataType="viewModels:TaskPageViewModel"
              Width="560" Height="560">
-    <Grid RowDefinitions="*, Auto">
-        <ListBox Grid.Row="0" ItemsSource="{Binding TrailblazePowerConfig.TaskList}"
+    <Grid RowDefinitions="*, Auto, Auto">
+        <Grid Grid.Row="0" x:Name="ListHost">
+        <ListBox x:Name="TaskListBox" ItemsSource="{Binding TrailblazePowerConfig.TaskList}"
                  SelectedItem="{Binding SelectedTaskItem}">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -44,6 +45,14 @@
                     </ContextMenu>
                 </ListBox.ContextMenu>
             </ListBox>
-        <Button Grid.Row="1" Content="{x:Static lang:Resources.AddButtonText}" Command="{Binding ShowAddTaskControlCommand}"/>
+            <Border x:Name="DropIndicator" Height="2" Margin="0,0,0,0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                    Background="{DynamicResource ThemeAccentBrush}"
+                    IsHitTestVisible="False" IsVisible="False" />
+        </Grid>
+        <TextBlock Grid.Row="1" Margin="0,4"
+                   HorizontalAlignment="Center" FontSize="12" Opacity="0.6"
+                   Text="{x:Static lang:Resources.TaskListOpHintText}" />
+        <Button Grid.Row="2" Content="{x:Static lang:Resources.AddButtonText}" Command="{Binding ShowAddTaskControlCommand}"/>
     </Grid>
 </UserControl>
