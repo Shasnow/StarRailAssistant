@@ -184,22 +184,18 @@ public class CommonModel(
 
     public async Task CleanupOldExeAsync()
     {
-        
-        if (File.Exists(DataPath.SraOldExecutablePath))
+        if (!File.Exists(DataPath.SraOldExecutablePath)) return;
+        logger.LogDebug("Cleaning up old executable file: SRA_old.exe");
+        try
         {
-            logger.LogDebug("Cleaning up old executable file: SRA_old.exe");
-            await Task.Run(() =>
-            {
-                try
-                {
-                    File.Delete(DataPath.SraOldExecutablePath);
-                }
-                catch (Exception e)
-                {
-                    logger.LogError(e, "Failed to delete old executable file: SRA_old.exe");
-                    ShowErrorToast(Resources.OldFilesCleanupFailedError, string.Format(Resources.Culture, Resources.OldExecutableDeleteFailedError, e.Message));
-                }
-            });
+            await Task.Run(() => File.Delete(DataPath.SraOldExecutablePath));
+        }
+        catch (Exception e)
+        {
+            // 错误提示涉及 UI/画刷，必须在 UI 线程创建；放在 await 之后由同步上下文切回 UI 线程
+            logger.LogError(e, "Failed to delete old executable file: SRA_old.exe");
+            ShowErrorToast(Resources.OldFilesCleanupFailedError,
+                string.Format(Resources.Culture, Resources.OldExecutableDeleteFailedError, e.Message));
         }
     }
 
