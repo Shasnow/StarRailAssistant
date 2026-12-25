@@ -144,6 +144,7 @@ public partial class OverlayWindow : Window
     private void StopFollow()
     {
         _followTimer.Stop();
+        _targetHwnd = IntPtr.Zero;
         Hide();
     }
 
@@ -152,8 +153,13 @@ public partial class OverlayWindow : Window
     {
         if (_targetHwnd == IntPtr.Zero || !User32.IsWindow(_targetHwnd))
         {
-            StopFollow();
-            return;
+            // 游戏可能尚未启动或已重启，保持定时器运行以便重新找到窗口
+            _targetHwnd = GetWindowHandle(ProcessName);
+            if (_targetHwnd == IntPtr.Zero)
+            {
+                Hide();
+                return;
+            }
         }
 
         if (!IsWindowActive(_targetHwnd))
