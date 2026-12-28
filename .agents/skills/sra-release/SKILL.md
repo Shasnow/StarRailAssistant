@@ -1,5 +1,5 @@
 ---
-name: release
+name: sra-release
 description: 为 StarRailAssistant 执行发版，含版本号是否已发布的检查、ver:patch/ver:pre/ver:release 递增、推送 main 并触发 python-app.yml 工作流。当用户要求发版、发正式版、发 beta/预发布或预发布转正式版时使用。不用于普通提交、代码打包或本地构建。
 ---
 
