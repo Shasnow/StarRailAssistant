@@ -717,6 +717,10 @@ class ExtensionRunner(Runner):
         self._last_operator = None
         self._config_manager.set_extension_config_changed_callback(self.reload_extension)
 
+    def set_event_listener(self, event_listener: 'KeyboardListener | None') -> None:
+        """更新注入给后续扩展实例的全局键盘监听器。"""
+        self._event_listener = event_listener
+
     def _cleanup(self) -> None:
         """运行结束后释放操作器持有的资源（云游戏模式下由操作器安排浏览器空闲释放）。"""
         operator, self._last_operator = self._last_operator, None

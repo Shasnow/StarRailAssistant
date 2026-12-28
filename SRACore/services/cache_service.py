@@ -31,6 +31,11 @@ class CacheService:
         value = self.get().get("CurrentConfigName", "")
         return value if isinstance(value, str) else ""
 
+    def start_mode(self) -> str:
+        """控制面板的启动模式：``Current`` / ``All`` / ``Save Only``。"""
+        value = self.get().get("StartMode", "Current")
+        return value if value in {"Current", "All", "Save Only"} else "Current"
+
     def update(self, mutator: Callable[[dict[str, Any]], None]) -> None:
         """读-改-写 cache.json。"""
         data = self.get()

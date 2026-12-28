@@ -70,7 +70,7 @@ SRA 自动演奏扩展（`extensions/auto_player/`）使用的 JSON 乐谱格式
 
 - **开始**：`sra> extension run AutoPlayer`（首次开始前有 `start_delay` 秒延迟，用于切换到游戏窗口）。
 - **暂停/继续**：默认热键 `F8`（配置项 `hotkey_pause`）。
-- **重置**：默认热键 `F10`（配置项 `hotkey_reset`），回到乐谱开头重新演奏。
+- **重置**：默认热键 `F7`（配置项 `hotkey_reset`），回到乐谱开头重新演奏。
 - **停止**：SRA 全局停止热键（默认 `F9`）。
 - **速度调节**：配置项 `speed`（0.25 ~ 4.0）为全局倍率，实际 BPM = 乐谱 `bpm` × `speed`。
 - **循环**：配置项 `loop`（1 ~ 99）控制演奏遍数。
@@ -87,7 +87,7 @@ SRA 自动演奏扩展（`extensions/auto_player/`）使用的 JSON 乐谱格式
     "dry_run": false,
     "enable_hotkeys": true,
     "hotkey_pause": "f8",
-    "hotkey_reset": "f10"
+    "hotkey_reset": "f7"
   }
 }
 ```

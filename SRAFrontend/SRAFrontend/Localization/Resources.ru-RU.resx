@@ -160,6 +160,9 @@
   <data name="StopHotkeyText" xml:space="preserve">
     <value>Клавиша остановки</value>
   </data>
+  <data name="StartHotkeyText" xml:space="preserve">
+    <value>Клавиша запуска</value>
+  </data>
   <data name="ModifyHoldText" xml:space="preserve">
     <value>Удерживайте для изменения</value>
   </data>
@@ -1790,6 +1793,9 @@
     </data>
     <data name="HotkeyCaptureHint" xml:space="preserve">
         <value>Нажмите нужное сочетание клавиш</value>
+    </data>
+    <data name="HotkeyRestartHintText" xml:space="preserve">
+        <value>Перезапустите SRA, чтобы применить изменения горячих клавиш</value>
     </data>
     <data name="ScanFailedError" xml:space="preserve">
         <value>Ошибка сканирования: {e.Message}</value>

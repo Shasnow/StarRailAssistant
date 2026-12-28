@@ -156,6 +156,9 @@
     <data name="StopHotkeyText" xml:space="preserve">
         <value>停止快捷键</value>
     </data>
+    <data name="StartHotkeyText" xml:space="preserve">
+        <value>开始快捷键</value>
+    </data>
     <data name="ModifyHoldText" xml:space="preserve">
         <value>点击以修改</value>
     </data>
@@ -1786,6 +1789,9 @@
     </data>
     <data name="HotkeyCaptureHint" xml:space="preserve">
         <value>按键盘设置快捷键</value>
+    </data>
+    <data name="HotkeyRestartHintText" xml:space="preserve">
+        <value>修改快捷键后需重启 SRA 生效</value>
     </data>
     <data name="ScanFailedError" xml:space="preserve">
         <value>扫描失败：{e.Message}</value>

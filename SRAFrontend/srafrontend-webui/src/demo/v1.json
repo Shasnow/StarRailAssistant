@@ -1916,6 +1916,10 @@
             "type": "string",
             "description": "打开指南界面的快捷键"
           },
+          "keybindings.start": {
+            "type": "string",
+            "description": "开始运行任务的快捷键"
+          },
           "keybindings.stop": {
             "type": "string",
             "description": "停止运行任务的快捷键"

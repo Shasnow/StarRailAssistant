@@ -132,11 +132,19 @@
                                                        IsEnabled="{Binding GeneralSettings.IsRetryOnTaskFailure}" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto, *, Auto">
+                                        <Label Classes="Icon">&#xE768;</Label>
+                                        <Label Grid.Column="1" Content="{x:Static lang:Resources.StartHotkeyText}" />
+                                        <Button Grid.Column="2" MinWidth="100" Content="{Binding StartHotkeyKey.CurrentKey}"
+                                                Command="{Binding StartHotkeyKey.ModifyKeyCommand}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto, *, Auto">
                                         <Label Classes="Icon">&#xE3E4;</Label>
                                         <Label Grid.Column="1" Content="{x:Static lang:Resources.StopHotkeyText}" />
                                         <Button Grid.Column="2" MinWidth="100" Content="{Binding StartStopKey.CurrentKey}"
                                                 Command="{Binding StartStopKey.ModifyKeyCommand}" />
                                     </Grid>
+                                    <TextBlock Margin="28,0,0,4" FontSize="12" Foreground="Gray" TextWrapping="Wrap"
+                                               Text="{x:Static lang:Resources.HotkeyRestartHintText}" />
                                     <Expander Header="{x:Static lang:Resources.GameLaunchArgumentsText}" IsExpanded="True">
                                         <StackPanel IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
                                             <TextBlock Margin="28,2,0,6" FontSize="12" Foreground="Gray" TextWrapping="Wrap"

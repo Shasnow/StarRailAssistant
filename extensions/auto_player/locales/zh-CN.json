@@ -1,5 +1,5 @@
 {
-  "description": "按 JSON 乐谱自动演奏游戏键盘（暂停 F8 / 重置 F10 / 停止 F9）",
+  "description": "按 JSON 乐谱自动演奏游戏键盘（暂停 F8 / 重置 F7 / 停止 F9）",
   "dry_run.description": "演练模式：不实际按键，仅校验乐谱与时序",
   "enable_hotkeys.description": "启用演奏热键（暂停/重置）",
   "hotkey_pause.description": "暂停/继续热键",

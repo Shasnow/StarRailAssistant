@@ -175,6 +175,11 @@ public partial class GeneralSettings : ObservableObject
     private string _hotkeyF4 = "F4";
 
     [ObservableProperty]
+    [property: JsonPropertyName("keybindings.start")]
+    [property: Description("开始运行任务的快捷键")]
+    private string _hotkeyStart = "F10";
+
+    [ObservableProperty]
     [property: JsonPropertyName("keybindings.stop")]
     [property: Description("停止运行任务的快捷键")]
     private string _hotkeyStop = "F9";

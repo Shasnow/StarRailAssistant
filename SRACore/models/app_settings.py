@@ -60,6 +60,7 @@ class GeneralSettings(_Model):
     hotkeyF2: str = Field("F2", alias="keybindings.f2", description='打开纪行界面的快捷键')
     hotkeyF3: str = Field("F3", alias="keybindings.f3", description='打开卡池界面的快捷键')
     hotkeyF4: str = Field("F4", alias="keybindings.f4", description='打开指南界面的快捷键')
+    hotkeyStart: str = Field("F10", alias="keybindings.start", description='开始运行任务的快捷键')
     hotkeyStop: str = Field("F9", alias="keybindings.stop", description='停止运行任务的快捷键')
     isOverlayEnabled: bool = Field(True, alias="overlay.enabled", description='是否启用叠加层')
     isOverlayBorderEnabled: bool = Field(True, alias="overlay.border", description='是否显示叠加层边框')

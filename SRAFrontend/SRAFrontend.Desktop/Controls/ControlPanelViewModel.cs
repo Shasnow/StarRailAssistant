@@ -83,6 +83,7 @@ public partial class ControlPanelViewModel : ViewModelBase
     private void SwitchStartMode(string mode)
     {
         Cache.StartMode = mode;
+        _cacheService.SaveCache();
         OnPropertyChanged(nameof(StartModeText));
     }
 
@@ -181,6 +182,7 @@ public partial class ControlPanelViewModel : ViewModelBase
             return;
         }
         Cache.ConfigNames.Add(NewConfigName);
+        _cacheService.SaveCache();
         NewConfigName = "";
     }
 
@@ -188,7 +190,12 @@ public partial class ControlPanelViewModel : ViewModelBase
     private void RemoveConfig()
     {
         if (Cache.ConfigNames.Count == 1) return;
-        Cache.ConfigNames.RemoveAt(Cache.CurrentConfigIndex);
+        var removedIndex = Cache.CurrentConfigIndex;
+        Cache.ConfigNames.RemoveAt(removedIndex);
         Cache.CurrentConfigIndex = 0;
+        var newConfigName = Cache.ConfigNames[0];
+        _configService.SwitchConfig(newConfigName);
+        Cache.CurrentConfigName = newConfigName;
+        _cacheService.SaveCache();
     }
 }

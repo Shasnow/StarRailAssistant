@@ -78,6 +78,7 @@
     "keybindings.f2": "Hotkey for opening the Nameless Honor screen",
     "keybindings.f3": "Hotkey for opening the warp screen",
     "keybindings.f4": "Hotkey for opening the guide screen",
+    "keybindings.start": "Hotkey for starting tasks",
     "keybindings.stop": "Hotkey for stopping running tasks",
     "overlay.enabled": "Whether to enable the overlay",
     "overlay.border": "Whether to show the overlay border",

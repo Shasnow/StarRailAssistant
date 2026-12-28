@@ -62,8 +62,18 @@ public partial class TaskPageViewModel : PageViewModel
 
         void OnCachePropertyChanged(object? _, PropertyChangedEventArgs args)
         {
-            if (args.PropertyName != nameof(Cache.CurrentConfigIndex)) return;
-            _configService.SwitchConfig(_cacheService.Cache.ConfigNames[_cacheService.Cache.CurrentConfigIndex]);
+            if (args.PropertyName is not (nameof(Cache.CurrentConfigIndex) or nameof(Cache.CurrentConfigName))) return;
+            var names = _cacheService.Cache.ConfigNames;
+            var index = _cacheService.Cache.CurrentConfigIndex;
+            if (index < 0 || index >= names.Count) return;
+            var configName = names[index];
+            if (_configService.TasksConfig?.Name == configName)
+            {
+                CurrentConfig = _configService.TasksConfig!;
+                return;
+            }
+            _configService.SwitchConfig(configName);
+            _cacheService.SaveCache();
             CurrentConfig = _configService.TasksConfig!;
         }
     }

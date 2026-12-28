@@ -61,6 +61,14 @@ public partial class SettingsPageViewModel : PageViewModel
         _overlayService = overlayService;
         _reportService = reportService;
         // 任务通用设置中的 启动/停止 快捷键（非游戏内快捷键分组）
+        StartHotkeyKey = new CustomizableKey(hotkeyCaptureService)
+        {
+            IconText = "\uE768",
+            DisplayText = Resources.StartHotkeyText,
+            DefaultKey = "F10"
+        }.Configure(() => Settings.General.HotkeyStart,
+            value => Settings.General.HotkeyStart = value);
+
         StartStopKey = new CustomizableKey(hotkeyCaptureService)
         {
             IconText = "\uE3E4",
@@ -133,6 +141,7 @@ public partial class SettingsPageViewModel : PageViewModel
     }
 
     public IAvaloniaReadOnlyList<CustomizableKey> CustomizableKeys => _customizableKeys;
+    public CustomizableKey StartHotkeyKey { get; }
     public CustomizableKey StartStopKey { get; }
 
     private AppSettings Settings => _settingsService.Settings;

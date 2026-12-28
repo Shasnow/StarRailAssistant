@@ -79,6 +79,11 @@ class AppContext:
 
         self.task_manager = TaskManager(self.settings)
         self.extension_config_manager = ExtensionConfigManager()
+
+        # 服务层需先就绪，确保快捷键回调不会在缓存服务创建前触发
+        self.cache = CacheService()
+        self.configs = ConfigService(self.cache)
+
         self._event_listener = self._create_event_listener()
         self.extension_runner = ExtensionRunner(
             self.extension_config_manager,
@@ -88,9 +93,6 @@ class AppContext:
         # 任务注册后钩子：扩展可在此时包装/修改已注册的任务类
         self.extension_runner.apply_task_hooks()
 
-        # 服务层
-        self.cache = CacheService()
-        self.configs = ConfigService(self.cache)
         self.app = AppInfoService(self.settings)
         self.backend = BackendService(self)
 
@@ -127,8 +129,16 @@ class AppContext:
             )
             return None
         try:
-            stop_hotkey = self.settings.settings.General.hotkeyStop.lower() or "f9"
+            start_hotkey = self.settings.settings.General.hotkeyStart.strip().lower() or "f10"
+            stop_hotkey = self.settings.settings.General.hotkeyStop.strip().lower() or "f9"
             listener = KeyboardListener()
+            if start_hotkey == stop_hotkey:
+                logger.warning(
+                    f"Start and stop hotkeys are both {start_hotkey!r}; "
+                    "start hotkey is disabled to keep stop available"
+                )
+            else:
+                listener.register_key_event(start_hotkey, lambda _: self._start_from_hotkey())
             listener.register_key_event(stop_hotkey, lambda _: self.request_stop_all())
             listener.start()
             return listener
@@ -156,6 +166,20 @@ class AppContext:
         self.task_manager.request_stop()
         self.extension_runner.request_stop()
 
+    def _start_from_hotkey(self) -> None:
+        """按控制面板的启动模式运行任务；Save Only 模式不启动。"""
+        if self.is_busy():
+            return
+        mode = self.cache.start_mode()
+        if mode == "All":
+            self.run_configs([])
+            return
+        if mode == "Save Only":
+            logger.debug("Start hotkey ignored because the start mode is Save Only")
+            return
+        config_name = self.cache.current_config_name() or "Default"
+        self.run_configs([config_name])
+
     def stop_running_work(self) -> None:
         """请求停止并等待共享工作线程结束。"""
         self.request_stop_all()
@@ -181,7 +205,16 @@ class AppContext:
         self.extension_runner.apply_task_hooks()
         # 触发设置按 mtime 重新加载
         _ = self.settings.settings
+        self._rebuild_event_listener()
         logger.info("Backend restarted.")
+
+    def _rebuild_event_listener(self) -> None:
+        """按最新设置重建全局快捷键监听器（用于后端重启后应用快捷键修改）。"""
+        old_listener = self._event_listener
+        if old_listener is not None:
+            old_listener.stop()
+        self._event_listener = self._create_event_listener()
+        self.extension_runner.set_event_listener(self._event_listener)
 
     # ── 任务 ──
 

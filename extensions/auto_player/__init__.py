@@ -11,7 +11,7 @@
 播放控制::
 
     F8  暂停/继续（可通过配置修改）
-    F10 重置：回到乐谱开头重新演奏（可通过配置修改）
+    F7  重置：回到乐谱开头重新演奏（可通过配置修改）
     F9  停止（SRA 全局停止热键）
 """
 from __future__ import annotations
@@ -220,7 +220,7 @@ class AutoPlayerConfig(BaseModel):
     dry_run: bool = Field(default=False, description='演练模式：不实际按键，仅校验乐谱与时序')
     enable_hotkeys: bool = Field(default=True, description='启用演奏热键（暂停/重置）')
     hotkey_pause: str = Field(default="f8", description='暂停/继续热键')
-    hotkey_reset: str = Field(default="f10", description='重置热键')
+    hotkey_reset: str = Field(default="f7", description='重置热键')
 
 
 # ── 演奏引擎 ──
@@ -432,21 +432,38 @@ class _HotkeyController:
         self._engine = engine
         self._pause_key = pause_key.strip().lower()
         self._reset_key = reset_key.strip().lower()
+        self._registered_keys: set[str] = set()
 
     def start(self) -> None:
         for name in (self._pause_key, self._reset_key):
             if name in NOTE_KEYS:
                 logger.warning(f"热键 {name!r} 与演奏按键冲突，演奏期间触发该键会同时控制播放，建议修改配置")
-        self._listener.register_key_event(self._pause_key, self._on_pause)
-        self._listener.register_key_event(self._reset_key, self._on_reset)
-        logger.info(
-            f"演奏热键已启用：暂停/继续 [{self._pause_key.upper()}]，"
-            f"重置 [{self._reset_key.upper()}]（停止请按 SRA 全局停止键）"
-        )
+        for key, callback, action in (
+            (self._pause_key, self._on_pause, "暂停"),
+            (self._reset_key, self._on_reset, "重置"),
+        ):
+            try:
+                self._listener.register_key_event(key, callback)
+                self._registered_keys.add(key)
+            except ValueError:
+                logger.warning(
+                    f"热键 {key.upper()} 已被其他功能占用，无法启用演奏{action}热键；"
+                    f"请在自动演奏配置中修改对应的热键"
+                )
+        enabled = []
+        if self._pause_key in self._registered_keys:
+            enabled.append(f"暂停/继续 [{self._pause_key.upper()}]")
+        if self._reset_key in self._registered_keys:
+            enabled.append(f"重置 [{self._reset_key.upper()}]")
+        if enabled:
+            logger.info(
+                f"演奏热键已启用：{'，'.join(enabled)}（停止请按 SRA 全局停止键）"
+            )
 
     def stop(self) -> None:
-        self._listener.unregister_key_event(self._pause_key)
-        self._listener.unregister_key_event(self._reset_key)
+        for key in self._registered_keys:
+            self._listener.unregister_key_event(key)
+        self._registered_keys.clear()
 
     def _on_pause(self, *_args) -> None:
         if self._engine.toggle_pause():
@@ -460,7 +477,7 @@ class _HotkeyController:
 
 # ── 扩展入口 ──
 
-@extension(name="自动演奏", description="按 JSON 乐谱自动演奏游戏键盘（暂停 F8 / 重置 F10 / 停止 F9）")
+@extension(name="自动演奏", description="按 JSON 乐谱自动演奏游戏键盘（暂停 F8 / 重置 F7 / 停止 F9）")
 class AutoPlayerExtension(BaseExtension[AutoPlayerConfig]):
     """游戏自动演奏扩展。"""
 

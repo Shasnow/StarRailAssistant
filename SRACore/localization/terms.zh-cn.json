@@ -78,6 +78,7 @@
     "keybindings.f2": "打开纪行界面的快捷键",
     "keybindings.f3": "打开卡池界面的快捷键",
     "keybindings.f4": "打开指南界面的快捷键",
+    "keybindings.start": "开始运行任务的快捷键",
     "keybindings.stop": "停止运行任务的快捷键",
     "overlay.enabled": "是否启用叠加层",
     "overlay.border": "是否显示叠加层边框",

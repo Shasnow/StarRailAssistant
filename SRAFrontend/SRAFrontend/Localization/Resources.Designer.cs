@@ -3023,6 +3023,15 @@ namespace SRAFrontend.Localization {
                 return ResourceManager.GetString("HotkeyCaptureHint", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Restart SRA to apply hotkey changes.
+        /// </summary>
+        public static string HotkeyRestartHintText {
+            get {
+                return ResourceManager.GetString("HotkeyRestartHintText", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Hotkeys in Game.
@@ -5086,6 +5095,15 @@ namespace SRAFrontend.Localization {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Start Hotkey.
+        /// </summary>
+        public static string StartHotkeyText {
+            get {
+                return ResourceManager.GetString("StartHotkeyText", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Stop Hotkey.
         /// </summary>

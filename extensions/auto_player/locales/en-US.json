@@ -1,5 +1,5 @@
 {
-  "description": "Auto-play the game keyboard from a JSON score (pause F8 / reset F10 / stop F9)",
+  "description": "Auto-play the game keyboard from a JSON score (pause F8 / reset F7 / stop F9)",
   "dry_run.description": "Rehearsal mode: validate score and timing without pressing keys",
   "enable_hotkeys.description": "Enable performance hotkeys (pause/reset)",
   "hotkey_pause.description": "Pause/resume hotkey",
