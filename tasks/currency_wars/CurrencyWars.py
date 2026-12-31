@@ -25,6 +25,7 @@ class CurrencyWarsPage(enum.IntEnum):
     """货币战争页面枚举"""
     START = 1
     PREPARATION = 2
+    RECOVERY = 3
     UNKNOWN = -1
 
 
@@ -88,6 +89,14 @@ class CurrencyWars(Executable):
     # 连续多少次未能识别到任何关卡状态（且无特殊事件可处理）后终止关卡切换，
     # 避免停在未知界面时无限点商店空转（每次约 15 秒识别超时）。
     STAGE_DETECT_MAX_RETRIES = 10
+    # 进入对局时准备阶段标题可能先出现，补给/遭遇等节点弹层随后才显示。
+    ENTRY_NODE_TEMPLATES = (
+        CWIMG.REPLENISH_STAGE,
+        CWIMG.ENCOUNTER_NODE,
+        CWIMG.SELECT_INVEST_STRATEGY,
+        CWIMG.FOLD,
+    )
+    ENTRY_NODE_GRACE_SECONDS = 5.0
 
     def __init__(self, operator, runtimes, isPointRewardsEnabled: bool = False):
         super().__init__(operator)
@@ -254,10 +263,14 @@ class CurrencyWars(Executable):
         """
         if depth>5:
             raise RuntimeError("页面定位递归过深，可能存在无限循环")
-        page, _ = self.operator.wait_any_img([IMG.ENTER,
-                                              CWIMG.START_CURRENCY_WARS,
-                                              CWIMG.PREPARATION_STAGE,
-                                              DUIMG.BONUS_POINTS], interval=0.5)
+        templates = [IMG.ENTER,
+                     CWIMG.START_CURRENCY_WARS,
+                     *self.ENTRY_NODE_TEMPLATES,
+                     CWIMG.PREPARATION_STAGE,
+                     DUIMG.BONUS_POINTS]
+        node_end = 2 + len(self.ENTRY_NODE_TEMPLATES)
+        fold_index = 2 + self.ENTRY_NODE_TEMPLATES.index(CWIMG.FOLD)
+        page, _ = self.operator.wait_any_img(templates, interval=0.5)
         if page == 0:
             if self.operator.locate(CWIMG.CURRENCY_WARS): # 货币战争门口
                 self.operator.press_key("f")
@@ -276,10 +289,16 @@ class CurrencyWars(Executable):
         elif page == 1:
             logger.info("[页面定位] 已定位到货币战争开始页面")
             return CurrencyWarsPage.START
-        elif page == 2:
+        elif 2 <= page < node_end:
+            if page == fold_index:
+                logger.info("[页面定位] 已定位到货币战争准备阶段（商店展开）")
+                return CurrencyWarsPage.PREPARATION
+            logger.info("[页面定位] 已在对局节点页面，先处理节点")
+            return CurrencyWarsPage.RECOVERY
+        elif page == node_end:
             logger.info("[页面定位] 已定位到货币战争准备阶段")
             return CurrencyWarsPage.PREPARATION
-        elif page == 3:
+        elif page == node_end + 1:
             self.operator.press_key("esc")
             return CurrencyWarsPage.START
         else:
@@ -299,6 +318,12 @@ class CurrencyWars(Executable):
         self.is_running = True  # 标记任务运行中
         if not self._handle_page_enter(page):
             logger.error("[启动流程] 进入对局流程失败")
+            self.is_running = False
+            return False
+
+        # 进入对局后可能先落在补给/遭遇等节点，不能直接按准备阶段初始化。
+        if not self._settle_entry_nodes():
+            logger.error("[启动流程] 进入对局后未能到达准备阶段")
             self.is_running = False
             return False
 
@@ -330,8 +355,42 @@ class CurrencyWars(Executable):
             self.is_continue = True
             logger.info("[进入流程] 已处于准备阶段，跳过进入流程")
             return True
+        elif page == CurrencyWarsPage.RECOVERY:
+            # 对局节点页 → 交给阶段切换流程处理，不重复执行进入流程
+            self.is_continue = True
+            logger.info("[进入流程] 已在对局节点页面，跳过进入流程")
+            return True
         else:
             return False
+
+    def _settle_entry_nodes(self) -> bool:
+        """处理进入对局后先出现的补给/遭遇等节点，直到回到准备阶段。"""
+        for _ in range(2):
+            page = self.page_locate()
+            if page == CurrencyWarsPage.PREPARATION:
+                # 准备阶段标题常先渲染；FOLD（商店收起）和节点弹层可能稍后出现。
+                check_index, check_box = self.operator.wait_any_img(
+                    list(self.ENTRY_NODE_TEMPLATES),
+                    timeout=self.ENTRY_NODE_GRACE_SECONDS,
+                    interval=0.5,
+                )
+                if check_index < 0:
+                    return True
+                if check_index == self.ENTRY_NODE_TEMPLATES.index(CWIMG.FOLD):
+                    logger.info("[进入流程] 检测到商店展开，点击收起")
+                    if check_box is not None:
+                        self.operator.click_box(check_box, after_sleep=1)
+                    return True
+                logger.info("[进入流程] 准备阶段识别后出现节点弹层，改按节点处理")
+                page = CurrencyWarsPage.RECOVERY
+            if page != CurrencyWarsPage.RECOVERY:
+                logger.error(f"[进入流程] 进入对局后未到达准备阶段，当前页面: {page}")
+                return False
+            logger.info("[进入流程] 进入对局后落在节点页面，处理当前节点")
+            if not self.stage_transition():
+                return False
+            self.operator.sleep(1)
+        return self.page_locate() == CurrencyWarsPage.PREPARATION
 
     # ==================== 进入流程辅助方法 ====================
     def _enter_from_start_page(self) -> bool:
@@ -1345,27 +1404,27 @@ class CurrencyWars(Executable):
         # 因此先按坐标拼接，再只保留汉字匹配标题
         return re.sub(r"[^\u4e00-\u9fff]", "", _merge_ocr_text(result))
 
-    def detect_special_event(self) -> str:
-        """检测当前是否有特殊事件发生，并返回事件名称"""
-        text = self._read_event_title()
+    def detect_special_event(self, event_title: str | None = None) -> str:
+        """检测当前是否有特殊事件发生，并返回事件名称。"""
+        text = self._read_event_title() if event_title is None else event_title
         if not text:
             return ""
         # 遍历特殊事件列表，匹配标题
-        for event, (title, handler) in self.special_events.items():
-            if title in text:
+        for event, (known_title, handler) in self.special_events.items():
+            if known_title in text:
                 return event
         return ""
 
-    def _is_unknown_special_event(self) -> bool:
+    def _is_unknown_special_event(self, event_title: str | None = None) -> bool:
         """判断当前是否为「标题不在特殊事件列表中」的未知特殊事件界面。
 
         仅凭标题文字容易把普通界面的 OCR 噪声误判成事件，因此还要求界面
         存在通用确认按钮（IMG.ENSURE2），与已知事件弹窗的形态一致。
         """
-        text = self._read_event_title()
+        text = self._read_event_title() if event_title is None else event_title
         if not 2 <= len(text) <= 8:
             return False
-        if any(title in text for title, _ in self.special_events.values()):
+        if any(known_title in text for known_title, _ in self.special_events.values()):
             return False
         return self.operator.locate(IMG.ENSURE2) is not None
 
@@ -1390,13 +1449,16 @@ class CurrencyWars(Executable):
     def handle_special_event(self) -> bool:
         """处理特殊事件的逻辑，返回是否检测到并处理了事件"""
         logger.debug("检测特殊事件")
-        event = self.detect_special_event()
+        title = self._read_event_title()
+        logger.debug(f"[特殊事件] 标题识别结果: {title or '空'}")
+        event = self.detect_special_event(title)
         if event:
             logger.info(f"检测到特殊事件：{event}")
             handler = self.special_events[event][1]
             if not handler():
                 raise RuntimeError("特殊事件处理失败")
-        elif self._is_unknown_special_event():
+        elif self._is_unknown_special_event(title):
+            logger.debug("未匹配已知事件，使用同一标题判断未知事件界面")
             # 标题不在事件列表中：先尝试通用处理，失败才抛错
             logger.info("检测到未知特殊事件，尝试通用处理")
             if not self.handle_unknown_special_event():
@@ -1672,7 +1734,7 @@ class CurrencyWars(Executable):
             default_path = "tasks/currency_wars/strategies/template.json"
             if path == default_path:
                 raise RuntimeError(f"默认攻略文件不可用：{default_path}（{e}）") from e
-            logger.error(f"加载攻略失败，回退到默认攻略：{path}（{e}）")
+            logger.warning(f"加载攻略失败，回退到默认攻略：{path}（{e}）")
             logger.warning("攻略可能已被删除（例如升级后自定义攻略未迁移），请在配置中重新选择或重新导入。")
             with open(default_path, "r", encoding="utf-8") as f:
                 strategy_data = json.load(f)
