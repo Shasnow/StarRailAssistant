@@ -9,7 +9,8 @@ if typing.TYPE_CHECKING:
 
 from SRACore.operators.factory import OperatorType
 from SRACore.task import BaseTask, task
-from SRACore.util import encryption
+from SRACore.util import encryption, sys_util
+from SRACore.util.errors import ThreadStoppedError
 from SRACore.util.logger import logger
 from tasks.img import IMG, SGIMG
 
@@ -35,14 +36,103 @@ class StartGameTask(BaseTask):
     LOGOUT_CONFIRM_BUTTON = EqualsMatcher("退出")
     # 滑块验证码文案，出现时只能人工处理
     SLIDER_CAPTCHA_TEXT = "请拖动滑块完成拼图"
+    # 进入游戏后可能出现的界面（顺序即优先级）：进入按钮、月卡界面、任务资源管理、重启更新
+    ENTER_GAME_IMAGES = [
+        IMG.ENTER,
+        SGIMG.TRAIN_SUPPLY,
+        SGIMG.TASK_RESOURCES_MANAGE,
+        SGIMG.RESTART_FOR_UPDATE,
+    ]
+    # 仍停留在启动页时可见的按钮文案
+    START_PAGE_TEXTS = ["开始游戏", "点击进入"]
 
     def run(self):
+        """启动游戏并进入游戏
+
+        本任务只负责把游戏推进到可操作状态，任何环节失败都不阻断后续任务：
+        失败只记录警告并返回 True，由后续任务自行定位界面。
+        """
         logger.info("启动游戏任务开始")
-        self.launch_game()
-        delay = self.config.StartGame.launchDelay
-        logger.info(f"游戏已启动, {delay}秒后开始自动化操作")
-        self.operator.sleep(delay)
-        return self.login_and_enter_game()
+        try:
+            if self._already_in_game():
+                logger.info("游戏已在运行且已进入游戏，跳过启动与登录")
+                return True
+            if not self.launch_game():
+                logger.warning("游戏未能启动，跳过登录，继续执行后续任务")
+                return True
+            delay = self.config.StartGame.launchDelay
+            logger.info(f"游戏已启动, {delay}秒后开始自动化操作")
+            self.operator.sleep(delay)
+            if not self.login_and_enter_game():
+                logger.warning("启动游戏任务未能进入游戏，继续执行后续任务")
+        except ThreadStoppedError:
+            raise
+        except Exception as error:
+            logger.warning(f"启动游戏任务执行出错，继续执行后续任务：{error}")
+        return True
+
+    def _detect_in_game(self) -> bool:
+        """当前画面是否已处于游戏内（主界面/交互界面可见 Enter 提示）"""
+        return self.operator.locate(IMG.ENTER) is not None
+
+    def _already_in_game(self) -> bool:
+        """任务开始前游戏已在运行且已进入游戏画面（仅本地实例）"""
+        if self.operator.type != OperatorType.Local:
+            return False
+        if not sys_util.is_process_running(self.operator.window_context.executable):
+            return False
+        try:
+            return self._detect_in_game()
+        except Exception as error:  # 窗口尚未就绪时截图会失败，按未进入游戏处理
+            logger.debug(f"检测游戏内状态失败：{error}")
+            return False
+
+    def _back_to_main_screen(self) -> bool:
+        """游戏已在运行但停在其他页面时，尝试返回主界面
+
+        Returns:
+            bool: 是否已回到可见 Enter 提示的主界面
+        """
+        for _ in range(2):
+            self.operator.press_key("esc")
+            self.operator.sleep(1.5)
+            if self._detect_in_game():
+                return True
+        return False
+
+    def _on_start_page(self) -> bool:
+        """当前是否仍停留在启动页（「开始游戏/点击进入」按钮所在页面）"""
+        index, _ = self.operator.ocr_match_any(
+            self.START_PAGE_TEXTS,
+            from_x=0.44,
+            from_y=0.74,
+            to_x=0.57,
+            to_y=0.97,
+            trace=False,
+        )
+        return index != -1
+
+    def _wait_enter_game(self, timeout: int = 120) -> int:
+        """等待进入游戏后的已知界面出现
+
+        游戏已处于其他画面（例如已在游戏中、停在公告/活动页）时不会出现这些界面，
+        因此期间若仍停留在启动页会重复点击进入，避免把点击未生效误判为未知状态。
+
+        Returns:
+            int: 命中的界面索引（对应 ``ENTER_GAME_IMAGES``）；超时返回 -1
+        """
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            index, _ = self.operator.locate_any(self.ENTER_GAME_IMAGES)
+            if index != -1:
+                return index
+            if self._on_start_page():
+                logger.warning("仍停留在启动页，重新点击进入游戏")
+                self.start_game_click()
+            else:
+                self.operator.sleep(2)
+        logger.debug("等待进入游戏界面超时")
+        return -1
 
     def login_and_enter_game(self, _retry_count: int = 0):
         max_retries = 3
@@ -59,47 +149,41 @@ class StartGameTask(BaseTask):
                 logger.info("已进入游戏")
                 return True
             case _:
-                logger.error("未知登录状态")
+                logger.warning("未知登录状态")
                 return False
         self.start_game_click()
-        res, _ = self.operator.wait_any_img(
-            [
-                IMG.ENTER,
-                SGIMG.TRAIN_SUPPLY,
-                SGIMG.TASK_RESOURCES_MANAGE,
-                SGIMG.RESTART_FOR_UPDATE,
-            ],
-            timeout=120,
-            interval=2,
-        )
-        if res == 0:
-            # 月卡界面可能因网络波动或设备性能延迟弹出，等待确认
-            if self.operator.wait_img(SGIMG.TRAIN_SUPPLY, timeout=3, interval=1):
+        res = self._wait_enter_game()
+        match res:
+            case 0:
+                # 月卡界面可能因网络波动或设备性能延迟弹出，等待确认
+                if self.operator.wait_img(SGIMG.TRAIN_SUPPLY, timeout=3, interval=1):
+                    self._collect_monthly_card()
+                    return True
+                if self.operator.type == "Browser":
+                    self.operator.change_auto_battle(True)  # 云游戏需要在进入游戏后切换自动战斗模式  # pyright: ignore[reportAttributeAccessIssue]
+                return True
+            case 1:
                 self._collect_monthly_card()
                 return True
-            if self.operator.type == "Browser":
-                self.operator.change_auto_battle(
-                    True
-                )  # 云游戏需要在进入游戏后切换自动战斗模式  # pyright: ignore[reportAttributeAccessIssue]
-            return True
-        elif res == 1:
-            self._collect_monthly_card()
-            return True
-        elif res == 2:
-            logger.error("未能进入游戏，需要下载过往任务资源。")
-            return False
-        elif res == 3:
-            if _retry_count >= max_retries:
-                logger.error(f"重启游戏更新后仍无法进入，已尝试 {max_retries} 次")
+            case 2:
+                logger.warning("未能进入游戏，需要下载过往任务资源。")
                 return False
-            logger.info("需要重启游戏以完成更新，正在重启游戏...")
-            self.operator.click_img(IMG.ENSURE2)
-            return self.login_and_enter_game(
-                _retry_count=_retry_count + 1
-            )  # 递归调用重新登录进入游戏
-        else:
-            logger.error(f"未知游戏状态，当前状态码: {res}，预期状态码: 0~3")
-            return False
+            case 3:
+                if _retry_count >= max_retries:
+                    logger.warning(f"重启游戏更新后仍无法进入，已尝试 {max_retries} 次")
+                    return False
+                logger.info("需要重启游戏以完成更新，正在重启游戏...")
+                self.operator.click_img(IMG.ENSURE2)
+                return self.login_and_enter_game(
+                    _retry_count=_retry_count + 1
+                )  # 递归调用重新登录进入游戏
+            case _:
+                # 上述界面都没出现：多是游戏已处于其他画面，无法判定状态，
+                # 不再直接判失败，交由后续任务自行定位界面
+                logger.warning(
+                    "未识别到进入游戏后的已知界面，游戏可能已处于其他页面，继续执行后续任务"
+                )
+                return True
 
     def _collect_monthly_card(self):
         """领取月卡奖励"""
@@ -108,13 +192,17 @@ class StartGameTask(BaseTask):
         self.operator.click_point(0.5, 0.8, after_sleep=0.2)
         self.operator.click_point(0.5, 0.5, y_offset=+400)
 
-    def launch_game(self):
-        """启动所选游戏运行环境。"""
+    def launch_game(self) -> bool:
+        """启动所选游戏运行环境。
+
+        Returns:
+            bool: 是否成功执行启动（未配置启动路径时返回 False，不抛异常）
+        """
         if self.operator.type == "Browser":
             self.operator.launch(0, "")
-            return
+            return True
         if self.operator.type == "CloudDirect":
-            return
+            return True
         if self.config.StartGame.isUseGlobalGamePath:
             game_path_index = self.settings.General.gamePathIndex
             game_paths: list[str] = self.settings.General.gamePaths
@@ -126,9 +214,10 @@ class StartGameTask(BaseTask):
         else:
             raw_path = self.config.StartGame.gamePath
         if not raw_path:
-            logger.error("未设置游戏启动路径")
-            raise ValueError("未设置游戏启动路径")
+            logger.warning("未设置游戏启动路径")
+            return False
         self.operator.launch(channel=self.config.StartGame.gameChannel, path=raw_path)
+        return True
 
     def login(self) -> int:
         """登录游戏。
@@ -147,7 +236,7 @@ class StartGameTask(BaseTask):
         if status != LoginStatus.LOGIN_PAGE:
             logger.info(f"登录状态 {status}")
             if status == LoginStatus.NEW_VERSION_PAGE:
-                logger.error("游戏需要更新，请手动更新游戏后重试")
+                logger.warning("游戏需要更新，请手动更新游戏后重试")
                 return -1
             if self.config.StartGame.isReLogin and status != LoginStatus.IN_GAME_PAGE:
                 if not self.logout():
@@ -201,7 +290,11 @@ class StartGameTask(BaseTask):
             )
             match index:
                 case -1:
-                    logger.error("等待登录界面超时，请检查游戏状态")
+                    # 游戏可能已进入但停在其他页面（如公告/活动页），尝试返回主界面
+                    logger.warning("等待登录界面超时，尝试返回游戏主界面")
+                    if self._back_to_main_screen():
+                        return LoginStatus.IN_GAME_PAGE
+                    logger.warning("等待登录界面超时，请检查游戏状态")
                     return None
                 case 0:  # 特征图片定位
                     page_index: int = typing.cast(int, result[0])  # pyright: ignore[reportOptionalSubscript, reportIndexIssue]
@@ -244,7 +337,7 @@ class StartGameTask(BaseTask):
             if self.operator.ocr_match(self.SLIDER_CAPTCHA_TEXT) is None:
                 logger.info("滑块验证码已完成")
                 return True
-        logger.error("等待滑块验证码超时，请检查游戏状态")
+        logger.warning("等待滑块验证码超时，请检查游戏状态")
         return False
 
     def _account_login(self) -> int:
@@ -257,7 +350,7 @@ class StartGameTask(BaseTask):
         # 点击「其他账号」后页面跳转有延迟，国服登录页还会默认停在手机号验证码页，
         # 需要再切到「账号密码」页；这里以账号框（输入手机号/邮箱）出现为准循环等待，避免固定等待抢跑
         if not self._wait_login_form():
-            logger.error("未进入账号密码登录页，请检查游戏状态")
+            logger.warning("未进入账号密码登录页，请检查游戏状态")
             return -1
         if self.config.StartGame.isAutoLogin:
             if not self._fill_credentials():
@@ -322,7 +415,7 @@ class StartGameTask(BaseTask):
         user = encryption.decryptor(self.config.StartGame.EncryptedUsername)
         passwd = encryption.decryptor(self.config.StartGame.EncryptedPassword)
         if user == "" or passwd == "":
-            logger.error("自动登录账号或密码未设置，请检查配置中的自动登录账号和密码")
+            logger.warning("自动登录账号或密码未设置，请检查配置中的自动登录账号和密码")
             return False
         logger.info(f"登录账号：{user[:3]}*****{user[-3:]}")
         # 账号框占位符固定为「输入手机号/邮箱」，是识别登录界面最稳定的依据。
@@ -340,7 +433,8 @@ class StartGameTask(BaseTask):
         if login_box is None:
             login_box = self.operator.wait_ocr("登录", timeout=2)
         if account_box is None or login_box is None:
-            raise RuntimeError("未检测到登录界面输入框，请检查游戏状态")
+            logger.warning("未检测到登录界面输入框，请检查游戏状态")
+            return False
         self.operator.click_box(account_box, after_sleep=1)
         self.operator.copy(user)
         self.operator.paste()
@@ -352,7 +446,9 @@ class StartGameTask(BaseTask):
         self.operator.click_box(login_box, after_sleep=1)
         boxes = self.operator.ocr_boxes()
         if boxes is None:
-            raise RuntimeError("未检测到同意隐私政策界面，请检查游戏状态")
+            # 没有隐私政策弹窗也继续，后续任务会自行定位界面
+            logger.warning("未检测到同意隐私政策界面，跳过")
+            return True
         for box in boxes:
             if box.source == "同意" or box.source == "同意并继续":
                 self.operator.click_box(box, after_sleep=1)
