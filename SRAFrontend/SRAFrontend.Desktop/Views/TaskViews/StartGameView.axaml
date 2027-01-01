@@ -21,18 +21,18 @@
                             ToolTip.Tip="{x:Static lang:Resources.SingleRunCountText}" />
                 </StackPanel>
             </suki:GroupBox.Header>
-            <StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="12" Margin="10,8,10,4"
+            <Grid RowDefinitions="Auto, Auto, *">
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="10,8,10,4"
                             IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}">
                     <Label x:Name="CloudAccountConfigLabel" VerticalAlignment="Center" />
                     <ComboBox Width="260" ItemsSource="{Binding CloudAccountOptions}"
                               SelectedItem="{Binding CloudAccountSelection, Mode=TwoWay}"
                               DisplayMemberBinding="{Binding Name}" />
                 </StackPanel>
-                <TextBlock Margin="10,8" FontSize="12" Foreground="Gray" TextWrapping="Wrap"
+                <TextBlock Grid.Row="1" Margin="10,8" FontSize="12" Foreground="Gray" TextWrapping="Wrap"
                            IsVisible="{Binding GeneralSettings.IsCloudDirectEnabled}"
                            Text="{Binding CloudDirectUnavailableText}" />
-                <ScrollViewer IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
+                <ScrollViewer Grid.Row="2" IsEnabled="{Binding !GeneralSettings.IsCloudDirectEnabled}">
                     <StackPanel Margin="10">
                     <Grid Margin="0,0,0,15" ColumnDefinitions="Auto, Auto, Auto, Auto" ColumnSpacing="12">
                         <TextBlock Text="{x:Static lang:Resources.ChannelLabelText}" VerticalAlignment="Center" />
@@ -108,7 +108,7 @@
 
                     </StackPanel>
                 </ScrollViewer>
-            </StackPanel>
+            </Grid>
         </suki:GroupBox>
     </suki:GlassCard>
 </UserControl>
