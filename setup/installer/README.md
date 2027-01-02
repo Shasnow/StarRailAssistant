@@ -12,7 +12,7 @@ pwsh -File ./setup/build-installer.ps1
 
 输出为 `setup/output/StarRailAssistant_v<版本>_Setup.exe`。脚本先编译 `setup/uninstall`，使用 Python 标准库将 ZIP 内的文件和卸载器一起压成 LZMA2 固实流。独立发布的 ZIP 保持不变。可通过 `-Archive` 和 `-OutputDirectory` 覆盖输入文件和输出目录。直接执行 `cargo build` 只会生成程序主体，不包含安装数据，不能单独发布。
 
-构建脚本从 `package.json` 读取版本，核对完整包内的 `SRACore/util/const.py` 和 CI 传入的 `-Version`。原先由 `version_modifier.py` 完成的版本转换已迁移到 `build.rs`。例如 `v2.29.0-beta.1` 的显示版本保留后缀，Windows 数字版本为 `2.29.0.0`。新流程不改写或编译旧的 Inno Setup 脚本。
+构建脚本从 `package.json` 读取版本，核对完整包内的 `SRACore/util/const.py` 和 CI 传入的 `-Version`。`build.rs` 保留显示版本的预发布后缀，例如 `v2.29.0-beta.1` 对应的 Windows 数字版本为 `2.29.0.0`。CI 上传前会核对安装包和四个 ZIP 的文件名，以及安装包的文件版本与产品版本。
 
 构建时计算压缩流长度和 SHA-256，随后将压缩流追加到程序末尾。安装器校验后顺序解压到暂存区，便携模式跳过卸载器。构建后不要再追加数据。摘要用于检测文件损坏，不能代替发布者签名。
 
