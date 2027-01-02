@@ -174,7 +174,7 @@ def _find_num_near_keyword(results: list[Any] | None, keywords: tuple[str, ...])
     return None
 
 
-def _find_top_bar_jade(results: list[Any] | None) -> int:
+def _find_top_bar_jade(results: list[Any] | None) -> int | None:
     jade = _find_num_near_keyword(results, ("星琼", "琼"))
     if jade is not None:
         return jade
@@ -189,9 +189,7 @@ def _find_top_bar_jade(results: list[Any] | None) -> int:
         key=lambda item: item[0],
     )
     logger.debug(f"顶栏数字(左→右): {nums_x}")
-    if nums_x:
-        return nums_x[-1][1]
-    return 0
+    return nums_x[-1][1] if nums_x else None
 
 
 @extension(name="抽卡资源预测", description="预测当前版本结束前的抽卡资源")
