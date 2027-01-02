@@ -526,9 +526,10 @@ public class CommonModel(
             // 重命名当前可执行文件（以防更新过程中被占用），覆盖上次更新残留的旧文件
             File.Move(DataPath.SraExecutablePath, DataPath.SraOldExecutablePath, true);
             // 解压更新包（后台线程执行，避免阻塞 UI）
-            await Task.Run(() => ZipUtil.Unzip(downloadFilePath, Environment.CurrentDirectory));
+            var installed = await Task.Run(() => ZipUtil.Unzip(downloadFilePath, Environment.CurrentDirectory));
             toastManager.Dismiss(unzipToast);
             await CleanupObsoleteFilesAsync(previousManifest);
+            await Task.Run(() => InstallList.Sync(Environment.CurrentDirectory, installed, logger));
             return true;
         }
         catch (Exception e)
