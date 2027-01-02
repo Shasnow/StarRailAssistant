@@ -95,7 +95,8 @@ if ($env:SRA_ACTION -eq 'remove') {
     Set-InstallerValue $arp DisplayIcon $exe
     Set-InstallerValue $arp UninstallString ('"' + $uninstaller + '" --uninstall')
     Set-InstallerValue $arp QuietUninstallString ('"' + $uninstaller + '" --uninstall /VERYSILENT /SUPPRESSMSGBOXES /NORESTART')
-    Set-InstallerValue $arp NoModify 1 DWord
+    Set-InstallerValue $arp ModifyPath ('"' + $uninstaller + '" --modify')
+    Set-InstallerValue $arp NoModify $null
     Set-InstallerValue $arp NoRepair 1 DWord
     if ($env:SRA_UPGRADE -ne 'true') {
         Add-InstallerShortcut $menu

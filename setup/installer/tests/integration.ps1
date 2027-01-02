@@ -23,10 +23,13 @@ try {
     $env:SRA_ACTION = 'install'
     & $integration
     if (![IO.File]::Exists($desktop) -or ![IO.File]::Exists($menu)) { throw 'Missing shortcuts' }
+    $machine.OpenSubKey($arp,$true).SetValue('NoModify',1,'DWord')
     $env:SRA_UPGRADE = 'true'
     $env:SRA_VERSION = 'v2.0.0-beta.1'
     & $integration
     if ($machine.OpenSubKey($arp).GetValue('DisplayVersion') -ne $env:SRA_VERSION) { throw 'Version' }
+    $modify = '"' + (Join-Path $root 'SRA-uninstall.exe') + '" --modify'
+    if ($machine.OpenSubKey($arp).GetValue('ModifyPath') -ne $modify -or $machine.OpenSubKey($arp).GetValue('NoModify')) { throw 'Modify' }
     $quiet = '"' + (Join-Path $root 'SRA-uninstall.exe') + '" --uninstall /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     if ($machine.OpenSubKey($arp).GetValue('QuietUninstallString') -ne $quiet) { throw 'Quiet uninstall' }
     if ($machine.OpenSubKey($environment).GetValue('Path','','DoNotExpandEnvironmentNames') -ne ('%SystemRoot%\System32;' + $root)) { throw 'PATH' }

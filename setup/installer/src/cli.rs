@@ -22,6 +22,8 @@ pub struct Options {
     pub no_launch: bool,
     pub dotnet: bool,
     pub clear: bool,
+    pub modify: bool,
+    pub uninstall: bool,
     log: Option<String>,
     info: Option<String>,
 }
@@ -64,14 +66,15 @@ fn parse(args: &[String], remove: bool) -> Result<Options> {
                 o.info = Some(format!(
                     "StarRailAssistant\n/SILENT  /VERYSILENT  /SUPPRESSMSGBOXES  /NORESTART\n/LOG[=file]  /LANG=zh|en|ru  /CLOSEAPPLICATIONS  /VERSION\n{}",
                     if remove {
-                        "/REMOVEDATA"
+                        "--modify  --uninstall  /REMOVEDATA"
                     } else {
                         "/SP-  /DIR=path  /PORTABLE  /UPGRADE  /NOLAUNCH  /DOTNET\n/TASKS=desktopicon,addtopath  /MERGETASKS=!desktopicon"
                     }
                 ))
             }
             "/VERSION" | "--VERSION" => o.info = Some(env!("SRA_VERSION").to_owned()),
-            "--UNINSTALL" if remove => (),
+            "--UNINSTALL" if remove => o.uninstall = true,
+            "--MODIFY" if remove => o.modify = true,
             "/SILENT" => o.silent = true,
             "/VERYSILENT" => {
                 o.silent = true;
@@ -127,6 +130,10 @@ fn parse(args: &[String], remove: bool) -> Result<Options> {
             _ => bail!("未知参数：{arg}，请使用 /HELP"),
         }
     }
+    ensure!(
+        !o.modify || !(o.silent || o.uninstall || o.clear),
+        "修改模式不能与卸载或静默参数组合"
+    );
     Ok(o)
 }
 
@@ -160,7 +167,7 @@ pub fn entry(remove: bool, run: fn(Options) -> Result<()>) {
             let _ = LOG.set(Mutex::new(f));
         }
         log(if remove {
-            "开始卸载"
+            "启动维护程序"
         } else {
             "开始安装"
         });
@@ -254,6 +261,11 @@ mod tests {
         assert!(!p("", false).unwrap().dotnet);
         assert!(p("/removedata", false).is_err());
         assert!(p("/removedata", true).unwrap().clear);
+        assert!(p("--modify", true).unwrap().modify);
+        assert!(p("--modify /verysilent", true).is_err());
+        assert!(p("--modify --uninstall", true).is_err());
+        assert!(p("--modify /removedata", true).is_err());
+        assert!(p("--modify", false).is_err());
         assert!(p("/tasks=bad", false).is_err());
     }
 }

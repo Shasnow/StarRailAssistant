@@ -14,7 +14,7 @@ use std::{
     },
 };
 
-pub fn bind(window: &Installer, close: bool) {
+pub fn bind(window: &Installer, help: slint::Weak<crate::LzxHelp>, close: bool) {
     let state = Arc::new(AtomicU8::new(install::RUN));
     let control = state.clone();
     window.on_pause(move || {
@@ -40,6 +40,9 @@ pub fn bind(window: &Installer, close: bool) {
         {
             w.invoke_request_cancel();
             return CloseRequestResponse::KeepWindowShown;
+        }
+        if let Some(help) = help.upgrade() {
+            let _ = help.hide();
         }
         CloseRequestResponse::HideWindow
     });
@@ -67,6 +70,7 @@ pub fn bind(window: &Installer, close: bool) {
             upgrade: w.get_upgrade(),
             portable: w.get_portable(),
             desktop: w.get_desktop(),
+            lzx: w.get_lzx() && w.get_lzx_status() == crate::LzxStatus::Ready,
             path: w.get_add_path(),
         };
         let state = state.clone();

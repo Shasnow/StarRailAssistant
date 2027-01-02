@@ -207,6 +207,47 @@ fn leftovers(root: &Path, index: &[(String, u64)], state: &AtomicU8) -> Result<V
     Ok(caches)
 }
 
+// 仅压缩暂存区中的新文件，取消时可直接丢弃暂存区。
+fn compress_staged(
+    staging: &Path,
+    entries: &[PathBuf],
+    state: &AtomicU8,
+    notify: &impl Fn(Event),
+) -> Result<()> {
+    let Ok(provider) = crate::lzx::Provider::for_dir(staging) else {
+        notify(Event::Progress(65, "LZX 不可用，已跳过压缩".into()));
+        return Ok(());
+    };
+    let mut failed = 0;
+    for (i, rel) in entries.iter().enumerate() {
+        checkpoint(state)?;
+        let percent = 50 + (i * 15 / entries.len()) as i32;
+        if i % 64 == 0 {
+            notify(Event::Progress(percent, format!("LZX  {}", rel.display())));
+        }
+        // 维护程序运行时无法独占自身，安装清单也不属于受管理的程序文件。
+        if rel == Path::new(UNINSTALL) || rel == Path::new(LIST) {
+            continue;
+        }
+        if let Err(err) = provider.compress_path(&staging.join(rel)) {
+            if failed == 0 {
+                notify(Event::Progress(
+                    percent,
+                    format!("LZX {}: {err}", rel.display()),
+                ));
+            }
+            failed += 1;
+        }
+    }
+    if failed > 0 {
+        notify(Event::Progress(
+            65,
+            format!("LZX 压缩失败，已保留原文件：{failed}"),
+        ));
+    }
+    Ok(())
+}
+
 fn apply(
     plan: &Plan,
     state: &AtomicU8,
@@ -267,6 +308,7 @@ fn apply(
             }
             Ok(())
         };
+        let extract_span = if plan.lzx { 40 } else { 55 };
         for (i, (name, size)) in index.into_iter().enumerate() {
             checkpoint(state)?;
             let rel = relative(&name)?;
@@ -281,7 +323,10 @@ fn apply(
             let mut out = File::create_new(path)?;
             copy_entry(size, &mut out)?;
             if i % 32 == 0 {
-                notify(Event::Progress(10 + (i * 55 / count) as i32, name));
+                notify(Event::Progress(
+                    10 + (i * extract_span / count) as i32,
+                    name,
+                ));
             }
             entries.push(rel);
         }
@@ -296,6 +341,9 @@ fn apply(
             copy_entry(uninstall_size, &mut io::sink())?;
         }
         ensure!(stream.read(&mut buf)? == 0, "安装文件长度异常");
+        if plan.lzx {
+            compress_staged(&staging, &entries, state, notify)?;
+        }
         let mut journal = Vec::new();
         let mut dirs = Vec::new();
         let apply = (|| -> Result<()> {
@@ -378,6 +426,7 @@ mod tests {
             upgrade: false,
             portable: false,
             desktop: true,
+            lzx: false,
             path: true,
         }
     }
@@ -461,6 +510,58 @@ mod tests {
             );
             assert!(!plan.dir.exists());
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "需要支持 LZX 的本地 NTFS 临时目录"]
+    fn lzx_install_cancel_and_upgrade() -> Result<()> {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::GetCompressedFileSizeW;
+        let temp = tempfile::tempdir()?;
+        let mut plan = plan(temp.path());
+        plan.lzx = true;
+        let data = vec![42; 1024 * 1024];
+        let header = serde_json::to_vec(&[
+            ("SRA.exe", data.len()),
+            ("manifest.md5.json", 3),
+            (UNINSTALL, 4),
+        ])?;
+        let mut payload = (header.len() as u32).to_le_bytes().to_vec();
+        payload.extend(header);
+        payload.extend(&data);
+        payload.extend(b"newstub");
+        let state = AtomicU8::new(RUN);
+        let execute = |plan: &Plan, cancel| {
+            state.store(RUN, SeqCst);
+            apply(
+                plan,
+                &state,
+                &|event| {
+                    if cancel && matches!(event, Event::Progress(50, _)) {
+                        state.store(CANCEL, SeqCst);
+                    }
+                },
+                payload.as_slice(),
+                false,
+                |_| Ok(()),
+            )
+        };
+        assert!(execute(&plan, false)?);
+        let app = plan.dir.join("SRA.exe");
+        let wide: Vec<u16> = app.as_os_str().encode_wide().chain([0]).collect();
+        assert!(
+            unsafe { GetCompressedFileSizeW(wide.as_ptr(), std::ptr::null_mut()) }
+                < data.len() as u32
+        );
+        plan.upgrade = true;
+        let user = plan.dir.join("user.txt");
+        fs::write(&user, "personal")?;
+        assert!(execute(&plan, true).unwrap_err().is::<Cancelled>());
+        assert_eq!(fs::read(&app)?, data);
+        assert!(execute(&plan, false)?);
+        assert_eq!(fs::read(&app)?, data);
+        assert_eq!(fs::read(user)?, b"personal");
         Ok(())
     }
 

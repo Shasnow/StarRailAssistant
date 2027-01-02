@@ -310,3 +310,81 @@ msgstr "Install .NET 10 x64 online (requires admin rights)"
 
 msgid "正在下载并安装 .NET 10 x64"
 msgstr "Downloading and installing .NET 10 x64"
+
+msgid "为 SRA 启用 Windows LZX 压缩以节省磁盘空间（实验性）"
+msgstr "Save disk space with Windows LZX (experimental)"
+
+msgid "你的系统不支持 LZX"
+msgstr "Your system does not support LZX"
+
+msgid "你的磁盘格式不支持 LZX（需要 NTFS）"
+msgstr "Your drive format does not support LZX (NTFS required)"
+
+msgid "无法检测 LZX 支持，请检查安装目录"
+msgstr "Cannot check LZX support. Check the installation folder."
+
+msgid "正在使用 LZX 压缩文件"
+msgstr "Compressing files with LZX"
+
+msgid "稍后可在 Windows「已安装的应用」中选择 StarRailAssistant →「修改」来管理 LZX。"
+msgstr "To manage LZX later, select StarRailAssistant → Modify in Windows Installed apps."
+
+msgid "便携版可在程序目录运行 compact /U /EXE /S 关闭 LZX。"
+msgstr "For portable copies, run compact /U /EXE /S in the app folder to disable LZX."
+
+msgid "什么是 LZX？"
+msgstr "What is LZX?"
+
+msgid "Windows 会压缩磁盘上的 SRA 文件，读取时自动解压。此功能需要 NTFS，可节省磁盘空间，但不会直接减少运行时的内存占用。"
+msgstr "Windows compresses SRA files on disk and decompresses them as needed. LZX requires NTFS. It saves disk space without directly reducing RAM usage."
+
+msgid "实测节省约 270 MiB（58%）"
+msgstr "About 270 MiB saved in testing (58%)"
+
+msgid "测试配置"
+msgstr "Test setup"
+
+msgid "程序文件占用"
+msgstr "Program files on disk"
+
+msgid "后端首次启动至首次识别"
+msgstr "Backend startup to first OCR"
+
+msgid "每轮识别耗时（中位数）"
+msgstr "Recognition per round (median)"
+
+msgid "未压缩"
+msgstr "Uncompressed"
+
+msgid "启用 LZX"
+msgstr "With LZX"
+
+msgid "首次运行多用约 0.63 秒。6 组交替测试中，重复识别未见持续降速。两组识别结果一致，耗时差异不代表 LZX 能提速。"
+msgstr "The first run took about 0.63 s longer. Six paired runs showed no sustained slowdown. Recognition results matched. The timing difference does not establish a speedup."
+
+msgid "离线回放 1920 × 1080 截图，每轮匹配 24 次模板、执行 2 次局部和 1 次全屏文字识别。未计入游戏等待时间，实际表现因设备而异。"
+msgstr "Offline replay at 1920 × 1080 with 24 template matches, two region OCR scans and one full-screen OCR scan per round. Game wait times were excluded. Results vary by device."
+
+msgid "关闭"
+msgstr "Close"
+
+msgid "首次运行统计后端启动、OCR 初始化和首次文字识别的合计耗时。"
+msgstr "The first run sums backend startup, OCR initialization and the first recognition pass."
+
+msgid "5.45 秒"
+msgstr "5.45 s"
+
+msgid "6.08 秒"
+msgstr "6.08 s"
+
+msgid "5.51 秒"
+msgstr "5.51 s"
+
+msgid "5.18 秒"
+msgstr "5.18 s"
+
+msgid "465.16 MiB"
+msgstr "465.16 MiB"
+
+msgid "195.16 MiB"
+msgstr "195.16 MiB"

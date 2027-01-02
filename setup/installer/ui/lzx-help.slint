@@ -1,0 +1,103 @@
+import { Button, CheckBox, ScrollView } from "std-widgets.slint";
+import { Theme, Label, Panel, Glyph, Icons } from "elvara-ui/elvara.slint";
+
+export component LzxOption inherits HorizontalLayout {
+    in property <bool> available;
+    in property <string> caption;
+    in-out property <bool> checked;
+    callback explain();
+    spacing: 12px;
+    CheckBox { enabled: root.available; checked <=> root.checked; text: root.caption; cross-axis-self-alignment: center; }
+    Rectangle {
+        width: link.preferred-width + 8px;
+        height: 24px;
+        cross-axis-self-alignment: center;
+        accessible-role: button;
+        accessible-label: link.text;
+        accessible-action-default => { root.explain(); }
+        border-width: focus.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+        border-radius: 3px;
+        link := Label {
+            text: @tr("什么是 LZX？");
+            font-size: 12px;
+            color: Theme.accent;
+            horizontal-alignment: center;
+        }
+        Rectangle {
+            x: 4px; y: parent.height - 3px;
+            width: link.preferred-width; height: area.has-hover ? 2px : 1px;
+            background: Theme.accent;
+        }
+        focus := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " { root.explain(); return accept; }
+                return reject;
+            }
+        }
+        area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { focus.focus(); root.explain(); }
+        }
+    }
+    Rectangle { horizontal-stretch: 1; }
+}
+
+component ResultRow inherits HorizontalLayout {
+    in property <string> metric;
+    in property <string> before;
+    in property <string> after;
+    spacing: 10px;
+    Label { text: root.metric; wrap: word-wrap; }
+    Label { text: root.before; width: 118px; horizontal-alignment: right; }
+    Label { text: root.after; width: 112px; horizontal-alignment: right; font-weight: 600; }
+}
+
+export component LzxHelp inherits Window {
+    title: @tr("什么是 LZX？");
+    icon: @image-url("../../SRAicon.ico");
+    preferred-width: 630px;
+    preferred-height: 610px;
+    min-width: 540px;
+    min-height: 390px;
+    background: Theme.dark ? #202225 : #f3f6fa;
+    callback dismiss();
+    VerticalLayout {
+        padding: 22px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 10px;
+            Glyph { source: Icons.disk; colorize: Theme.accent; cross-axis-self-alignment: center; }
+            Label { text: root.title; font-size: 23px; font-weight: 700; }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            VerticalLayout {
+                spacing: 12px;
+                padding-right: 10px;
+                Label { text: @tr("Windows 会压缩磁盘上的 SRA 文件，读取时自动解压。此功能需要 NTFS，可节省磁盘空间，但不会直接减少运行时的内存占用。"); wrap: word-wrap; }
+                Panel {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Label { text: @tr("实测节省约 270 MiB（58%）"); color: Theme.accent; font-size: 18px; font-weight: 600; wrap: word-wrap; }
+                        ResultRow { before: @tr("未压缩"); after: @tr("启用 LZX"); }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        ResultRow { metric: @tr("程序文件占用"); before: @tr("465.16 MiB"); after: @tr("195.16 MiB"); }
+                        ResultRow { metric: @tr("后端首次启动至首次识别"); before: @tr("5.45 秒"); after: @tr("6.08 秒"); }
+                        ResultRow { metric: @tr("每轮识别耗时（中位数）"); before: @tr("5.51 秒"); after: @tr("5.18 秒"); }
+                    }
+                }
+                Label { text: @tr("首次运行多用约 0.63 秒。6 组交替测试中，重复识别未见持续降速。两组识别结果一致，耗时差异不代表 LZX 能提速。"); wrap: word-wrap; }
+                Label { text: @tr("测试配置") + "  ·  SRA v2.29.0"; font-weight: 600; }
+                Label { text: "Windows 11 (26300)  ·  Intel Core Ultra 7 251HX  ·  16 GB  ·  NTFS"; wrap: word-wrap; color: Theme.muted; }
+                Label { text: @tr("首次运行统计后端启动、OCR 初始化和首次文字识别的合计耗时。") + " " + @tr("离线回放 1920 × 1080 截图，每轮匹配 24 次模板、执行 2 次局部和 1 次全屏文字识别。未计入游戏等待时间，实际表现因设备而异。"); wrap: word-wrap; color: Theme.muted; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button { primary: true; min-width: 90px; text: @tr("关闭"); clicked => { root.dismiss(); } }
+        }
+    }
+}

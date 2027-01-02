@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+libloading = "0.8.9"
 anyhow = "1.0.106"
 # 为 Slint 的图片解码器启用原安装向导使用的两种格式。
 image = { version = "0.25", default-features = false, features = ["bmp", "ico"] }
