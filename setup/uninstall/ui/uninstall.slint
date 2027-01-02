@@ -1,0 +1,150 @@
+import { Button, CheckBox, ComboBox } from "std-widgets.slint";
+import { Panel, Label, Glyph, Icons, ProgressTrack, Theme } from "../../installer/ui/elvara-ui/elvara.slint";
+
+export component Uninstall inherits Window {
+    icon: @image-url("../../SRAicon.ico");
+    title: "StarRailAssistant · " + tr("卸载", "Uninstall", "Удаление");
+    preferred-width: 650px;
+    preferred-height: 480px;
+    min-width: 610px;
+    min-height: 460px;
+    background: Theme.dark ? #202225 : #f3f6fa;
+    callback exit();
+    callback control(int) -> bool;
+    callback begin(bool);
+    in property <string> directory;
+    in property <string> profile;
+    in property <string> error;
+    private property <bool> cancelling;
+    in-out property <int> language;
+    pure function tr(zh: string, en: string, ru: string) -> string {
+        return language == 0 ? zh : language == 1 ? en : ru;
+    }
+
+    in-out property <bool> remove-data;
+    in-out property <int> page;
+    in property <int> progress;
+    private property <bool> paused;
+    private property <[string]> steps: [
+        tr("检查正在运行的程序", "Check running apps", "Проверка запущенных программ"),
+        tr("移除程序文件", "Remove program files", "Удаление файлов программы"),
+        tr("移除快捷方式、安装记录和 PATH 项", "Remove shortcuts, registration and PATH entry", "Удаление ярлыков, записей установки и пути из PATH"),
+        remove-data ? tr("清理个人配置和缓存", "Remove settings and cache", "Удаление настроек и кеша")
+                    : tr("保留个人配置和缓存", "Keep settings and cache", "Сохранение настроек и кеша")
+    ];
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        HorizontalLayout {
+            height: 44px;
+            spacing: 12px;
+            Image { source: root.icon; width: 44px; image-fit: contain; }
+            Label { text: "StarRailAssistant"; font-size: 19px; font-weight: 700; }
+            Label { text: root.tr("卸载向导", "Uninstall", "Удаление"); color: Theme.accent; horizontal-alignment: right; }
+        }
+        Panel {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Label {
+                    font-size: 23px;
+                    font-weight: 700;
+                    wrap: word-wrap;
+                        text: root.cancelling && root.page == 2 ? root.tr("正在恢复文件", "Restoring files", "Восстановление файлов") :
+                        root.page == 0 ? root.tr("卸载选项", "Uninstall options", "Параметры удаления") :
+                        root.page == 1 ? (root.remove-data ? root.tr("同时清理个人数据？", "Remove personal data too?", "Удалить личные данные?") : root.tr("确认卸载 StarRailAssistant？","Uninstall StarRailAssistant?","Удалить StarRailAssistant?")) :
+                        root.page == 2 ? (root.paused ? root.tr("卸载已暂停", "Paused", "Приостановлено") :
+                        root.tr("正在卸载", "Uninstalling", "Удаление")) :
+                        root.page == 4 ? root.tr("卸载已取消", "Uninstall canceled", "Удаление отменено") : root.page == 5 ? root.tr("卸载失败", "Uninstall failed", "Ошибка удаления") : root.tr("卸载完成", "Uninstall complete", "Удаление завершено");
+                }
+                if root.page == 0: VerticalLayout {
+                    spacing: 12px;
+                    for item[i] in [Icons.apps, Icons.monitor, Icons.terminal]: HorizontalLayout {
+                        height: 26px;
+                        spacing: 12px;
+                        Glyph { source: item; colorize: Theme.accent; }
+                        Label { text: root.steps[i + 1]; }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    CheckBox {
+                        text: root.tr("同时清理个人配置和缓存", "Also remove settings and cache", "Также удалить настройки и кеш");
+                        checked <=> root.remove-data;
+                    }
+                    Label {
+                        wrap: word-wrap;
+                        color: root.remove-data ? Theme.danger : Theme.muted;
+                        text: root.remove-data ? root.tr("清理后将无法恢复任务配置。", "Removed task settings cannot be recovered.", "Удалённые настройки задач нельзя восстановить.") :
+                            root.tr("保留配置后，重新安装时可以继续使用。", "Keep your settings for the next installation.", "Настройки сохранятся для повторной установки.");
+                    }
+                }
+                if root.page == 1: VerticalLayout {
+                    spacing: 16px;
+                    Label { text: root.profile; wrap: char-wrap; color: Theme.accent; }
+                    Label {
+                        text: !root.remove-data ? root.tr("将保留此目录中的配置和缓存。","Settings and cache in this folder will be kept.","Настройки и кеш будут сохранены.") : root.tr("将删除此账户的任务配置、应用设置和缓存。便携版也可能使用这些数据。", "This removes settings, task profiles and cache for this account. Portable copies may share these files.", "Будут удалены настройки, профили задач и кеш этой учётной записи. Они могут использоваться переносной версией.");
+                        wrap: word-wrap;
+                    }
+                }
+                if root.page == 2: VerticalLayout {
+                    spacing: 9px;
+                    ProgressTrack { value: root.progress / 100; }
+                    Label { text: "\{root.progress}%"; color: Theme.accent; horizontal-alignment: right; }
+                    for step[i] in root.steps: Label {
+                        property <int> active: root.progress < 20 ? 0 : root.progress < 75 ? 1 : root.progress < 90 ? 2 : 3;
+                        text: (self.active > i ? "✓  " : "   ") + step;
+                        color: self.active > i ? Theme.good : self.active == i ? Theme.accent : Theme.muted;
+                    }
+                }
+                if root.page == 5: Label { text: root.error; color: Theme.danger; wrap: char-wrap; overflow: elide; }
+                if root.page == 3: VerticalLayout {
+                    alignment: center;
+                    spacing: 16px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Glyph { source: Icons.check; width: 54px; height: 54px; colorize: Theme.good; }
+                    }
+                    Label { text: root.remove-data ? root.tr("配置和缓存已清理。","Settings and cache removed.","Настройки и кеш удалены.") : root.tr("已保留个人配置和缓存。","Settings and cache kept.","Настройки и кеш сохранены."); horizontal-alignment: center; }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+        Label {
+            text: root.directory;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            height: 36px;
+            spacing: 10px;
+            Button {
+                min-width: 80px; enabled: root.page != 2 || (!root.cancelling && root.progress < 75);
+                text: root.page >= 3 ? root.tr("关闭", "Close", "Закрыть") : root.tr("取消", "Cancel", "Отмена");
+                clicked => { if root.page == 2 { root.cancelling = root.control(2); root.paused = false; } else { root.exit(); } }
+            }
+            ComboBox {
+                width: 124px;
+                model: ["简体中文", "English", "Русский"];
+                current-index <=> root.language;
+                changed accessible-expanded => {
+                    if !self.accessible-expanded && self.has-focus { self.clear-focus(); }
+                }
+            }
+            Rectangle {}
+            if root.page == 1: Button { text: root.tr("返回", "Back", "Назад"); clicked => { root.page = 0; } }
+            if root.page < 3: Button {
+                primary: true;
+                min-width: 118px;
+                enabled: !root.cancelling && root.progress < 75;
+                text: root.page == 2 ? (root.paused ? root.tr("继续", "Resume", "Продолжить") : root.tr("暂停", "Pause", "Пауза")) :
+                    root.page == 0 ? root.tr("下一步", "Next", "Далее") : root.tr("确认卸载", "Uninstall", "Удалить");
+                clicked => {
+                    if root.page == 2 {
+                        if root.control(root.paused ? 0 : 1) { root.paused = !root.paused; }
+                    } else if root.page == 0 { root.page = 1; }
+                    else { root.page = 2; root.begin(root.remove-data); }
+                }
+            }
+        }
+    }
+}
