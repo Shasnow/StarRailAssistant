@@ -1,4 +1,4 @@
-"""将发布 ZIP 与卸载器重打为单个 LZMA2 固实流，供安装器顺序解压。"""
+"""将发布 ZIP 与卸载器打包为单个 BCJ + LZMA2 固实流，供安装器顺序解压。"""
 import json
 import lzma
 import shutil
@@ -17,7 +17,11 @@ def pack(archive: Path, uninstall: Path, target: Path) -> None:
         index = [(i.filename, i.file_size) for i in items]
         index.append(("SRA-uninstall.exe", uninstall.stat().st_size))
         header = json.dumps(index, separators=(",", ":")).encode()
-        with lzma.open(target, "xb", preset=9) as stream:
+        filters = [
+            {"id": lzma.FILTER_X86},
+            {"id": lzma.FILTER_LZMA2, "preset": 9},
+        ]
+        with lzma.open(target, "xb", filters=filters) as stream:
             stream.write(len(header).to_bytes(4, "little"))
             stream.write(header)
             for item in items:
