@@ -1,0 +1,312 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+
+msgid "欢迎"
+msgstr "Добро пожаловать"
+
+msgid "许可协议"
+msgstr "Лицензионное соглашение"
+
+msgid "安装选项"
+msgstr "Параметры установки"
+
+msgid "确认安装"
+msgstr "Подтверждение"
+
+msgid "安装进度"
+msgstr "Ход установки"
+
+msgid "完成"
+msgstr "Готово"
+
+msgid "检查系统架构和管理员权限"
+msgstr "Проверка архитектуры системы и прав администратора"
+
+msgid "检查正在运行的 StarRailAssistant 进程"
+msgstr "Поиск запущенных процессов StarRailAssistant"
+
+msgid "检查安装目录："
+msgstr "Проверка папки установки: "
+
+msgid "检查可用磁盘空间"
+msgstr "Проверка свободного места на диске"
+
+msgid "校验安装包完整性"
+msgstr "Проверка целостности пакета"
+
+msgid "解压 Python 运行环境"
+msgstr "Распаковка среды Python"
+
+msgid "解压后端和任务脚本"
+msgstr "Распаковка серверной части и сценариев задач"
+
+msgid "解压扩展和图像资源"
+msgstr "Распаковка расширений и изображений"
+
+msgid "解压桌面程序"
+msgstr "Распаковка приложения"
+
+msgid "核对文件清单"
+msgstr "Проверка списка файлов"
+
+msgid "记录安装位置和版本信息"
+msgstr "Запись пути установки и версии"
+
+msgid "创建开始菜单快捷方式"
+msgstr "Создание ярлыка в меню «Пуск»"
+
+msgid "创建桌面快捷方式"
+msgstr "Создать ярлык на рабочем столе"
+
+msgid "跳过桌面快捷方式"
+msgstr "Пропуск создания ярлыка на рабочем столе"
+
+msgid "将安装目录添加到系统 PATH"
+msgstr "Добавить папку установки в системную переменную PATH"
+
+msgid "保留原有系统 PATH"
+msgstr "Сохранение системной переменной PATH без изменений"
+
+msgid "清理临时文件"
+msgstr "Удаление временных файлов"
+
+
+
+msgid "欢迎使用 StarRailAssistant 安装向导"
+msgstr "Вас приветствует мастер установки StarRailAssistant"
+
+msgid "开始前，请先关闭正在运行的 StarRailAssistant。"
+msgstr "Перед началом закройте StarRailAssistant."
+
+
+msgid "请仔细阅读下面的协议。只有你在阅读并同意协议后，安装程序才能继续。"
+msgstr "Внимательно прочитайте соглашение. Чтобы продолжить, примите его условия."
+
+msgid "我已阅读并同意许可协议"
+msgstr "Я прочитал и принимаю условия соглашения"
+
+msgid "安装目录"
+msgstr "Папка установки"
+
+msgid "请输入安装目录"
+msgstr "Укажите путь установки"
+
+msgid "附加任务"
+msgstr "Дополнительные задачи"
+
+msgid "默认在开始菜单中创建 StarRailAssistant 快捷方式。"
+msgstr "По умолчанию в меню «Пуск» будет создан ярлык StarRailAssistant."
+
+msgid "请核对以下安装设置"
+msgstr "Проверьте параметры установки"
+
+msgid "开始菜单"
+msgstr "Меню «Пуск»"
+
+msgid "创建快捷方式"
+msgstr "Создать ярлык"
+
+msgid "桌面快捷方式"
+msgstr "Ярлык на рабочем столе"
+
+msgid "创建"
+msgstr "Создать"
+
+msgid "不创建"
+msgstr "Не создавать"
+
+msgid "系统 PATH"
+msgstr "Системная PATH"
+
+msgid "添加安装目录"
+msgstr "Добавить папку установки"
+
+msgid "保持不变"
+msgstr "Не изменять"
+
+
+
+
+msgid "未实际安装或启动任何程序。"
+msgstr "Программы не устанавливались и не запускались."
+
+msgid "安装完成后启动 StarRailAssistant"
+msgstr "Запустить StarRailAssistant после установки"
+
+msgid "取消"
+msgstr "Отмена"
+
+msgid "上一步"
+msgstr "Назад"
+
+msgid "开始"
+msgstr "Начать"
+
+
+msgid "下一步"
+msgstr "Далее"
+
+msgid "安装已暂停"
+msgstr "Установка приостановлена"
+
+
+msgid "确定要取消安装吗？已完成的步骤将被撤销。"
+msgstr "Отменить установку? Выполненные действия будут отменены."
+
+msgid "取消安装"
+msgstr "Отменить установку"
+
+msgid "继续安装"
+msgstr "Продолжить установку"
+
+msgid "待撤销的步骤（模拟）"
+msgstr "Осталось отменить (имитация)"
+
+msgid "安装已取消"
+msgstr "Установка отменена"
+
+
+msgid "升级 StarRailAssistant"
+msgstr "Обновление StarRailAssistant"
+
+
+msgid "确认升级"
+msgstr "Подтверждение обновления"
+
+msgid "升级进度"
+msgstr "Ход обновления"
+
+msgid "校验升级包完整性"
+msgstr "Проверка пакета обновления"
+
+msgid "备份原版本文件"
+msgstr "Резервное копирование файлов"
+
+msgid "更新版本记录"
+msgstr "Обновление сведений о версии"
+
+msgid "保留现有快捷方式"
+msgstr "Сохранение ярлыков"
+
+
+msgid "升级已暂停"
+msgstr "Обновление приостановлено"
+
+
+
+msgid "确定要取消升级并恢复原版本吗？"
+msgstr "Отменить обновление и восстановить прежнюю версию?"
+
+msgid "取消升级"
+msgstr "Отменить обновление"
+
+msgid "继续升级"
+msgstr "Продолжить обновление"
+
+
+msgid "升级已取消"
+msgstr "Обновление отменено"
+
+
+msgid "原版本和用户配置均未更改。"
+msgstr "Прежняя версия и настройки не изменены."
+
+msgid "升级完成后启动 StarRailAssistant"
+msgstr "Запустить StarRailAssistant после обновления"
+
+
+msgid "保留用户配置"
+msgstr "Сохранение настроек"
+
+msgid "当前版本"
+msgstr "Текущая версия"
+
+msgid "目标版本"
+msgstr "Новая версия"
+
+msgid "未知"
+msgstr "Неизвестно"
+
+msgid "将在原目录升级，保留用户配置、快捷方式和 PATH 设置。"
+msgstr "Обновление в текущей папке сохранит настройки, ярлыки и PATH."
+
+msgid "更新命令行启动器"
+msgstr "Обновление консольного запуска"
+
+msgid "跳过注册表写入"
+msgstr "Пропуск записи в реестр"
+
+msgid "便携版"
+msgstr "Переносная версия"
+
+msgid "安装版"
+msgstr "Установленная версия"
+
+msgid "升级对象"
+msgstr "Объект обновления"
+
+msgid "仅更新当前目录的便携版，不写入注册表，不修改安装版。"
+msgstr "Обновится только переносная версия в этой папке. Реестр и установленная версия не изменятся."
+
+msgid "StarRailAssistant 升级向导"
+msgstr "Обновление StarRailAssistant"
+
+msgid "StarRailAssistant 安装向导"
+msgstr "Установка StarRailAssistant"
+
+msgid "步骤"
+msgstr "Шаг"
+
+msgid "升级将替换程序文件，请先备份重要数据。"
+msgstr "Перед заменой файлов сохраните важные данные."
+
+msgid "安装需要管理员权限。"
+msgstr "Для установки нужны права администратора."
+
+msgid "正在恢复原版本"
+msgstr "Восстановление предыдущей версии"
+
+msgid "正在撤销安装"
+msgstr "Отмена установки"
+
+msgid "升级完成"
+msgstr "Обновление завершено"
+
+msgid "安装完成"
+msgstr "Установка завершена"
+
+msgid "正在升级 StarRailAssistant"
+msgstr "Обновление StarRailAssistant"
+
+msgid "正在安装 StarRailAssistant"
+msgstr "Установка StarRailAssistant"
+
+msgid "升级日志"
+msgstr "Журнал обновления"
+
+msgid "安装日志"
+msgstr "Журнал установки"
+
+msgid "升级"
+msgstr "Обновить"
+
+msgid "安装"
+msgstr "Установить"
+
+msgid "操作失败"
+msgstr "Ошибка"
+
+msgid "正在解压"
+msgstr "Распаковка файлов"
+
+msgid ".NET 10 x64 已安装"
+msgstr ".NET 10 x64 уже установлен"
+
+msgid "在线安装 .NET 10 x64（需要管理员权限）"
+msgstr "Установить .NET 10 x64 из сети (права администратора)"
+
+msgid "正在下载并安装 .NET 10 x64"
+msgstr "Загрузка и установка .NET 10 x64"

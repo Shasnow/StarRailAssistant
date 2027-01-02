@@ -1,0 +1,312 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+
+msgid "欢迎"
+msgstr "Welcome"
+
+msgid "许可协议"
+msgstr "License agreement"
+
+msgid "安装选项"
+msgstr "Installation options"
+
+msgid "确认安装"
+msgstr "Ready to install"
+
+msgid "安装进度"
+msgstr "Installation progress"
+
+msgid "完成"
+msgstr "Finish"
+
+msgid "检查系统架构和管理员权限"
+msgstr "Check system architecture and administrator rights"
+
+msgid "检查正在运行的 StarRailAssistant 进程"
+msgstr "Check for running StarRailAssistant processes"
+
+msgid "检查安装目录："
+msgstr "Check installation folder: "
+
+msgid "检查可用磁盘空间"
+msgstr "Check available disk space"
+
+msgid "校验安装包完整性"
+msgstr "Verify package integrity"
+
+msgid "解压 Python 运行环境"
+msgstr "Extract the Python runtime"
+
+msgid "解压后端和任务脚本"
+msgstr "Extract the backend and task scripts"
+
+msgid "解压扩展和图像资源"
+msgstr "Extract extensions and images"
+
+msgid "解压桌面程序"
+msgstr "Extract the desktop app"
+
+msgid "核对文件清单"
+msgstr "Verify the file manifest"
+
+msgid "记录安装位置和版本信息"
+msgstr "Record installation path and version"
+
+msgid "创建开始菜单快捷方式"
+msgstr "Create a Start menu shortcut"
+
+msgid "创建桌面快捷方式"
+msgstr "Create a desktop shortcut"
+
+msgid "跳过桌面快捷方式"
+msgstr "Skip desktop shortcut"
+
+msgid "将安装目录添加到系统 PATH"
+msgstr "Add the installation folder to the system PATH"
+
+msgid "保留原有系统 PATH"
+msgstr "Keep the system PATH unchanged"
+
+msgid "清理临时文件"
+msgstr "Clean up temporary files"
+
+
+
+msgid "欢迎使用 StarRailAssistant 安装向导"
+msgstr "Welcome to StarRailAssistant Setup"
+
+msgid "开始前，请先关闭正在运行的 StarRailAssistant。"
+msgstr "Close StarRailAssistant before you begin."
+
+
+msgid "请仔细阅读下面的协议。只有你在阅读并同意协议后，安装程序才能继续。"
+msgstr "Read the agreement below carefully. You must accept it to continue."
+
+msgid "我已阅读并同意许可协议"
+msgstr "I have read and accept the license agreement"
+
+msgid "安装目录"
+msgstr "Installation folder"
+
+msgid "请输入安装目录"
+msgstr "Enter the installation path"
+
+msgid "附加任务"
+msgstr "Additional tasks"
+
+msgid "默认在开始菜单中创建 StarRailAssistant 快捷方式。"
+msgstr "Setup creates a StarRailAssistant shortcut in the Start menu by default."
+
+msgid "请核对以下安装设置"
+msgstr "Review your installation settings"
+
+msgid "开始菜单"
+msgstr "Start menu"
+
+msgid "创建快捷方式"
+msgstr "Create a shortcut"
+
+msgid "桌面快捷方式"
+msgstr "Desktop shortcut"
+
+msgid "创建"
+msgstr "Create"
+
+msgid "不创建"
+msgstr "Skip"
+
+msgid "系统 PATH"
+msgstr "System PATH"
+
+msgid "添加安装目录"
+msgstr "Add installation folder"
+
+msgid "保持不变"
+msgstr "Leave unchanged"
+
+
+
+
+msgid "未实际安装或启动任何程序。"
+msgstr "No programs were installed or launched."
+
+msgid "安装完成后启动 StarRailAssistant"
+msgstr "Launch StarRailAssistant after installation"
+
+msgid "取消"
+msgstr "Cancel"
+
+msgid "上一步"
+msgstr "Back"
+
+msgid "开始"
+msgstr "Start"
+
+
+msgid "下一步"
+msgstr "Next"
+
+msgid "安装已暂停"
+msgstr "Installation paused"
+
+
+msgid "确定要取消安装吗？已完成的步骤将被撤销。"
+msgstr "Cancel installation? Completed steps will be undone."
+
+msgid "取消安装"
+msgstr "Cancel installation"
+
+msgid "继续安装"
+msgstr "Resume installation"
+
+msgid "待撤销的步骤（模拟）"
+msgstr "Steps remaining to undo (simulation)"
+
+msgid "安装已取消"
+msgstr "Installation canceled"
+
+
+msgid "升级 StarRailAssistant"
+msgstr "Upgrade StarRailAssistant"
+
+
+msgid "确认升级"
+msgstr "Confirm upgrade"
+
+msgid "升级进度"
+msgstr "Upgrade progress"
+
+msgid "校验升级包完整性"
+msgstr "Verify upgrade package"
+
+msgid "备份原版本文件"
+msgstr "Back up existing files"
+
+msgid "更新版本记录"
+msgstr "Update version details"
+
+msgid "保留现有快捷方式"
+msgstr "Keep existing shortcuts"
+
+
+msgid "升级已暂停"
+msgstr "Upgrade paused"
+
+
+
+msgid "确定要取消升级并恢复原版本吗？"
+msgstr "Cancel the upgrade and restore the previous version?"
+
+msgid "取消升级"
+msgstr "Cancel upgrade"
+
+msgid "继续升级"
+msgstr "Resume upgrade"
+
+
+msgid "升级已取消"
+msgstr "Upgrade canceled"
+
+
+msgid "原版本和用户配置均未更改。"
+msgstr "Your original version and settings are unchanged."
+
+msgid "升级完成后启动 StarRailAssistant"
+msgstr "Launch StarRailAssistant after upgrading"
+
+
+msgid "保留用户配置"
+msgstr "Keep user settings"
+
+msgid "当前版本"
+msgstr "Current version"
+
+msgid "目标版本"
+msgstr "Target version"
+
+msgid "未知"
+msgstr "Unknown"
+
+msgid "将在原目录升级，保留用户配置、快捷方式和 PATH 设置。"
+msgstr "Upgrade in place and keep your settings, shortcuts and PATH."
+
+msgid "更新命令行启动器"
+msgstr "Update the command-line launcher"
+
+msgid "跳过注册表写入"
+msgstr "Skip registry changes"
+
+msgid "便携版"
+msgstr "Portable"
+
+msgid "安装版"
+msgstr "Installed"
+
+msgid "升级对象"
+msgstr "Upgrade target"
+
+msgid "仅更新当前目录的便携版，不写入注册表，不修改安装版。"
+msgstr "Only the portable copy in this folder will be updated. The registry and installed copy will stay unchanged."
+
+msgid "StarRailAssistant 升级向导"
+msgstr "StarRailAssistant Upgrade"
+
+msgid "StarRailAssistant 安装向导"
+msgstr "StarRailAssistant Setup"
+
+msgid "步骤"
+msgstr "Step"
+
+msgid "升级将替换程序文件，请先备份重要数据。"
+msgstr "Setup will replace program files. Back up important data first."
+
+msgid "安装需要管理员权限。"
+msgstr "Administrator rights are required."
+
+msgid "正在恢复原版本"
+msgstr "Restoring previous version"
+
+msgid "正在撤销安装"
+msgstr "Rolling back installation"
+
+msgid "升级完成"
+msgstr "Upgrade complete"
+
+msgid "安装完成"
+msgstr "Installation complete"
+
+msgid "正在升级 StarRailAssistant"
+msgstr "Upgrading StarRailAssistant"
+
+msgid "正在安装 StarRailAssistant"
+msgstr "Installing StarRailAssistant"
+
+msgid "升级日志"
+msgstr "Upgrade log"
+
+msgid "安装日志"
+msgstr "Installation log"
+
+msgid "升级"
+msgstr "Upgrade"
+
+msgid "安装"
+msgstr "Install"
+
+msgid "操作失败"
+msgstr "Operation failed"
+
+msgid "正在解压"
+msgstr "Extracting files"
+
+msgid ".NET 10 x64 已安装"
+msgstr ".NET 10 x64 is installed"
+
+msgid "在线安装 .NET 10 x64（需要管理员权限）"
+msgstr "Install .NET 10 x64 online (requires admin rights)"
+
+msgid "正在下载并安装 .NET 10 x64"
+msgstr "Downloading and installing .NET 10 x64"
