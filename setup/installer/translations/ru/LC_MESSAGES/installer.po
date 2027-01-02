@@ -325,3 +325,9 @@ msgstr "Не удалось проверить LZX. Проверьте папк�
 
 msgid "正在使用 LZX 压缩文件"
 msgstr "Сжатие файлов с помощью LZX"
+
+msgid "稍后可在 Windows「已安装的应用」中选择 StarRailAssistant →「修改」来管理 LZX。"
+msgstr "Для управления LZX выберите StarRailAssistant → «Изменить» в списке установленных приложений Windows."
+
+msgid "便携版可在程序目录运行 compact /U /EXE /S 关闭 LZX。"
+msgstr "Для переносной версии выполните compact /U /EXE /S в папке программы, чтобы отключить LZX."

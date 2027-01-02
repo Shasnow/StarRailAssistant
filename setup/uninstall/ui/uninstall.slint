@@ -1,14 +1,22 @@
 import { Button, CheckBox, ComboBox } from "std-widgets.slint";
 import { Panel, Label, Glyph, Icons, ProgressTrack, Theme } from "../../installer/ui/elvara-ui/elvara.slint";
 
+export enum LzxStatus { unknown, ready, system, disk }
+
 export component Uninstall inherits Window {
     icon: @image-url("../../SRAicon.ico");
-    title: "StarRailAssistant · " + tr("卸载", "Uninstall", "Удаление");
+    title: "StarRailAssistant · " + tr("维护", "Maintenance", "Обслуживание");
     preferred-width: 650px;
     preferred-height: 480px;
     min-width: 610px;
     min-height: 460px;
     background: Theme.dark ? #202225 : #f3f6fa;
+    callback storage(int);
+    in property <bool> busy;
+    in property <bool> scanned;
+    in property <int> compressed;
+    in property <int> files;
+    in property <string> saved;
     callback exit();
     callback control(int) -> bool;
     callback begin(bool);
@@ -40,7 +48,7 @@ export component Uninstall inherits Window {
             spacing: 12px;
             Image { source: root.icon; width: 44px; image-fit: contain; }
             Label { text: "StarRailAssistant"; font-size: 19px; font-weight: 700; }
-            Label { text: root.tr("卸载向导", "Uninstall", "Удаление"); color: Theme.accent; horizontal-alignment: right; }
+            Label { text: root.page >= 6 ? root.tr("维护向导", "Maintenance", "Обслуживание") : root.tr("卸载向导", "Uninstall", "Удаление"); color: Theme.accent; horizontal-alignment: right; }
         }
         Panel {
             vertical-stretch: 1;
@@ -51,12 +59,46 @@ export component Uninstall inherits Window {
                     font-size: 23px;
                     font-weight: 700;
                     wrap: word-wrap;
-                        text: root.cancelling && root.page == 2 ? root.tr("正在恢复文件", "Restoring files", "Восстановление файлов") :
+                        text: root.page == 6 ? root.tr("选择维护操作", "Choose an action", "Выберите действие") :
+                        root.page == 7 ? root.tr("修复 · LZX 存储管理（实验性）", "Repair · LZX storage (experimental)", "Исправление · LZX (экспериментально)") :
+                        root.cancelling && root.page == 2 ? root.tr("正在恢复文件", "Restoring files", "Восстановление файлов") :
                         root.page == 0 ? root.tr("卸载选项", "Uninstall options", "Параметры удаления") :
                         root.page == 1 ? (root.remove-data ? root.tr("同时清理个人数据？", "Remove personal data too?", "Удалить личные данные?") : root.tr("确认卸载 StarRailAssistant？","Uninstall StarRailAssistant?","Удалить StarRailAssistant?")) :
                         root.page == 2 ? (root.paused ? root.tr("卸载已暂停", "Paused", "Приостановлено") :
                         root.tr("正在卸载", "Uninstalling", "Удаление")) :
                         root.page == 4 ? root.tr("卸载已取消", "Uninstall canceled", "Удаление отменено") : root.page == 5 ? root.tr("卸载失败", "Uninstall failed", "Ошибка удаления") : root.tr("卸载完成", "Uninstall complete", "Удаление завершено");
+                }
+                if root.page == 6: VerticalLayout {
+                    spacing: 12px;
+                    Button {
+                        primary: true;
+                        text: root.tr("修复", "Repair", "Исправить");
+                        clicked => { root.page = 7; root.storage(0); }
+                    }
+                    Label { text: root.tr("查看节省的空间，开启或关闭 LZX 压缩。", "View space savings and enable or disable LZX.", "Проверить экономию места, включить или отключить LZX."); wrap: word-wrap; }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    Button {
+                        text: root.tr("卸载", "Uninstall", "Удалить");
+                        clicked => { root.page = 0; }
+                    }
+                    Label { text: root.tr("移除程序，可选择保留个人配置和缓存。", "Remove the app and choose whether to keep your settings and cache.", "Удалить программу с возможностью сохранить настройки и кеш."); wrap: word-wrap; }
+                }
+                if root.page == 7: VerticalLayout {
+                    spacing: 12px;
+                    if root.busy: ProgressTrack { value: root.progress / 100; }
+                    if root.busy: Label { text: root.tr("正在处理程序文件", "Processing application files", "Обработка файлов") + "  \{root.progress}%"; }
+                    if root.scanned: Label {
+                        text: (root.compressed > 0 ? root.tr("LZX 已启用", "LZX active", "LZX включено") : root.tr("LZX 未启用", "LZX inactive", "LZX выключено")) + "  ·  " + root.tr("已压缩文件", "Compressed files", "Сжато файлов") + "  \{root.compressed} / \{root.files}";
+                    }
+                    if root.scanned: Label { text: root.tr("已节省空间", "Space saved", "Сэкономлено") + "   " + root.saved; color: Theme.accent; font-size: 20px; font-weight: 600; }
+                    if root.error != "": Label { text: root.error; wrap: char-wrap; color: Theme.danger; max-height: 90px; overflow: elide; }
+                    Label { wrap: word-wrap; color: Theme.muted; text: root.tr("请先关闭 SRA 和相关后台进程。仅处理安装清单中的程序文件，部分文件可能无法进一步压缩。", "Close SRA and its background processes first. Only listed program files are managed. Some files may not compress further.", "Закройте SRA и фоновые процессы. Обрабатываются только файлы программы из списка. Некоторые файлы могут не сжиматься."); }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Button { text: root.tr("刷新", "Refresh", "Обновить"); enabled: !root.busy; clicked => { root.storage(0); } }
+                        Button { text: root.tr("开启 LZX", "Enable LZX", "Включить LZX"); enabled: root.scanned && !root.busy; clicked => { root.storage(1); } }
+                        Button { text: root.tr("关闭 LZX", "Disable LZX", "Отключить LZX"); enabled: root.scanned && root.compressed > 0 && !root.busy; clicked => { root.storage(2); } }
+                    }
                 }
                 if root.page == 0: VerticalLayout {
                     spacing: 12px;
@@ -118,7 +160,7 @@ export component Uninstall inherits Window {
             height: 36px;
             spacing: 10px;
             Button {
-                min-width: 80px; enabled: root.page != 2 || (!root.cancelling && root.progress < 75);
+                min-width: 80px; enabled: !root.busy && (root.page != 2 || (!root.cancelling && root.progress < 75));
                 text: root.page >= 3 ? root.tr("关闭", "Close", "Закрыть") : root.tr("取消", "Cancel", "Отмена");
                 clicked => { if root.page == 2 { root.cancelling = root.control(2); root.paused = false; } else { root.exit(); } }
             }
@@ -131,6 +173,7 @@ export component Uninstall inherits Window {
                 }
             }
             Rectangle {}
+            if root.page == 7 || root.page == 0: Button { text: root.tr("返回", "Back", "Назад"); enabled: !root.busy; clicked => { root.page = 6; } }
             if root.page == 1: Button { text: root.tr("返回", "Back", "Назад"); clicked => { root.page = 0; } }
             if root.page < 3: Button {
                 primary: true;

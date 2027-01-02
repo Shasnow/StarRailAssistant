@@ -76,13 +76,7 @@ impl Staging {
     }
 }
 
-pub fn remove(
-    root: &Path,
-    data: Option<&Path>,
-    state: &AtomicU8,
-    progress: impl Fn(i32),
-    commit: impl FnOnce() -> Result<()>,
-) -> Result<bool> {
+pub fn installed_files(root: &Path) -> Result<Vec<String>> {
     let list = root.join(LIST);
     system::check_dir(root)?;
     ensure!(
@@ -94,6 +88,18 @@ pub fn remove(
         files.iter().any(|s| s.eq_ignore_ascii_case("SRA.exe")),
         "无效安装清单"
     );
+    Ok(files)
+}
+
+pub fn remove(
+    root: &Path,
+    data: Option<&Path>,
+    state: &AtomicU8,
+    progress: impl Fn(i32),
+    commit: impl FnOnce() -> Result<()>,
+) -> Result<bool> {
+    let list = root.join(LIST);
+    let files = installed_files(root)?;
     let mut app = Staging::new(root)?;
     let mut profile = data.filter(|p| p.exists()).map(Staging::new).transpose()?;
     let mut folders = BTreeSet::new();

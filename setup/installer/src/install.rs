@@ -225,6 +225,10 @@ fn compress_staged(
         if i % 64 == 0 {
             notify(Event::Progress(percent, format!("LZX  {}", rel.display())));
         }
+        // 维护程序运行时无法独占自身，安装清单也不属于受管理的程序文件。
+        if rel == Path::new(UNINSTALL) || rel == Path::new(LIST) {
+            continue;
+        }
         if let Err(err) = provider.compress_path(&staging.join(rel)) {
             if failed == 0 {
                 notify(Event::Progress(

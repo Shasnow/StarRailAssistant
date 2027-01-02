@@ -4496,6 +4496,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "image",
+ "libloading",
  "raw-window-handle",
  "serde_json",
  "slint",

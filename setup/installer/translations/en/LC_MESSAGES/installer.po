@@ -325,3 +325,9 @@ msgstr "Cannot check LZX support. Check the installation folder."
 
 msgid "正在使用 LZX 压缩文件"
 msgstr "Compressing files with LZX"
+
+msgid "稍后可在 Windows「已安装的应用」中选择 StarRailAssistant →「修改」来管理 LZX。"
+msgstr "To manage LZX later, select StarRailAssistant → Modify in Windows Installed apps."
+
+msgid "便携版可在程序目录运行 compact /U /EXE /S 关闭 LZX。"
+msgstr "For portable copies, run compact /U /EXE /S in the app folder to disable LZX."

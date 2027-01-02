@@ -57,7 +57,10 @@ fn center_window(window: &slint::Window) {
     }
 }
 
+#[path = "../../installer/src/lzx.rs"]
+mod lzx;
 mod remove;
+mod storage;
 #[path = "../../installer/src/system.rs"]
 mod system;
 use std::sync::{
@@ -152,6 +155,13 @@ fn run(o: cli::Options) -> anyhow::Result<()> {
     }
     let window = Uninstall::new()?;
     window.set_remove_data(o.clear);
+    storage::bind(&window, dir.clone());
+    if o.modify {
+        window.set_page(7);
+        window.invoke_storage(0);
+    } else if !o.uninstall && !o.clear {
+        window.set_page(6);
+    }
     window.set_language(
         o.lang
             .unwrap_or_else(|| language_index(unsafe { GetUserDefaultUILanguage() })),
@@ -176,7 +186,10 @@ fn run(o: cli::Options) -> anyhow::Result<()> {
     });
     let weak = window.as_weak();
     window.window().on_close_requested(move || {
-        if weak.upgrade().is_some_and(|w| w.get_page() == 2) {
+        if weak
+            .upgrade()
+            .is_some_and(|w| w.get_page() == 2 || w.get_busy())
+        {
             slint::CloseRequestResponse::KeepWindowShown
         } else {
             slint::CloseRequestResponse::HideWindow

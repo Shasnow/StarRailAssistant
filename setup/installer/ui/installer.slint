@@ -199,6 +199,7 @@ export component Installer inherits Window {
                 if root.rollback: Label { text: "×"; font-size: 48px; height: 60px; color: Theme.muted; }
             }
             Label { text: root.rollback ? (root.upgrade ? @tr("升级已取消") : @tr("安装已取消")) : (root.upgrade ? @tr("升级完成") : @tr("安装完成")); font-weight: 700; font-size: 22px; horizontal-alignment: center; wrap: word-wrap; }
+            if root.lzx && !root.rollback: Label { text: root.portable ? @tr("便携版可在程序目录运行 compact /U /EXE /S 关闭 LZX。") : @tr("稍后可在 Windows「已安装的应用」中选择 StarRailAssistant →「修改」来管理 LZX。"); wrap: word-wrap; horizontal-alignment: center; color: Theme.muted; }
             if root.rollback: Label { text: (root.upgrade ? @tr("原版本和用户配置均未更改。") : @tr("未实际安装或启动任何程序。")); color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
             if !root.rollback && !root.cli-only && !root.no-launch: HorizontalLayout {
                 alignment: center;

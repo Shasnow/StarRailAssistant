@@ -116,6 +116,10 @@ impl Provider {
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
             .open(path)?;
 
+        self.compress(&file)
+    }
+
+    pub fn compress(&self, file: &File) -> anyhow::Result<()> {
         let info = WOF_FILE_COMPRESSION_INFO_V1 {
             Algorithm: FILE_PROVIDER_COMPRESSION_LZX,
             Flags: 0,
