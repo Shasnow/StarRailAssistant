@@ -1,3 +1,5 @@
+import { LzxOption } from "lzx-help.slint";
+export { LzxHelp } from "lzx-help.slint";
 import { Button, LineEdit, TextEdit, CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Theme, Icons, Label, Panel, RowInfo, Option, ProgressTrack, Glyph } from "elvara-ui/elvara.slint";
 
@@ -22,6 +24,7 @@ export component Installer inherits Window {
     in property <string> license;
     in-out property <int> language;
     callback switch-language(int);
+    callback explain-lzx();
     callback exit();
     callback begin();
     callback pause() -> bool;
@@ -59,7 +62,7 @@ export component Installer inherits Window {
     out property <LzxStatus> lzx-status: root.probe-lzx(root.directory);
     in-out property <bool> lzx: false;
     changed lzx-status => { if root.lzx-status != LzxStatus.ready { root.lzx = false; } }
-    private property <string> lzx-text: root.lzx-status == LzxStatus.ready ? @tr("使用 LZX 压缩节省磁盘空间（实验性）") :
+    private property <string> lzx-text: root.lzx-status == LzxStatus.ready ? @tr("为 SRA 启用 Windows LZX 压缩以节省磁盘空间（实验性）") :
         root.lzx-status == LzxStatus.system ? @tr("你的系统不支持 LZX") :
         root.lzx-status == LzxStatus.disk ? @tr("你的磁盘格式不支持 LZX（需要 NTFS）") :
         @tr("无法检测 LZX 支持，请检查安装目录");
@@ -103,7 +106,12 @@ export component Installer inherits Window {
             if !root.portable: Label { text: @tr("附加任务"); font-weight: 600; }
             if !root.portable: Option { caption: @tr("创建桌面快捷方式"); value <=> root.desktop; }
             if !root.portable: Option { caption: @tr("将安装目录添加到系统 PATH"); value <=> root.add-path; }
-            CheckBox { enabled: root.lzx-status == LzxStatus.ready; checked <=> root.lzx; text: root.lzx-text; }
+            LzxOption {
+                available: root.lzx-status == LzxStatus.ready;
+                checked <=> root.lzx;
+                caption: root.lzx-text;
+                explain => { root.explain-lzx(); }
+            }
             CheckBox { enabled: !root.runtime-present; checked <=> root.runtime-selected; text: root.runtime-text; }
             Rectangle {}
             if !root.portable: Label { wrap: word-wrap; text: @tr("默认在开始菜单中创建 StarRailAssistant 快捷方式。"); color: Theme.muted; }
@@ -114,7 +122,12 @@ export component Installer inherits Window {
             RowInfo { caption-width: 175px; caption: @tr("目标版本"); value: root.target-version; }
             Label { text: @tr("安装目录"); color: Theme.muted; }
             Label { text: root.directory; wrap: char-wrap; max-height: 72px; overflow: elide; }
-            CheckBox { enabled: root.lzx-status == LzxStatus.ready; checked <=> root.lzx; text: root.lzx-text; }
+            LzxOption {
+                available: root.lzx-status == LzxStatus.ready;
+                checked <=> root.lzx;
+                caption: root.lzx-text;
+                explain => { root.explain-lzx(); }
+            }
             CheckBox { enabled: !root.runtime-present; checked <=> root.runtime-selected; text: root.runtime-text; }
             Rectangle {}
             Label { text: root.portable ? @tr("仅更新当前目录的便携版，不写入注册表，不修改安装版。") : @tr("将在原目录升级，保留用户配置、快捷方式和 PATH 设置。"); wrap: word-wrap; color: Theme.muted; }

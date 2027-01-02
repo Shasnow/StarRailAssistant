@@ -202,7 +202,34 @@ fn run(o: cli::Options) -> anyhow::Result<()> {
     select_language(language);
     window.on_switch_language(select_language);
     window.set_license(include_str!("../../LICENSE").into());
-    controller::bind(&window, o.close);
+    let help = LzxHelp::new()?;
+    let weak = help.as_weak();
+    help.on_dismiss(move || {
+        if let Some(help) = weak.upgrade() {
+            let _ = help.hide();
+        }
+    });
+    let weak = help.as_weak();
+    window.on_explain_lzx(move || {
+        if let Some(help) = weak.upgrade() {
+            if let Err(error) = help.show() {
+                system::message(&error.to_string(), 16);
+                return;
+            }
+            help.window().set_minimized(false);
+            center_window(help.window());
+            if let Ok(handle) = help.window().window_handle().window_handle()
+                && let RawWindowHandle::Win32(win) = handle.as_raw()
+            {
+                unsafe {
+                    windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(
+                        win.hwnd.get() as _,
+                    );
+                }
+            }
+        }
+    });
+    controller::bind(&window, help.as_weak(), o.close);
     // 等待事件循环创建原生窗口并应用显示缩放。
     let weak = window.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
