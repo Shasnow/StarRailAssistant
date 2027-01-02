@@ -19,7 +19,7 @@ use windows_sys::Win32::{
 fn wide(s: impl AsRef<OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain([0]).collect()
 }
-fn system_dir() -> PathBuf {
+pub(crate) fn system_dir() -> PathBuf {
     let mut buf = [0u16; 1024];
     let n = unsafe { GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) };
     PathBuf::from(String::from_utf16(&buf[..n as usize]).unwrap())
@@ -176,6 +176,7 @@ pub struct Plan {
     pub portable: bool,
     pub upgrade: bool,
     pub desktop: bool,
+    pub lzx: bool,
     pub path: bool,
 }
 

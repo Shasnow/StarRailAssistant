@@ -14,6 +14,7 @@ slint::include_modules!();
 mod controller;
 mod dotnet;
 mod install;
+mod lzx;
 mod system;
 mod target;
 
@@ -135,6 +136,7 @@ fn run(o: cli::Options) -> anyhow::Result<()> {
             portable,
             upgrade: target.is_some(),
             desktop,
+            lzx: false,
             path,
         };
         let close = o.close;
@@ -164,6 +166,11 @@ fn run(o: cli::Options) -> anyhow::Result<()> {
         });
     }
     let window = Installer::new()?;
+    window.on_probe_lzx(|dir| {
+        crate::lzx::Provider::for_dir(std::path::Path::new(dir.as_str()))
+            .map(|_| crate::LzxStatus::Ready)
+            .unwrap_or_else(|reason| reason)
+    });
     window.set_directory(dir.to_string_lossy().as_ref().into());
     window.set_portable(portable);
     let present = dotnet::installed();

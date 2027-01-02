@@ -67,6 +67,7 @@ pub fn bind(window: &Installer, close: bool) {
             upgrade: w.get_upgrade(),
             portable: w.get_portable(),
             desktop: w.get_desktop(),
+            lzx: w.get_lzx() && w.get_lzx_status() == crate::LzxStatus::Ready,
             path: w.get_add_path(),
         };
         let state = state.clone();

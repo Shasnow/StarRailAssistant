@@ -91,6 +91,7 @@ fn execute(
         portable: false,
         path: false,
         desktop: false,
+        lzx: false,
     };
     let done = remove::remove(dir, clear.then_some(data), state, progress, || {
         system::integrate(&plan, true)

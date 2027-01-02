@@ -310,3 +310,18 @@ msgstr "Install .NET 10 x64 online (requires admin rights)"
 
 msgid "正在下载并安装 .NET 10 x64"
 msgstr "Downloading and installing .NET 10 x64"
+
+msgid "使用 LZX 压缩节省磁盘空间（实验性）"
+msgstr "Save disk space with LZX compression (experimental)"
+
+msgid "你的系统不支持 LZX"
+msgstr "Your system does not support LZX"
+
+msgid "你的磁盘格式不支持 LZX（需要 NTFS）"
+msgstr "Your drive format does not support LZX (NTFS required)"
+
+msgid "无法检测 LZX 支持，请检查安装目录"
+msgstr "Cannot check LZX support. Check the installation folder."
+
+msgid "正在使用 LZX 压缩文件"
+msgstr "Compressing files with LZX"

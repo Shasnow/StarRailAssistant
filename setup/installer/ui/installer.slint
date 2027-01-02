@@ -9,6 +9,8 @@ component Card inherits Panel {
     }
 }
 
+export enum LzxStatus { unknown, ready, system, disk }
+
 export component Installer inherits Window {
     icon: @image-url("../../SRAicon.ico");
     title: (root.upgrade ? @tr("StarRailAssistant 升级向导") : @tr("StarRailAssistant 安装向导"));
@@ -53,6 +55,14 @@ export component Installer inherits Window {
     in property <bool> runtime-present;
     in-out property <bool> runtime-selected;
     private property <string> runtime-text: runtime-present ? @tr(".NET 10 x64 已安装") : @tr("在线安装 .NET 10 x64（需要管理员权限）");
+    pure callback probe-lzx(string) -> LzxStatus;
+    out property <LzxStatus> lzx-status: root.probe-lzx(root.directory);
+    in-out property <bool> lzx: false;
+    changed lzx-status => { if root.lzx-status != LzxStatus.ready { root.lzx = false; } }
+    private property <string> lzx-text: root.lzx-status == LzxStatus.ready ? @tr("使用 LZX 压缩节省磁盘空间（实验性）") :
+        root.lzx-status == LzxStatus.system ? @tr("你的系统不支持 LZX") :
+        root.lzx-status == LzxStatus.disk ? @tr("你的磁盘格式不支持 LZX（需要 NTFS）") :
+        @tr("无法检测 LZX 支持，请检查安装目录");
     in-out property <bool> desktop;
     in-out property <bool> add-path: true;
     in-out property <bool> launch: true;
@@ -93,6 +103,7 @@ export component Installer inherits Window {
             if !root.portable: Label { text: @tr("附加任务"); font-weight: 600; }
             if !root.portable: Option { caption: @tr("创建桌面快捷方式"); value <=> root.desktop; }
             if !root.portable: Option { caption: @tr("将安装目录添加到系统 PATH"); value <=> root.add-path; }
+            CheckBox { enabled: root.lzx-status == LzxStatus.ready; checked <=> root.lzx; text: root.lzx-text; }
             CheckBox { enabled: !root.runtime-present; checked <=> root.runtime-selected; text: root.runtime-text; }
             Rectangle {}
             if !root.portable: Label { wrap: word-wrap; text: @tr("默认在开始菜单中创建 StarRailAssistant 快捷方式。"); color: Theme.muted; }
@@ -103,6 +114,7 @@ export component Installer inherits Window {
             RowInfo { caption-width: 175px; caption: @tr("目标版本"); value: root.target-version; }
             Label { text: @tr("安装目录"); color: Theme.muted; }
             Label { text: root.directory; wrap: char-wrap; max-height: 72px; overflow: elide; }
+            CheckBox { enabled: root.lzx-status == LzxStatus.ready; checked <=> root.lzx; text: root.lzx-text; }
             CheckBox { enabled: !root.runtime-present; checked <=> root.runtime-selected; text: root.runtime-text; }
             Rectangle {}
             Label { text: root.portable ? @tr("仅更新当前目录的便携版，不写入注册表，不修改安装版。") : @tr("将在原目录升级，保留用户配置、快捷方式和 PATH 设置。"); wrap: word-wrap; color: Theme.muted; }
@@ -111,6 +123,7 @@ export component Installer inherits Window {
             Label { text: @tr("请核对以下安装设置"); font-weight: 600; }
             Label { text: @tr("安装目录"); color: Theme.muted; }
             Label { text: root.directory; wrap: char-wrap; max-height: 72px; overflow: elide; }
+            if root.lzx: Label { text: root.lzx-text; wrap: word-wrap; }
             if root.runtime-selected: Label { text: root.runtime-text; wrap: word-wrap; }
             if !root.portable: RowInfo { caption-width: 195px; caption: @tr("开始菜单"); value: @tr("创建快捷方式"); }
             if !root.portable: RowInfo { caption-width: 195px; caption: @tr("桌面快捷方式"); value: root.desktop ? @tr("创建") : @tr("不创建"); }
@@ -122,6 +135,7 @@ export component Installer inherits Window {
                 Label {
                     text: root.error != "" ? @tr("操作失败") : root.confirming ? (root.upgrade ? @tr("升级已暂停") : @tr("安装已暂停")) :
                         root.rollback ? (root.upgrade ? @tr("正在恢复原版本") : @tr("正在撤销安装")) :
+                        root.lzx && root.progress >= 50 && root.progress < 65 ? @tr("正在使用 LZX 压缩文件") :
                         root.progress == 98 ? @tr("正在下载并安装 .NET 10 x64") :
                         root.progress == 100 ? (root.upgrade ? @tr("升级完成") : @tr("安装完成")) : (root.upgrade ? @tr("正在升级 StarRailAssistant") : @tr("正在安装 StarRailAssistant"));
                     font-weight: 600;

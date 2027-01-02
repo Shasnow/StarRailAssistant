@@ -2249,6 +2249,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "image",
+ "libloading",
  "lzma-rust2",
  "raw-window-handle",
  "serde_json",
