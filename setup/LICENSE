@@ -1,0 +1,78 @@
+StarRailAssistant 软件许可与使用协议
+====================================
+
+请在安装或使用 StarRailAssistant（以下简称“SRA”或“本软件”）前仔细阅读本协议。
+点击“我同意”、安装或使用本软件，即表示您已阅读、理解并同意本协议的全部内容。
+如您不同意，请取消安装并停止使用。
+
+一、开源许可与权利
+1. 本软件以 GNU Affero General Public License 第 3 版或更高版本
+   （AGPL-3.0-or-later）发布。您有权依照该许可证运行、研究、修改和分发本软件。
+2. 分发本软件或其修改版本时，您须遵守 AGPL 的源码提供、许可声明与版权声明要求；
+   若修改后的版本通过网络向用户提供服务，还须按 AGPL 第 13 条向这些用户提供对应源码。
+3. 本协议是为方便阅读而编写的摘要与使用说明，不改变 AGPL 授予您的权利，也不构成对
+   AGPL 的附加限制。本协议与 AGPL 正文不一致的，以 AGPL 正文为准。
+   完整许可文本见随软件分发的 LICENSE，或访问：
+   https://www.gnu.org/licenses/agpl-3.0.html
+
+二、软件性质与使用范围
+1. 本软件是开源、免费的第三方游戏辅助工具，仅供学习、交流与个人使用。
+2. 本软件通过图像识别模拟用户操作，仅与游戏现有用户界面交互，不修改游戏文件或
+   游戏代码，不打算以任何方式破坏游戏平衡或提供不公平优势。
+3. 本软件不是游戏官方产品，不提供游戏账号、游戏内容或官方服务。
+4. 若您从第三方付费获得本软件或代练服务，相关费用、服务与后果均与本项目及开发者
+   团队无关。
+
+三、游戏规则与账号风险
+1. 本软件属于第三方自动化工具。根据米哈游（miHoYo）《崩坏：星穹铁道》公平游戏宣言，
+   游戏官方禁止使用外挂、加速器、脚本或其他破坏游戏公平性的第三方工具，并可能视
+   违规严重程度及次数采取扣除违规收益、冻结游戏账号、永久封禁游戏账号等措施。
+2. 使用本软件可能违反游戏服务条款，存在账号被警告、冻结、封禁或数据丢失等风险。
+   您应自行判断并承担使用本软件产生的一切风险与后果。
+3. 请在遵守所在地法律法规及游戏规则的前提下使用本软件；是否使用由您自行决定。
+4. 本软件与米哈游及其关联公司无任何隶属、合作、赞助或授权关系。《崩坏：星穹铁道》
+   及相关名称、商标、游戏内容归其各自权利人所有。
+
+四、数据与网络
+1. 本软件的配置、缓存与日志默认保存在本机（如 %APPDATA%\SRA 及程序目录下的 log）。
+   卸载程序默认保留个人数据，您可在卸载时选择是否清理。
+2. 本软件的部分功能需要联网（如检查更新、云游戏、访问在线服务等），相关网络服务由
+   其运营方按照各自规则处理数据。请妥善保管游戏账号、密码及登录凭证，避免在不可信
+   设备或网络环境中使用。
+3. 本软件按“现状”提供，开发者团队不对第三方服务的中断、变更或数据安全作出保证。
+
+五、免责声明与责任限制
+1. 本软件不附带任何明示或默示担保，包括但不限于适销性、特定用途适用性及不侵权担保。
+   您使用本软件的全部风险由您自行承担。
+2. 在法律允许的最大范围内，开发者团队及贡献者不对因使用或无法使用本软件产生的任何
+   直接、间接、偶然、特殊或后果性损失承担责任，包括但不限于账号处罚、数据丢失、
+   收益损失、设备故障、第三方索赔或游戏服务变更造成的损失。
+3. 建议您在使用前备份重要数据，并自行评估账号与设备风险。
+4. 在法律允许的范围内，开发者团队保留对本协议及本项目相关说明的最终解释权。
+
+六、协议的接受、变更与终止
+1. 您点击“我同意”、安装或使用本软件，即视为接受本协议。若不同意，请停止安装和使用。
+2. 本协议可能随项目更新而修订，修订后的文本随安装程序或项目仓库发布。修订后您继续
+   使用本软件，即视为接受修订内容；如不同意，请停止使用并卸载本软件。
+3. 本协议不替代 AGPL。AGPL 许可的终止仅适用 AGPL 第 8 条的规定；本协议的任何内容
+   均不构成对 AGPL 项下权利的额外限制。
+
+七、其他
+1. 本协议适用中华人民共和国法律（不含冲突法规则）。如本协议任何条款被认定为无效或
+   不可执行，不影响其余条款的效力。
+2. 本软件及本项目相关文档、商标和标识的权利归其各自权利人所有。
+3. 如对本协议或本项目有疑问，可通过以下方式联系：
+   GitHub Issues：https://github.com/Shasnow/StarRailAssistant/issues
+   电子邮箱：yukikage@qq.com
+   项目主页：https://starrailassistant.top
+
+English Notice
+--------------
+StarRailAssistant is free and open-source software licensed under the GNU Affero
+General Public License v3.0 or later (AGPL-3.0-or-later). This document is a
+plain-language summary for the installer; the full license text is provided in
+LICENSE and at https://www.gnu.org/licenses/agpl-3.0.html. If this summary
+conflicts with the AGPL, the AGPL controls. The software is provided "AS IS"
+without warranty of any kind. Using third-party automation tools may violate the
+game's terms of service and risk account penalties; use at your own risk.
+StarRailAssistant is not affiliated with, sponsored by, or endorsed by miHoYo.
