@@ -43,6 +43,7 @@ pwsh -File ./setup/build-installer.ps1
 安装器和卸载器均支持以下参数。用 `/?` 或 `/HELP` 查看列表，`/VERSION` 输出版本。PowerShell 中用 `Start-Process -Wait -PassThru` 等待完成并读取 ExitCode。
 
 - `/SILENT` 仅显示进度，`/VERYSILENT` 不显示向导。请先阅读并接受 `setup/LICENSE` 再使用静默安装。两种模式均不启动应用，也不会跳过系统 UAC。
+  两种静默模式下，安装失败时安装器均不弹出错误提示框，错误信息会输出到 `stderr`，并在启用日志时写入日志文件。进程返回非零退出码。
 - `/SUPPRESSMSGBOXES` 抑制启动错误弹窗，`/NORESTART` 兼容原调用方式，程序不会主动重启。
 - `/LANG=zh|en|ru` 指定界面语言。`/LOG` 在临时目录生成日志，`/LOG="C:\Temp\SRA.log"` 追加到指定文件，父目录须已存在。
 - `/CLOSEAPPLICATIONS` 尝试正常关闭目标目录的 SRA 窗口。仍有进程运行时中止操作。
