@@ -116,54 +116,79 @@ jobs:
           "version=$VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append
           "channel=$CHANNEL" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Install Inno Setup
+      - name: Build Rust installer
+        shell: pwsh
         run: |
-          choco install innosetup --no-progress --yes
+          rustup toolchain install stable --profile minimal
+          $env:RUSTUP_TOOLCHAIN = 'stable'
+          Push-Location setup/installer
+          cargo test --manifest-path ../uninstall/Cargo.toml --target-dir target --release --locked
+          if ($LASTEXITCODE) { throw 'Uninstaller tests failed' }
+          cargo test --release --locked
+          if ($LASTEXITCODE) { throw 'Installer tests failed' }
+          Pop-Location
+          powershell.exe -NoProfile -NonInteractive -File setup/installer/tests/integration.ps1
+          if ($LASTEXITCODE) { throw 'Windows integration tests failed' }
+          ./setup/build-installer.ps1 -Version $env:version -OutputDirectory $PWD
 
-      - name: Prepare for Inno Setup
+      - name: Verify release filenames and installer version
+        shell: pwsh
         run: |
-          Expand-Archive -Path StarRailAssistant_${{ env.version }}.zip -DestinationPath StarRailAssistant
-          Copy-Item version_info.txt -Destination setup\install_info.txt -Force
-
-      - name: Build Installer
-        run: |
-          New-Item -ItemType Directory -Path setup\SRA -Force
-          Copy-Item -Path StarRailAssistant\* -Destination setup\SRA -Force -Recurse
-          New-Item -ItemType Directory -Path setup\output -Force
-          python setup/version_modifier.py --version "${{ env.version }}"
-          iscc setup\srasetup.iss
-          Copy-Item -Path setup\output\* -Destination . -Force
+          $expected = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:version -cne $expected) { throw "版本不一致：$env:version / $expected" }
+          $setup = "StarRailAssistant_${expected}_Setup.exe"
+          $files = @(
+            $setup
+            "StarRailAssistant_$expected.zip"
+            "StarRailAssistant_Core_$expected.zip"
+            "StarRailAssistant_Lite_$expected.zip"
+            "StarRailAssistant_Resources_$expected.zip"
+          )
+          foreach ($name in $files) {
+            $item = Get-Item -LiteralPath $name -ErrorAction Stop
+            if ($item.Name -cne $name -or !$item.Length) { throw "发布文件无效：$name" }
+          }
+          $info = (Get-Item -LiteralPath $setup).VersionInfo
+          if ($info.FileVersion -cne $expected -or $info.ProductVersion -cne $expected) {
+            throw "安装包版本不一致：$($info.FileVersion) / $($info.ProductVersion)，期望 $expected"
+          }
 
       - name: Upload Setup Artifact
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: StarRailAssistant_${{ env.version }}_setup
           path: StarRailAssistant_${{ env.version }}_Setup.exe
       - name: Upload Full zip Artifact
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: StarRailAssistant_${{ env.version }}
           path: StarRailAssistant_${{ env.version }}.zip
       - name: Upload Core zip Artifact
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: StarRailAssistant_Core_${{ env.version }}
           path: StarRailAssistant_Core_${{ env.version }}.zip
 
       - name: Upload Lite zip Artifact
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: StarRailAssistant_Lite_${{ env.version }}
           path: StarRailAssistant_Lite_${{ env.version }}.zip
 
       - name: Upload Resources zip Artifact
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: StarRailAssistant_Resources_${{ env.version }}
           path: StarRailAssistant_Resources_${{ env.version }}.zip
 
       - name: Upload Version_Info Artifact
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: version_info
           path: version_info.txt

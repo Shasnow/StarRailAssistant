@@ -1,0 +1,27 @@
+[package]
+name = "uninstall"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+tempfile = "3"
+# 为 Slint 的图片解码器启用原安装向导使用的两种格式
+image = { version = "0.25", default-features = false, features = ["bmp", "ico"] }
+raw-window-handle = "0.6"
+# 安装向导只用软件渲染，避免创建 OpenGL 上下文触发显卡游戏浮窗。
+slint = { version = "1.19.1", default-features = false, features = [
+    "backend-winit", "renderer-software", "accessibility", "compat-1-2", "raw-window-handle-06",
+] }
+
+windows-sys = { version = "0.61.2", features = ["Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Console", "Win32_System_Environment", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+serde_json = "1"
+slint-build = "1.19.1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = "symbols"

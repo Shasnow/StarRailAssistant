@@ -151,7 +151,12 @@ public class CommonModel(
     public async Task CheckDesktopShortcut(bool forceCheck = false)
     {
         if (cacheService.Cache.NoNotifyForShortcut && !forceCheck) return;
-        if (File.Exists(DataPath.DesktopShortcutPath))
+        // 安装版已经在向导中选择过是否创建快捷方式，设置页仍可手动检查
+        if (!forceCheck && OperatingSystem.IsWindows()
+            && File.Exists(Path.Combine(AppContext.BaseDirectory, ".sra-installed.json"))
+            && File.Exists(Path.Combine(AppContext.BaseDirectory, "SRA-uninstall.exe"))) return;
+
+        if (File.Exists(DataPath.DesktopShortcutPath) || HasWindowsShortcut())
         {
             if (forceCheck) ShowSuccessToast(Resources.ShortcutExistsMessage, Resources.DesktopShortcutExistsMessage);
             return;
@@ -521,9 +526,10 @@ public class CommonModel(
             // 重命名当前可执行文件（以防更新过程中被占用），覆盖上次更新残留的旧文件
             File.Move(DataPath.SraExecutablePath, DataPath.SraOldExecutablePath, true);
             // 解压更新包（后台线程执行，避免阻塞 UI）
-            await Task.Run(() => ZipUtil.Unzip(downloadFilePath, Environment.CurrentDirectory));
+            var installed = await Task.Run(() => ZipUtil.Unzip(downloadFilePath, Environment.CurrentDirectory));
             toastManager.Dismiss(unzipToast);
             await CleanupObsoleteFilesAsync(previousManifest);
+            await Task.Run(() => InstallList.Sync(Environment.CurrentDirectory, installed, logger));
             return true;
         }
         catch (Exception e)
@@ -599,6 +605,18 @@ public class CommonModel(
             logger.LogError(e, "Error restarting application");
             ShowErrorToast(Resources.RestartFailedError, string.Format(Resources.Culture, Resources.UnexpectedErrorMessage, e.Message));
         }
+    }
+
+    private static bool HasWindowsShortcut()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory })
+        {
+            var desktop = Environment.GetFolderPath(folder);
+            if (desktop.Length > 0 && (File.Exists(Path.Combine(desktop, "StarRailAssistant.lnk"))
+                || File.Exists(Path.Combine(desktop, "SRA.lnk")))) return true;
+        }
+        return false;
     }
 
     private bool CreateDesktopShortcut(string shortcutPath, string appExePath)

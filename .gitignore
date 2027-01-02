@@ -26,11 +26,13 @@
 /.venv/
 **/__pycache__/
 
+# Rust 构建产物和备份
+**/target/
+**/*.rs.bk
+
 # 打包 / 安装输出
 *.egg-info/
 /setup/output/
-/setup/SRA/
-/setup/install_info.txt
 /main.dist/
 /SRAServer/static/*
 *.zip

@@ -1,0 +1,158 @@
+import { Palette, Switch } from "std-widgets.slint";
+
+export global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> ink: dark ? #f5f5f5 : #1c1c1c;
+    out property <color> muted: dark ? #c1c6cf : #585e66;
+    out property <color> accent: dark ? #76d6ff : #0067c0;
+    out property <color> card: dark ? #ffffff0f : #ffffffc9;
+    out property <color> line: dark ? #ffffff19 : #00000012;
+    out property <color> danger: dark ? #ffaaaa : #ae241f;
+    out property <color> good: dark ? #78e2b5 : #087450;
+}
+export component Glyph inherits Rectangle {
+    in property <image> source;
+    in property <color> colorize: Theme.ink;
+    width:20px;
+    Image {width:parent.width;height:parent.width;source:root.source;colorize:root.colorize;image-fit:contain;}
+}
+export component Label inherits Text {
+    color: Theme.ink;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+export component Panel inherits Rectangle {
+    background: Theme.card;
+    border-color: Theme.line;
+    border-width: 1px;
+    border-radius: 7px;
+}
+export component Field inherits VerticalLayout {
+    in property <string> caption;
+    spacing: 6px;
+    Label { text: root.caption; font-weight: 600; }
+    @children
+}
+export component RowInfo inherits HorizontalLayout {
+    in property <string> caption;
+    in property <length> caption-width: 114px;
+    in property <string> value;
+    Label { text: root.caption; width: root.caption-width; color: Theme.muted; }
+    Label { text: root.value; font-weight: 600; overflow: elide; }
+}
+export component Setting inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> caption;
+    spacing:9px;
+    Glyph {source:root.icon;}
+    Label {text:root.caption;min-width:39px;}
+    @children
+}
+export component Option inherits HorizontalLayout {
+    in property <string> caption;
+    in-out property <bool> value;
+    spacing:8px;
+    Label {text:root.caption;min-width:140px;}
+    Switch {checked <=> root.value;}
+}
+export component Choice inherits Rectangle {
+    in property <bool> active;
+    in property <string> caption;
+    callback picked();
+    height: 46px;
+    border-radius: 9px;
+    border-width: focus.has-focus ? 2px : 1px;
+    border-color: active || focus.has-focus ? Theme.accent : Theme.line;
+    background: active ? Theme.accent.transparentize(0.86) : area.has-hover ? Theme.line : Theme.card;
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 12px; spacing: 12px;
+        Rectangle { width: 16px; height: 16px; y: (parent.height - self.height)/2;
+            border-radius: 8px; border-width: root.active ? 5px : 1px;
+            border-color: root.active ? Theme.accent : Theme.muted; }
+        Label { text: root.caption; overflow: elide; color: root.active ? Theme.accent : Theme.ink; }
+    }
+    animate background, border-color { duration: 120ms; easing: ease-out; }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {root.picked();return accept;}
+            return reject;
+        }
+    }
+    area := TouchArea { clicked => {focus.focus();root.picked();} }
+}
+export global Icons {
+    out property <image> apps: @image-url("icons/apps.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> chip: @image-url("icons/chip.svg");
+    out property <image> disk: @image-url("icons/disk.svg");
+    out property <image> globe: @image-url("icons/globe.svg");
+    out property <image> home: @image-url("icons/home.svg");
+    out property <image> install: @image-url("icons/install.svg");
+    out property <image> list: @image-url("icons/list.svg");
+    out property <image> monitor: @image-url("icons/monitor.svg");
+    out property <image> moon: @image-url("icons/moon.svg");
+    out property <image> partition: @image-url("icons/partition.svg");
+    out property <image> shield: @image-url("icons/shield.svg");
+    out property <image> terminal: @image-url("icons/terminal.svg");
+    out property <image> user: @image-url("icons/user.svg");
+    out property <image> wifi: @image-url("icons/wifi.svg");
+}
+
+export component NavItem inherits Rectangle {
+    in property <string> caption;
+    in property <image> icon;
+    in property <bool> current;
+    in property <bool> completed;
+    in property <bool> enabled: true;
+    callback activated();
+    height: 39px;
+    border-radius: 5px;
+    background: current ? Theme.line : area.has-hover && enabled ? Theme.card : transparent;
+    animate background { duration: 140ms; easing: ease-out; }
+    border-width: focus.has-focus ? 1px : 0px;
+    border-color: Theme.accent;
+    if current: Rectangle { x: 0px; width: 3px; height: 18px; border-radius: 2px; background: Theme.accent; }
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 12px; spacing: 13px;
+        Glyph { source: root.icon; colorize: root.current ? Theme.accent : Theme.ink; }
+        Label { text: root.caption; overflow: elide; }
+        if root.completed: Glyph { width: 15px; source: Icons.check; colorize: Theme.good; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return { root.activated(); return accept; }
+            return reject;
+        }
+    }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { focus.focus(); root.activated(); }
+    }
+}
+
+export component ThemeSwitch inherits HorizontalLayout {
+    in property <string> caption: "深色模式";
+    height: 46px; spacing: 10px; padding-left: 12px; padding-right: 6px;
+    Glyph { source: Icons.moon; }
+    Label { text: root.caption; }
+    Switch {
+        checked: Theme.dark;
+        toggled => { Palette.color-scheme = self.checked ? ColorScheme.dark : ColorScheme.light; }
+    }
+}
+
+export component ProgressTrack inherits Rectangle {
+    in property <float> value;
+    out property <float> displayed: clamp(value, 0, 1);
+    animate displayed { duration: 240ms; easing: ease-out; }
+    height: 8px;
+    border-radius: 4px;
+    background: Theme.line;
+    Rectangle {
+        x: 0px; y: 0px; height: 100%;
+        width: parent.width * root.displayed;
+        border-radius: 4px; background: Theme.accent;
+    }
+}

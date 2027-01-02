@@ -1,0 +1,232 @@
+import { Button, LineEdit, TextEdit, CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { Theme, Icons, Label, Panel, RowInfo, Option, ProgressTrack, Glyph } from "elvara-ui/elvara.slint";
+
+component Card inherits Panel {
+    VerticalLayout {
+        padding: 22px;
+        spacing: 16px;
+        @children
+    }
+}
+
+export component Installer inherits Window {
+    icon: @image-url("../../SRAicon.ico");
+    title: (root.upgrade ? @tr("StarRailAssistant 升级向导") : @tr("StarRailAssistant 安装向导"));
+    preferred-width: 680px;
+    preferred-height: 530px;
+    min-width: 580px;
+    min-height: 520px;
+    background: Theme.dark ? #202225 : #f3f6fa;
+    in property <string> license;
+    in-out property <int> language;
+    callback switch-language(int);
+    callback exit();
+    callback begin();
+    callback pause() -> bool;
+    callback decide(bool);
+    in property <[string]> messages;
+    in property <bool> committing;
+    in property <bool> finished;
+    in property <string> error;
+    in-out property <bool> confirming;
+    in-out property <bool> rollback;
+    private property <int> log-count: messages.length;
+    public function request-cancel() {
+        if !root.confirming && !root.rollback && !root.finished && !root.committing {
+            root.confirming = root.pause();
+        }
+    }
+    Timer {
+        interval: 500ms;
+        running: root.page == 4 && root.finished;
+        triggered => { root.page = 5; }
+    }
+    in property <string> existing-directory;
+    in property <bool> portable; in property <bool> no-launch;
+    in property <bool> cli-only;
+    in property <string> existing-version;
+    in property <string> target-version;
+    out property <bool> upgrade: existing-directory != "";
+    private property <string> versions: (existing-version == "" ? @tr("未知") : existing-version) + "  →  " + target-version;
+    in-out property <int> page: 0;
+    private property <bool> accepted;
+    in property <bool> runtime-present;
+    in-out property <bool> runtime-selected;
+    private property <string> runtime-text: runtime-present ? @tr(".NET 10 x64 已安装") : @tr("在线安装 .NET 10 x64（需要管理员权限）");
+    in-out property <bool> desktop;
+    in-out property <bool> add-path: true;
+    in-out property <bool> launch: true;
+    in-out property <string> directory: root.upgrade ? root.existing-directory : "C:\\Program Files\\StarRailAssistant";
+    in-out property <int> progress;
+    private property <[string]> steps: [@tr("欢迎"), @tr("许可协议"), @tr("安装选项"), (root.upgrade ? @tr("确认升级") : @tr("确认安装")), (root.upgrade ? @tr("升级进度") : @tr("安装进度")), @tr("完成")];
+    VerticalLayout {
+        padding: 26px;
+        spacing: 18px;
+        if root.page > 0 && root.page < 5: HorizontalLayout {
+            height: 36px;
+            Label { text: root.steps[root.page]; font-size: 24px; font-weight: 700; }
+            Label { text: @tr("步骤") + (root.upgrade ? ":  \{root.page == 1 ? 2 : root.page} / 5" : "   ·   \{root.page + 1} / 6"); horizontal-alignment: right; color: Theme.muted; }
+        }
+        if root.page == 0: Card {
+            Rectangle {}
+            HorizontalLayout {
+                alignment: center;
+                Image { source: @image-url("../../SRAicon.ico"); width: 88px; height: 88px; image-fit: contain; }
+            }
+            Label { text: (root.upgrade ? @tr("升级 StarRailAssistant") : @tr("欢迎使用 StarRailAssistant 安装向导")); font-size: 22px; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+            if root.upgrade: Label { text: (root.portable ? @tr("便携版") : @tr("安装版")) + " : " + root.versions; color: Theme.accent; horizontal-alignment: center; font-size: 18px; }
+            Label { text: @tr("开始前，请先关闭正在运行的 StarRailAssistant。"); horizontal-alignment: center; wrap: word-wrap; }
+            Label { text: (root.upgrade ? @tr("升级将替换程序文件，请先备份重要数据。") : @tr("安装需要管理员权限。")); color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+            Rectangle {}
+        }
+        if root.page == 1: Card {
+            Label { wrap: word-wrap; text: @tr("请仔细阅读下面的协议。只有你在阅读并同意协议后，安装程序才能继续。"); font-weight: 600; }
+            TextEdit { text: root.license; read-only: true; wrap: word-wrap; vertical-stretch: 1; }
+            HorizontalLayout {
+                alignment: end;
+                CheckBox { text: @tr("我已阅读并同意许可协议"); checked <=> root.accepted; }
+            }
+        }
+        if root.page == 2: Card {
+            Label { text: @tr("安装目录"); font-weight: 600; }
+            LineEdit { read-only: root.portable; text <=> root.directory; placeholder-text: @tr("请输入安装目录"); }
+            if !root.portable: Label { text: @tr("附加任务"); font-weight: 600; }
+            if !root.portable: Option { caption: @tr("创建桌面快捷方式"); value <=> root.desktop; }
+            if !root.portable: Option { caption: @tr("将安装目录添加到系统 PATH"); value <=> root.add-path; }
+            CheckBox { enabled: !root.runtime-present; checked <=> root.runtime-selected; text: root.runtime-text; }
+            Rectangle {}
+            if !root.portable: Label { wrap: word-wrap; text: @tr("默认在开始菜单中创建 StarRailAssistant 快捷方式。"); color: Theme.muted; }
+        }
+        if root.page == 3 && root.upgrade: Card {
+            RowInfo { caption-width: 175px; caption: @tr("升级对象"); value: root.portable ? @tr("便携版") : @tr("安装版"); }
+            RowInfo { caption-width: 175px; caption: @tr("当前版本"); value: root.existing-version == "" ? @tr("未知") : root.existing-version; }
+            RowInfo { caption-width: 175px; caption: @tr("目标版本"); value: root.target-version; }
+            Label { text: @tr("安装目录"); color: Theme.muted; }
+            Label { text: root.directory; wrap: char-wrap; max-height: 72px; overflow: elide; }
+            CheckBox { enabled: !root.runtime-present; checked <=> root.runtime-selected; text: root.runtime-text; }
+            Rectangle {}
+            Label { text: root.portable ? @tr("仅更新当前目录的便携版，不写入注册表，不修改安装版。") : @tr("将在原目录升级，保留用户配置、快捷方式和 PATH 设置。"); wrap: word-wrap; color: Theme.muted; }
+        }
+        if root.page == 3 && !root.upgrade: Card {
+            Label { text: @tr("请核对以下安装设置"); font-weight: 600; }
+            Label { text: @tr("安装目录"); color: Theme.muted; }
+            Label { text: root.directory; wrap: char-wrap; max-height: 72px; overflow: elide; }
+            if root.runtime-selected: Label { text: root.runtime-text; wrap: word-wrap; }
+            if !root.portable: RowInfo { caption-width: 195px; caption: @tr("开始菜单"); value: @tr("创建快捷方式"); }
+            if !root.portable: RowInfo { caption-width: 195px; caption: @tr("桌面快捷方式"); value: root.desktop ? @tr("创建") : @tr("不创建"); }
+            if !root.portable: RowInfo { caption-width: 195px; caption: @tr("系统 PATH"); value: root.add-path ? @tr("添加安装目录") : @tr("保持不变"); }
+            Rectangle {}
+        }
+        if root.page == 4: Card {
+            HorizontalLayout {
+                Label {
+                    text: root.error != "" ? @tr("操作失败") : root.confirming ? (root.upgrade ? @tr("升级已暂停") : @tr("安装已暂停")) :
+                        root.rollback ? (root.upgrade ? @tr("正在恢复原版本") : @tr("正在撤销安装")) :
+                        root.progress == 98 ? @tr("正在下载并安装 .NET 10 x64") :
+                        root.progress == 100 ? (root.upgrade ? @tr("升级完成") : @tr("安装完成")) : (root.upgrade ? @tr("正在升级 StarRailAssistant") : @tr("正在安装 StarRailAssistant"));
+                    font-weight: 600;
+                }
+                Label { text: "\{root.progress}%"; color: Theme.accent; horizontal-alignment: right; }
+            }
+            ProgressTrack { value: root.progress / 100; }
+            if root.confirming: VerticalLayout {
+                spacing: 12px;
+                Label { text: (root.upgrade ? @tr("确定要取消升级并恢复原版本吗？") : @tr("确定要取消安装吗？已完成的步骤将被撤销。")); wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    Button {
+                        text: (root.upgrade ? @tr("取消升级") : @tr("取消安装"));
+                        clicked => { root.rollback = true; root.confirming = false; root.decide(true); }
+                    }
+                    Button {
+                        primary: true;
+                        text: (root.upgrade ? @tr("继续升级") : @tr("继续安装"));
+                        clicked => { root.confirming = false; root.decide(false); }
+                    }
+                }
+            }
+            if !root.confirming: Label {
+                text: root.progress < 10 ? @tr("校验安装包完整性") : root.progress < 65 ? @tr("正在解压") : (root.upgrade ? @tr("升级日志") : @tr("安装日志"));
+                color: Theme.muted;
+            }
+            logs := ScrollView {
+                private property <length> previous-height: 0px;
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                content-height: root.log-count * 22px;
+                changed content-height => {
+                    // 向下滚动时 content-y 为负值。按追加前的高度判断，允许 1px 舍入误差。
+                    if root.rollback || self.previous-height + self.content-y <= self.visible-height + 1px {
+                        self.content-y = min(0px, self.visible-height - self.content-height);
+                    }
+                    self.previous-height = self.content-height;
+                }
+                for i in root.log-count: Label {
+                    y: i * 22px;
+                    width: logs.visible-width - 12px;
+                    height: 22px;
+                    text: root.messages[i];
+                    font-size: 13px;
+                    overflow: elide;
+                    color: i == root.log-count - 1 ? Theme.accent : Theme.ink;
+                }
+            }
+        }
+        if root.page == 5 && root.error != "": Card {
+            Label { text: @tr("操作失败"); font-size: 22px; color: Theme.danger; }
+            TextEdit { text: root.error; read-only: true; wrap: char-wrap; vertical-stretch: 1; }
+        }
+        if root.page == 5 && root.error == "": Card {
+            Rectangle {}
+            HorizontalLayout {
+                alignment: center;
+                if !root.rollback: Glyph { source: Icons.check; width: 60px; height: 60px; colorize: Theme.good; }
+                if root.rollback: Label { text: "×"; font-size: 48px; height: 60px; color: Theme.muted; }
+            }
+            Label { text: root.rollback ? (root.upgrade ? @tr("升级已取消") : @tr("安装已取消")) : (root.upgrade ? @tr("升级完成") : @tr("安装完成")); font-weight: 700; font-size: 22px; horizontal-alignment: center; wrap: word-wrap; }
+            if root.rollback: Label { text: (root.upgrade ? @tr("原版本和用户配置均未更改。") : @tr("未实际安装或启动任何程序。")); color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
+            if !root.rollback && !root.cli-only && !root.no-launch: HorizontalLayout {
+                alignment: center;
+                CheckBox { text: (root.upgrade ? @tr("升级完成后启动 StarRailAssistant") : @tr("安装完成后启动 StarRailAssistant")); checked <=> root.launch; }
+            }
+            Rectangle {}
+        }
+        HorizontalLayout {
+            height: 36px;
+            spacing: 10px;
+            if root.page < 5: Button {
+                text: @tr("取消");
+                min-width: root.page == 0 ? 80px : 0px;
+                enabled: !root.confirming && !root.rollback && !root.committing && !root.finished;
+                clicked => {
+                    if root.page == 4 { root.request-cancel(); }
+                    else { root.exit(); }
+                }
+            }
+            ComboBox {
+                width: 124px;
+                model: ["简体中文", "English", "Русский"];
+                current-index <=> root.language;
+                selected(_) => { root.switch-language(self.current-index); }
+                changed accessible-expanded => {
+                    if !self.accessible-expanded && self.has-focus {
+                        self.clear-focus();
+                    }
+                }
+            }
+            Rectangle {}
+            if root.page > 0 && root.page < 4: Button { text: @tr("上一步"); clicked => { root.page -= root.upgrade && root.page == 3 ? 2 : 1; } }
+            if root.page != 4: Button {
+                primary: true;
+                min-width: 110px;
+                text: root.page == 5 ? @tr("完成") : root.page == 0 ? @tr("开始") : root.page == 3 ? (root.upgrade ? @tr("升级") : @tr("安装")) : @tr("下一步");
+                enabled: (root.page != 1 || root.accepted) && (root.page != 2 || root.directory != "");
+                clicked => {
+                    if root.page == 5 { root.exit(); } else if root.page == 3 { root.page = 4; root.begin(); } else { root.page += root.upgrade && root.page == 1 ? 2 : 1; }
+                }
+            }
+        }
+    }
+}
+

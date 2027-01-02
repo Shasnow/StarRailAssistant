@@ -186,6 +186,7 @@ public class HotfixService(IHttpClientFactory httpClientFactory, ILogger<HotfixS
         }
 
         ZipUtil.UpdateManifest(DataPath.AppRoot, changedMd5, manifest.Deleted);
+        InstallList.Sync(DataPath.AppRoot, changedMd5.Keys, logger);
         CleanupStaging(stagingDir);
     }
 

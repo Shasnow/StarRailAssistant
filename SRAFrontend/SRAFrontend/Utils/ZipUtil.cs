@@ -243,7 +243,7 @@ public static class ZipUtil
     /// <param name="targetDir">目标解压目录</param>
     /// <exception cref="FileNotFoundException">ZIP文件不存在时抛出</exception>
     /// <exception cref="IOException">IO操作失败时抛出</exception>
-    public static void Unzip(string zipFilePath, string targetDir)
+    public static IReadOnlyList<string> Unzip(string zipFilePath, string targetDir)
     {
         // 基础校验：确保ZIP文件存在
         if (!File.Exists(zipFilePath)) throw new FileNotFoundException(Resources.ZipFileMissingError, zipFilePath);
@@ -263,6 +263,7 @@ public static class ZipUtil
                 if (!Directory.Exists(targetDirPath)) Directory.CreateDirectory(targetDirPath);
             }
             // 第三步：遍历所有文件，MD5校验后选择性拷贝
+            var installed = new List<string>();
             foreach (var tempFilePath in Directory.GetFiles(tempDir, "*.*", SearchOption.AllDirectories))
             {
                 // 计算临时文件的MD5
@@ -280,7 +281,9 @@ public static class ZipUtil
                     if (tempFileMd5 != targetFileMd5) File.Copy(tempFilePath, targetFilePath, true);
                     // MD5相同则跳过，无需操作
                 }
+                installed.Add(Path.GetRelativePath(tempDir, tempFilePath));
             }
+            return installed;
         }
         finally
         {

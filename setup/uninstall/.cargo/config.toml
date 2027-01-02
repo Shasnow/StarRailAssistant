@@ -1,0 +1,6 @@
+[build]
+# 显式指定目标，避免静态 CRT 参数影响构建脚本和过程宏
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
