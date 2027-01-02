@@ -116,23 +116,20 @@ jobs:
           "version=$VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append
           "channel=$CHANNEL" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Install Inno Setup
+      - name: Build Rust installer
+        shell: pwsh
         run: |
-          choco install innosetup --no-progress --yes
-
-      - name: Prepare for Inno Setup
-        run: |
-          Expand-Archive -Path StarRailAssistant_${{ env.version }}.zip -DestinationPath StarRailAssistant
-          Copy-Item version_info.txt -Destination setup\install_info.txt -Force
-
-      - name: Build Installer
-        run: |
-          New-Item -ItemType Directory -Path setup\SRA -Force
-          Copy-Item -Path StarRailAssistant\* -Destination setup\SRA -Force -Recurse
-          New-Item -ItemType Directory -Path setup\output -Force
-          python setup/version_modifier.py --version "${{ env.version }}"
-          iscc setup\srasetup.iss
-          Copy-Item -Path setup\output\* -Destination . -Force
+          rustup toolchain install stable --profile minimal
+          $env:RUSTUP_TOOLCHAIN = 'stable'
+          Push-Location setup/installer
+          cargo test --manifest-path ../uninstall/Cargo.toml --target-dir target --release --locked
+          if ($LASTEXITCODE) { throw 'Uninstaller tests failed' }
+          cargo test --release --locked
+          if ($LASTEXITCODE) { throw 'Installer tests failed' }
+          Pop-Location
+          powershell.exe -NoProfile -NonInteractive -File setup/installer/tests/integration.ps1
+          if ($LASTEXITCODE) { throw 'Windows integration tests failed' }
+          ./setup/build-installer.ps1 -Version $env:version -OutputDirectory $PWD
 
       - name: Upload Setup Artifact
         uses: actions/upload-artifact@v4
